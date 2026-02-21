@@ -18,3 +18,39 @@
 - Added config fallback file support at `~/Library/Application Support/SuperWhisper/config.json`.
 - Added installer script `scripts/install_app.sh` to create `~/Applications/SuperWhisper.app`.
 - Added optional login auto-start wiring via `./scripts/install_app.sh --launch-at-login`.
+
+### Phase: Rename app identity
+
+- Renamed app-facing name from `SuperWhisper` to `Echo`.
+- Updated app support config directory to `~/Library/Application Support/Echo/config.json`.
+- Updated installer-generated app bundle name to `~/Applications/Echo.app`.
+
+### Phase: Discoverability improvements
+
+- Added startup notification (`Echo is running`) after monitor initialization.
+- Updated menu bar item icon to a visible waveform/mic symbol with text fallback.
+- Kept a strongly retained app delegate instance to stabilize menu bar lifecycle.
+
+### Phase: Window UI + in-app API key entry
+
+- Replaced menu bar-first UX with a regular app window UI.
+- Added secure API key input and save flow directly in app (`NSSecureTextField`).
+- Added explicit UI actions to request microphone/accessibility and refresh status.
+- Updated runtime status text to show ready/error/permission state in-window.
+- Switched package executable identity to `Echo` and updated installer build path.
+- Added ad-hoc codesign in installer to keep stable bundle identity for TCC.
+
+### Phase: Diagnostics + hotkey reliability
+
+- Added in-app `Run Diagnostics` button with pass/fail checks for config, monitor startup, and audio capture.
+- Added diagnostics logging to `~/logs/echo_diagnostics.log`.
+- Added hotkey event counters (`down/up`) to permission status text for live validation.
+- Added runtime status updates on key-down/key-up (`recording` -> `transcribing` -> `ready`).
+- Expanded option-key detection to accept both right-option and left-option keycodes.
+
+### Phase: Background hotkey improvements
+
+- Added polling-based key-state backend (`CGEventSource.keyState`) in addition to event tap/monitors.
+- Added backend visibility in UI permission line and diagnostics output.
+- Added clearer status transitions with capture byte count during transcription.
+- Updated accessibility label behavior to show fallback-active state when hotkey events are observed.

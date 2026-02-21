@@ -1,10 +1,12 @@
-# superwhisper (Swift MVP)
+# Echo (Swift MVP)
 
 Minimal macOS hold-to-talk transcription tool in Swift:
 
 - Hold `right option` to record audio.
 - Release `right option` to send audio to OpenAI transcription API.
 - Transcribed text is pasted at the current cursor using `Cmd+V` simulation.
+- API key is entered in the app UI (`NSSecureTextField`) and saved locally.
+- Diagnostics button runs environment checks and writes logs to `~/logs/echo_diagnostics.log`.
 
 ## Requirements
 
@@ -14,43 +16,34 @@ Minimal macOS hold-to-talk transcription tool in Swift:
 ## Install as app (Spotlight + optional auto-start)
 
 ```bash
-export OPENAI_API_KEY="<your_key>"
 ./scripts/install_app.sh
 ```
 
 Enable launch at login:
 
 ```bash
-export OPENAI_API_KEY="<your_key>"
 ./scripts/install_app.sh --launch-at-login
 ```
 
-This installs `~/Applications/SuperWhisper.app`.
+This installs `~/Applications/Echo.app`.
 
 Config file path used by the app:
 
-`~/Library/Application Support/SuperWhisper/config.json`
+`~/Library/Application Support/Echo/config.json`
 
 ## Run
 
 ```bash
-export OPENAI_API_KEY="<your_key>"
 swift run
-```
-
-Optional env vars:
-
-```bash
-export OPENAI_TRANSCRIPTION_MODEL="gpt-4o-mini-transcribe"
-export OPENAI_TRANSCRIPTION_ENDPOINT="https://api.openai.com/v1/audio/transcriptions"
 ```
 
 ## Permissions
 
-On first run, macOS should prompt for:
+Use app buttons to request/check:
 
 - Microphone access
 - Accessibility/Input Monitoring (for global hotkey + auto-paste)
+- Diagnostics report (`Run Diagnostics`) for monitor/audio checks
 
 If the hotkey does not trigger, enable permissions manually in:
 

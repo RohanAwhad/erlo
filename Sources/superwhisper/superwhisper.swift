@@ -4,7 +4,39 @@ import AVFoundation
 import Foundation
 
 private let rightOptionKeyCode: Int64 = 61
+private let leftOptionKeyCode: Int64 = 58
 private let vKeyCode: CGKeyCode = 9
+
+enum EchoLogger {
+    static let logFileURL: URL = {
+        let logsDirectory = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("logs", isDirectory: true)
+        _ = try? FileManager.default.createDirectory(at: logsDirectory, withIntermediateDirectories: true)
+        return logsDirectory.appendingPathComponent("echo_diagnostics.log")
+    }()
+
+    static func log(_ message: String) {
+        let formatter = ISO8601DateFormatter()
+        let line = "\(formatter.string(from: Date())) \(message)\n"
+        guard let data = line.data(using: .utf8) else {
+            return
+        }
+
+        if !FileManager.default.fileExists(atPath: logFileURL.path) {
+            _ = FileManager.default.createFile(atPath: logFileURL.path, contents: data)
+            return
+        }
+
+        let handle = try? FileHandle(forWritingTo: logFileURL)
+        guard let handle else {
+            return
+        }
+
+        _ = try? handle.seekToEnd()
+        _ = try? handle.write(contentsOf: data)
+        _ = try? handle.close()
+    }
+}
 
 struct AppConfig {
     let apiKey: String
@@ -15,22 +47,9 @@ struct AppConfig {
     private static let defaultEndpoint = "https://api.openai.com/v1/audio/transcriptions"
 
     static let configFileURL: URL = FileManager.default.homeDirectoryForCurrentUser
-        .appendingPathComponent("Library/Application Support/SuperWhisper/config.json")
+        .appendingPathComponent("Library/Application Support/Echo/config.json")
 
     static func load() -> AppConfig? {
-        let environment = ProcessInfo.processInfo.environment
-
-        if let apiKey = environment["OPENAI_API_KEY"], !apiKey.isEmpty {
-            let model = environment["OPENAI_TRANSCRIPTION_MODEL"] ?? defaultModel
-            let endpointString = environment["OPENAI_TRANSCRIPTION_ENDPOINT"] ?? defaultEndpoint
-
-            guard let endpoint = URL(string: endpointString) else {
-                return nil
-            }
-
-            return AppConfig(apiKey: apiKey, model: model, endpoint: endpoint)
-        }
-
         let fileData = try? Data(contentsOf: configFileURL)
         guard let fileData else {
             return nil
@@ -54,9 +73,34 @@ struct AppConfig {
 
         return AppConfig(apiKey: persisted.apiKey, model: model, endpoint: endpoint)
     }
+
+    static func save(apiKey: String) -> Bool {
+        let trimmedKey = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedKey.isEmpty else {
+            return false
+        }
+
+        let persisted = PersistedConfig(
+            apiKey: trimmedKey,
+            model: defaultModel,
+            endpoint: defaultEndpoint
+        )
+
+        let directory = configFileURL.deletingLastPathComponent()
+        guard (try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)) != nil else {
+            return false
+        }
+
+        let encoded = try? JSONEncoder().encode(persisted)
+        guard let encoded else {
+            return false
+        }
+
+        return (try? encoded.write(to: configFileURL, options: .atomic)) != nil
+    }
 }
 
-struct PersistedConfig: Decodable {
+struct PersistedConfig: Codable {
     let apiKey: String
     let model: String?
     let endpoint: String?
@@ -103,7 +147,7 @@ final class AudioRecorder {
 
     private func temporaryRecordingURL() -> URL {
         URL(fileURLWithPath: NSTemporaryDirectory())
-            .appendingPathComponent("superwhisper-\(UUID().uuidString).m4a")
+            .appendingPathComponent("echo-\(UUID().uuidString).m4a")
     }
 }
 
@@ -181,7 +225,7 @@ enum MultipartBody {
     }
 }
 
-final class GlobalModifierMonitor {
+final class GlobalModifierMonitor: @unchecked Sendable {
     typealias Handler = () -> Void
 
     private let keyCode: Int64
@@ -190,6 +234,10 @@ final class GlobalModifierMonitor {
     private let onKeyUp: Handler
     private var eventTap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
+    private var globalMonitor: Any?
+    private var localMonitor: Any?
+    private var pollTimer: Timer?
+    private(set) var backendDescription = "none"
     private var isPressed = false
 
     init(keyCode: Int64, modifierFlag: CGEventFlags, onKeyDown: @escaping Handler, onKeyUp: @escaping Handler) {
@@ -200,13 +248,16 @@ final class GlobalModifierMonitor {
     }
 
     func start() -> Bool {
+        stop()
+
+        var backends: [String] = []
         let mask = CGEventMask(1 << CGEventType.flagsChanged.rawValue)
         let unmanagedSelf = Unmanaged.passUnretained(self)
 
-        guard let eventTap = CGEvent.tapCreate(
+        if let eventTap = CGEvent.tapCreate(
             tap: .cgSessionEventTap,
             place: .headInsertEventTap,
-            options: .defaultTap,
+            options: .listenOnly,
             eventsOfInterest: mask,
             callback: { _, type, event, userInfo in
                 guard let userInfo else {
@@ -221,17 +272,84 @@ final class GlobalModifierMonitor {
                 return Unmanaged.passUnretained(event)
             },
             userInfo: unmanagedSelf.toOpaque()
-        ) else {
-            return false
+        ) {
+            let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, eventTap, 0)
+            CFRunLoopAddSource(CFRunLoopGetCurrent(), source, .commonModes)
+            CGEvent.tapEnable(tap: eventTap, enable: true)
+
+            self.eventTap = eventTap
+            runLoopSource = source
+            backends.append("eventTap")
         }
 
-        let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, eventTap, 0)
-        CFRunLoopAddSource(CFRunLoopGetCurrent(), source, .commonModes)
-        CGEvent.tapEnable(tap: eventTap, enable: true)
+        globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: .flagsChanged) { [weak self] event in
+            self?.handleNSEvent(event)
+        }
+        if globalMonitor != nil {
+            backends.append("globalMonitor")
+        }
 
-        self.eventTap = eventTap
-        runLoopSource = source
-        return true
+        localMonitor = NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { [weak self] event in
+            self?.handleNSEvent(event)
+            return event
+        }
+        if localMonitor != nil {
+            backends.append("localMonitor")
+        }
+
+        startPolling()
+        backends.append("poll")
+
+        backendDescription = backends.joined(separator: ",")
+        EchoLogger.log("monitor_start backends=\(backendDescription)")
+
+        return !backends.isEmpty
+    }
+
+    func stop() {
+        if let eventTap {
+            CGEvent.tapEnable(tap: eventTap, enable: false)
+        }
+
+        if let runLoopSource {
+            CFRunLoopRemoveSource(CFRunLoopGetCurrent(), runLoopSource, .commonModes)
+        }
+
+        if let globalMonitor {
+            NSEvent.removeMonitor(globalMonitor)
+        }
+
+        if let localMonitor {
+            NSEvent.removeMonitor(localMonitor)
+        }
+
+        pollTimer?.invalidate()
+        pollTimer = nil
+
+        eventTap = nil
+        runLoopSource = nil
+        globalMonitor = nil
+        localMonitor = nil
+        backendDescription = "none"
+        isPressed = false
+    }
+
+    deinit {
+        stop()
+    }
+
+    private func handleNSEvent(_ event: NSEvent) {
+        guard event.type == .flagsChanged else {
+            return
+        }
+
+        let eventKeyCode = Int64(event.keyCode)
+        guard eventKeyCode == keyCode || eventKeyCode == leftOptionKeyCode else {
+            return
+        }
+
+        let nowPressed = event.modifierFlags.contains(.option)
+        processPressedState(nowPressed)
     }
 
     private func handle(eventType: CGEventType, event: CGEvent) {
@@ -247,12 +365,31 @@ final class GlobalModifierMonitor {
         }
 
         let eventKeyCode = event.getIntegerValueField(.keyboardEventKeycode)
-        guard eventKeyCode == keyCode else {
+        guard eventKeyCode == keyCode || eventKeyCode == leftOptionKeyCode else {
             return
         }
 
         let nowPressed = event.flags.contains(modifierFlag)
+        processPressedState(nowPressed)
+    }
 
+    private func startPolling() {
+        pollTimer = Timer.scheduledTimer(withTimeInterval: 0.035, repeats: true) { [weak self] _ in
+            guard let self else {
+                return
+            }
+
+            let rightOptionDown = CGEventSource.keyState(.hidSystemState, key: CGKeyCode(self.keyCode))
+            let leftOptionDown = CGEventSource.keyState(.hidSystemState, key: CGKeyCode(leftOptionKeyCode))
+            let nowPressed = rightOptionDown || leftOptionDown
+            self.processPressedState(nowPressed)
+        }
+        if let pollTimer {
+            RunLoop.main.add(pollTimer, forMode: .common)
+        }
+    }
+
+    private func processPressedState(_ nowPressed: Bool) {
         if nowPressed, !isPressed {
             isPressed = true
             onKeyDown()
@@ -291,32 +428,38 @@ enum TextPaster {
 actor DictationController {
     private let recorder = AudioRecorder()
     private let transcriber: OpenAITranscriber
+    private let onStatus: @Sendable (String) -> Void
 
     private var isRecording = false
     private var isTranscribing = false
     private var startTime: Date?
 
-    init(transcriber: OpenAITranscriber) {
+    init(transcriber: OpenAITranscriber, onStatus: @escaping @Sendable (String) -> Void) {
         self.transcriber = transcriber
+        self.onStatus = onStatus
     }
 
     func handleKeyDown() {
         guard !isRecording, !isTranscribing else {
+            onStatus("Status: busy - waiting for previous transcription")
             return
         }
 
         guard recorder.start() else {
             print("Could not start microphone recording.")
+            onStatus("Status: failed to start microphone recording")
             return
         }
 
         startTime = Date()
         isRecording = true
         print("Recording... (hold right option)")
+        onStatus("Status: recording... (right option is active)")
     }
 
     func handleKeyUp() async {
         guard isRecording else {
+            onStatus("Status: hold right option to record")
             return
         }
 
@@ -330,16 +473,22 @@ actor DictationController {
                 try? FileManager.default.removeItem(at: audioURL)
             }
             print("Ignored: key hold too short.")
+            onStatus("Status: hold key slightly longer")
             return
         }
 
         guard let audioURL else {
             print("Could not read captured audio.")
+            onStatus("Status: captured audio missing")
             return
         }
 
+        let byteCount = (try? FileManager.default.attributesOfItem(atPath: audioURL.path)[.size] as? NSNumber)?.intValue ?? 0
+        EchoLogger.log("recording_file bytes=\(byteCount)")
+
         isTranscribing = true
         print("Transcribing...")
+        onStatus("Status: transcribing... (captured \(byteCount) bytes)")
 
         let text = await transcriber.transcribe(audioURL: audioURL)?.trimmingCharacters(in: .whitespacesAndNewlines)
         try? FileManager.default.removeItem(at: audioURL)
@@ -348,52 +497,404 @@ actor DictationController {
             if let text, !text.isEmpty {
                 TextPaster.pasteAtCursor(text)
                 print("Pasted transcription.")
+                self.onStatus("Status: pasted transcription")
             } else {
                 print("No transcription returned.")
+                self.onStatus("Status: no transcription returned")
             }
         }
 
         isTranscribing = false
+        onStatus("Status: ready - hold right option")
     }
 }
 
 @MainActor
-final class SuperWhisperAppDelegate: NSObject, NSApplicationDelegate {
-    private var monitor: GlobalModifierMonitor?
-    private var controller: DictationController?
-    private var statusItem: NSStatusItem?
+final class EchoWindowController: NSWindowController {
+    var onSaveAPIKey: ((String) -> Void)?
+    var onRequestMicrophone: (() -> Void)?
+    var onRequestAccessibility: (() -> Void)?
+    var onRefreshStatus: (() -> Void)?
+    var onRunDiagnostics: (() -> Void)?
 
-    func applicationDidFinishLaunching(_ notification: Notification) {
-        setupMenuBarItem()
+    private let apiKeyField = NSSecureTextField()
+    private let permissionLabel = NSTextField(labelWithString: "Permissions: checking...")
+    private let runtimeLabel = NSTextField(labelWithString: "Status: starting...")
+    private let diagnosticsLabel = NSTextField(labelWithString: "Diagnostics: not run yet")
 
-        requestMicrophoneAccess()
-        let hasAccessibility = requestAccessibilityAccess()
+    init() {
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 700, height: 430),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable],
+            backing: .buffered,
+            defer: false
+        )
+        window.title = "Echo"
+        window.center()
+        super.init(window: window)
+        setupUI()
+    }
 
-        guard let config = AppConfig.load() else {
-            presentBlockingAlert(
-                title: "Missing OpenAI API key",
-                message: "Set OPENAI_API_KEY before launching, or create config at \(AppConfig.configFileURL.path)."
-            )
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        return nil
+    }
+
+    func setAPIKey(_ apiKey: String) {
+        apiKeyField.stringValue = apiKey
+    }
+
+    func update(permissionText: String, runtimeText: String) {
+        permissionLabel.stringValue = permissionText
+        runtimeLabel.stringValue = runtimeText
+    }
+
+    func updateDiagnostics(_ text: String) {
+        diagnosticsLabel.stringValue = text
+    }
+
+    @objc private func saveAPIKeyPressed() {
+        onSaveAPIKey?(apiKeyField.stringValue)
+    }
+
+    @objc private func requestMicrophonePressed() {
+        onRequestMicrophone?()
+    }
+
+    @objc private func requestAccessibilityPressed() {
+        onRequestAccessibility?()
+    }
+
+    @objc private func refreshPressed() {
+        onRefreshStatus?()
+    }
+
+    @objc private func runDiagnosticsPressed() {
+        onRunDiagnostics?()
+    }
+
+    @objc private func openPrivacySettingsPressed() {
+        let settingsURL = URL(fileURLWithPath: "/System/Applications/System Settings.app")
+        NSWorkspace.shared.open(settingsURL)
+    }
+
+    private func setupUI() {
+        guard let contentView = window?.contentView else {
             return
         }
 
-        if !hasAccessibility {
-            presentBlockingAlert(
-                title: "Accessibility permission needed",
-                message: "Grant Accessibility/Input Monitoring permissions in Privacy & Security, then relaunch the app."
-            )
+        let titleLabel = NSTextField(labelWithString: "Echo")
+        titleLabel.font = NSFont.systemFont(ofSize: 30, weight: .semibold)
+
+        let subtitleLabel = NSTextField(labelWithString: "Hold right option to record. Release to transcribe and paste.")
+        subtitleLabel.textColor = .secondaryLabelColor
+        subtitleLabel.maximumNumberOfLines = 2
+
+        apiKeyField.placeholderString = "Paste OpenAI API key"
+
+        let saveButton = NSButton(title: "Save API Key", target: self, action: #selector(saveAPIKeyPressed))
+        let micButton = NSButton(title: "Request Microphone", target: self, action: #selector(requestMicrophonePressed))
+        let accessibilityButton = NSButton(title: "Request Accessibility", target: self, action: #selector(requestAccessibilityPressed))
+        let openSettingsButton = NSButton(title: "Open Privacy Settings", target: self, action: #selector(openPrivacySettingsPressed))
+        let refreshButton = NSButton(title: "Refresh Status", target: self, action: #selector(refreshPressed))
+        let diagnosticsButton = NSButton(title: "Run Diagnostics", target: self, action: #selector(runDiagnosticsPressed))
+
+        let firstRow = NSStackView(views: [saveButton, refreshButton, diagnosticsButton])
+        firstRow.orientation = .horizontal
+        firstRow.spacing = 10
+        firstRow.alignment = .centerY
+
+        let secondRow = NSStackView(views: [micButton, accessibilityButton, openSettingsButton])
+        secondRow.orientation = .horizontal
+        secondRow.spacing = 10
+        secondRow.alignment = .centerY
+
+        permissionLabel.maximumNumberOfLines = 3
+        permissionLabel.lineBreakMode = .byWordWrapping
+        runtimeLabel.maximumNumberOfLines = 3
+        runtimeLabel.lineBreakMode = .byWordWrapping
+        diagnosticsLabel.maximumNumberOfLines = 6
+        diagnosticsLabel.lineBreakMode = .byWordWrapping
+        diagnosticsLabel.textColor = .secondaryLabelColor
+
+        let stack = NSStackView(views: [
+            titleLabel,
+            subtitleLabel,
+            apiKeyField,
+            firstRow,
+            secondRow,
+            permissionLabel,
+            runtimeLabel,
+            diagnosticsLabel,
+        ])
+        stack.orientation = .vertical
+        stack.spacing = 12
+        stack.translatesAutoresizingMaskIntoConstraints = false
+
+        contentView.addSubview(stack)
+
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 20),
+            stack.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -20),
+            stack.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 20),
+        ])
+    }
+}
+
+@MainActor
+final class EchoAppDelegate: NSObject, NSApplicationDelegate {
+    private var monitor: GlobalModifierMonitor?
+    private var controller: DictationController?
+    private var windowController: EchoWindowController?
+    private var config: AppConfig?
+    private var hotkeyDownCount = 0
+    private var hotkeyUpCount = 0
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        let windowController = EchoWindowController()
+        windowController.onSaveAPIKey = { [weak self] apiKey in
+            self?.saveAPIKey(apiKey)
+        }
+        windowController.onRequestMicrophone = { [weak self] in
+            self?.requestMicrophonePermission()
+        }
+        windowController.onRequestAccessibility = { [weak self] in
+            self?.requestAccessibilityPermission()
+        }
+        windowController.onRefreshStatus = { [weak self] in
+            self?.refreshState()
+        }
+        windowController.onRunDiagnostics = { [weak self] in
+            self?.runDiagnostics()
         }
 
-        let controller = DictationController(transcriber: OpenAITranscriber(config: config))
+        self.windowController = windowController
+
+        if let loaded = AppConfig.load() {
+            config = loaded
+            windowController.setAPIKey(loaded.apiKey)
+        }
+
+        windowController.showWindow(nil)
+        NSApplication.shared.activate(ignoringOtherApps: true)
+
+        EchoLogger.log("echo launch; log_path=\(EchoLogger.logFileURL.path)")
+        windowController.updateDiagnostics("Diagnostics log: \(EchoLogger.logFileURL.path)")
+
+        refreshState()
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        true
+    }
+
+    private func saveAPIKey(_ apiKey: String) {
+        guard AppConfig.save(apiKey: apiKey) else {
+            EchoLogger.log("api_key_save_failed")
+            refreshState(runtimeOverride: "Status: API key is required")
+            return
+        }
+
+        config = AppConfig.load()
+        EchoLogger.log("api_key_saved")
+        refreshState(runtimeOverride: "Status: API key saved")
+    }
+
+    private func requestMicrophonePermission() {
+        let status = AVCaptureDevice.authorizationStatus(for: .audio)
+        EchoLogger.log("microphone_request status=\(status.rawValue)")
+        if status == .notDetermined {
+            AVCaptureDevice.requestAccess(for: .audio) { _ in
+                DispatchQueue.main.async {
+                    self.refreshState()
+                }
+            }
+            return
+        }
+
+        refreshState()
+    }
+
+    private func requestAccessibilityPermission() {
+        EchoLogger.log("accessibility_request trusted_before=\(AXIsProcessTrusted())")
+        if !AXIsProcessTrusted() {
+            let options = ["AXTrustedCheckOptionPrompt": true] as CFDictionary
+            _ = AXIsProcessTrustedWithOptions(options)
+        }
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.75) {
+            self.refreshState()
+        }
+    }
+
+    private func runDiagnostics() {
+        let diagnosticsLines = buildDiagnosticsReport()
+        let diagnosticsText = diagnosticsLines.joined(separator: "\n")
+        windowController?.updateDiagnostics(diagnosticsText)
+        EchoLogger.log("diagnostics_run \(diagnosticsLines.joined(separator: " | "))")
+        refreshState(runtimeOverride: "Status: diagnostics completed")
+    }
+
+    private func buildDiagnosticsReport() -> [String] {
+        var lines: [String] = []
+
+        let hasConfig = AppConfig.load() != nil
+        lines.append(hasConfig ? "PASS config found" : "FAIL config missing")
+
+        let microphoneStatus = AVCaptureDevice.authorizationStatus(for: .audio)
+        let microphoneStatusText: String
+        switch microphoneStatus {
+        case .authorized:
+            microphoneStatusText = "authorized"
+        case .notDetermined:
+            microphoneStatusText = "not_determined"
+        case .denied:
+            microphoneStatusText = "denied"
+        case .restricted:
+            microphoneStatusText = "restricted"
+        @unknown default:
+            microphoneStatusText = "unknown"
+        }
+        lines.append("INFO microphone status=\(microphoneStatusText)")
+
+        let accessibilityTrusted = AXIsProcessTrusted()
+        lines.append("INFO accessibility trusted=\(accessibilityTrusted)")
+
+        let monitorProbe = GlobalModifierMonitor(
+            keyCode: rightOptionKeyCode,
+            modifierFlag: .maskAlternate,
+            onKeyDown: {},
+            onKeyUp: {}
+        )
+        let monitorStarted = monitorProbe.start()
+        let probeBackend = monitorProbe.backendDescription
+        monitorProbe.stop()
+        lines.append(monitorStarted ? "PASS hotkey monitor start" : "FAIL hotkey monitor start")
+        lines.append("INFO hotkey backend=\(probeBackend)")
+
+        let recorderProbe = AudioRecorder()
+        let didStartRecorder = recorderProbe.start()
+        usleep(180_000)
+        let recorderURL = recorderProbe.stop()
+
+        if didStartRecorder, let recorderURL {
+            let size = (try? FileManager.default.attributesOfItem(atPath: recorderURL.path)[.size] as? NSNumber)?.intValue ?? 0
+            lines.append(size > 0 ? "PASS audio capture probe bytes=\(size)" : "FAIL audio capture probe empty")
+            try? FileManager.default.removeItem(at: recorderURL)
+        } else {
+            lines.append("FAIL audio capture probe start")
+        }
+
+        lines.append("INFO hotkey events down/up=\(hotkeyDownCount)/\(hotkeyUpCount)")
+        lines.append("INFO log file=\(EchoLogger.logFileURL.path)")
+        lines.append("TIP hold right option for 1s and click Refresh Status")
+
+        return lines
+    }
+
+    private func refreshState(runtimeOverride: String? = nil) {
+        config = AppConfig.load()
+
+        let microphoneStatus = AVCaptureDevice.authorizationStatus(for: .audio)
+        let accessibilityTrusted = AXIsProcessTrusted()
+
+        let microphoneText: String
+        switch microphoneStatus {
+        case .authorized:
+            microphoneText = "granted"
+        case .notDetermined:
+            microphoneText = "not requested"
+        case .denied:
+            microphoneText = "denied"
+        case .restricted:
+            microphoneText = "restricted"
+        @unknown default:
+            microphoneText = "unknown"
+        }
+
+        let accessibilityText: String
+        if accessibilityTrusted {
+            accessibilityText = "granted"
+        } else if hotkeyDownCount > 0 || hotkeyUpCount > 0 {
+            accessibilityText = "fallback active"
+        } else {
+            accessibilityText = "missing"
+        }
+        let hotkeyBackend = monitor?.backendDescription ?? "none"
+        let permissionText = "Permissions: microphone \(microphoneText), accessibility \(accessibilityText), input monitoring required for hotkey (events down/up: \(hotkeyDownCount)/\(hotkeyUpCount), backend: \(hotkeyBackend))"
+
+        let runtimeText: String
+        if let runtimeOverride {
+            runtimeText = runtimeOverride
+        } else if config == nil {
+            stopMonitoring()
+            runtimeText = "Status: paste API key and click Save API Key"
+        } else if microphoneStatus != .authorized {
+            stopMonitoring()
+            runtimeText = "Status: click Request Microphone"
+        } else {
+            let monitorReady = startMonitoringIfNeeded()
+
+            if monitorReady {
+                if accessibilityTrusted {
+                    runtimeText = "Status: ready - hold right option"
+                } else {
+                    runtimeText = "Status: ready (accessibility check shows missing; hotkey is active)"
+                }
+            } else {
+                stopMonitoring()
+                if accessibilityTrusted {
+                    runtimeText = "Status: global hotkey unavailable; enable Input Monitoring and relaunch"
+                } else {
+                    runtimeText = "Status: global hotkey unavailable; enable Input Monitoring (accessibility may still show missing)"
+                }
+            }
+        }
+
+        windowController?.update(permissionText: permissionText, runtimeText: runtimeText)
+
+        if let runtimeOverride {
+            EchoLogger.log("runtime_override=\(runtimeOverride)")
+        }
+    }
+
+    private func startMonitoringIfNeeded() -> Bool {
+        if monitor != nil {
+            return true
+        }
+
+        guard let config else {
+            return false
+        }
+
+        let controller = DictationController(
+            transcriber: OpenAITranscriber(config: config),
+            onStatus: { [weak self] message in
+                Task { @MainActor in
+                    EchoLogger.log("dictation_status \(message)")
+                    self?.refreshState(runtimeOverride: message)
+                }
+            }
+        )
         let monitor = GlobalModifierMonitor(
             keyCode: rightOptionKeyCode,
             modifierFlag: .maskAlternate,
-            onKeyDown: {
+            onKeyDown: { [weak self] in
+                Task { @MainActor in
+                    self?.hotkeyDownCount += 1
+                    EchoLogger.log("hotkey_down count=\(self?.hotkeyDownCount ?? 0)")
+                    self?.refreshState()
+                }
                 Task {
                     await controller.handleKeyDown()
                 }
             },
-            onKeyUp: {
+            onKeyUp: { [weak self] in
+                Task { @MainActor in
+                    self?.hotkeyUpCount += 1
+                    EchoLogger.log("hotkey_up count=\(self?.hotkeyUpCount ?? 0)")
+                    self?.refreshState()
+                }
                 Task {
                     await controller.handleKeyUp()
                 }
@@ -401,86 +902,32 @@ final class SuperWhisperAppDelegate: NSObject, NSApplicationDelegate {
         )
 
         guard monitor.start() else {
-            presentBlockingAlert(
-                title: "Global hotkey failed",
-                message: "Could not create a global key monitor. Check Input Monitoring permission and relaunch."
-            )
-            return
+            EchoLogger.log("monitor_start_failed")
+            return false
         }
+
+        EchoLogger.log("monitor_started backend=\(monitor.backendDescription)")
 
         self.controller = controller
         self.monitor = monitor
-        print("superwhisper started.")
-        print("Hold RIGHT OPTION to record, release to transcribe + paste.")
+        return true
     }
 
-    private func setupMenuBarItem() {
-        let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        statusItem.button?.title = "SW"
-
-        let menu = NSMenu()
-        let label = NSMenuItem(title: "Hold right option to talk", action: nil, keyEquivalent: "")
-        label.isEnabled = false
-        menu.addItem(label)
-
-        menu.addItem(.separator())
-
-        let openSettingsItem = NSMenuItem(title: "Open Privacy Settings", action: #selector(openPrivacySettings), keyEquivalent: "")
-        openSettingsItem.target = self
-        menu.addItem(openSettingsItem)
-
-        let quitItem = NSMenuItem(title: "Quit", action: #selector(quit), keyEquivalent: "q")
-        quitItem.target = self
-        menu.addItem(quitItem)
-
-        statusItem.menu = menu
-        self.statusItem = statusItem
-    }
-
-    @objc private func openPrivacySettings() {
-        let settingsURL = URL(fileURLWithPath: "/System/Applications/System Settings.app")
-        NSWorkspace.shared.open(settingsURL)
-    }
-
-    @objc private func quit() {
-        NSApplication.shared.terminate(nil)
-    }
-
-    private func presentBlockingAlert(title: String, message: String) {
-        let alert = NSAlert()
-        alert.messageText = title
-        alert.informativeText = message
-        alert.alertStyle = .warning
-        alert.addButton(withTitle: "OK")
-        alert.runModal()
-    }
-
-    private func requestMicrophoneAccess() {
-        let status = AVCaptureDevice.authorizationStatus(for: .audio)
-
-        if status == .authorized {
-            return
-        }
-
-        if status == .denied || status == .restricted {
-            return
-        }
-
-        AVCaptureDevice.requestAccess(for: .audio) { _ in }
-    }
-
-    private func requestAccessibilityAccess() -> Bool {
-        let options = ["AXTrustedCheckOptionPrompt": true] as CFDictionary
-        return AXIsProcessTrustedWithOptions(options)
+    private func stopMonitoring() {
+        monitor?.stop()
+        monitor = nil
+        controller = nil
     }
 }
 
 @main
-struct SuperWhisperApp {
+struct EchoApp {
+    @MainActor
+    private static let appDelegate = EchoAppDelegate()
+
     @MainActor
     static func main() {
-        let appDelegate = SuperWhisperAppDelegate()
-        NSApplication.shared.setActivationPolicy(.accessory)
+        NSApplication.shared.setActivationPolicy(.regular)
         NSApplication.shared.delegate = appDelegate
         NSApplication.shared.run()
     }

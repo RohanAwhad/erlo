@@ -2,11 +2,11 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-APP_NAME="SuperWhisper"
+APP_NAME="Echo"
 APP_DIR="$HOME/Applications/${APP_NAME}.app"
 APP_EXECUTABLE_NAME="${APP_NAME}"
-APP_BUNDLE_ID="com.superwhisper.app"
-CONFIG_DIR="$HOME/Library/Application Support/SuperWhisper"
+APP_BUNDLE_ID="com.echo.app"
+CONFIG_DIR="$HOME/Library/Application Support/Echo"
 CONFIG_FILE="$CONFIG_DIR/config.json"
 LAUNCH_AGENT_DIR="$HOME/Library/LaunchAgents"
 LAUNCH_AGENT_PLIST="$LAUNCH_AGENT_DIR/${APP_BUNDLE_ID}.plist"
@@ -19,7 +19,7 @@ fi
 echo "Building release binary..."
 swift build -c release --package-path "$ROOT_DIR"
 
-BUILD_OUTPUT_PATH="$ROOT_DIR/.build/release/superwhisper"
+BUILD_OUTPUT_PATH="$ROOT_DIR/.build/release/Echo"
 if [ ! -f "$BUILD_OUTPUT_PATH" ]; then
   echo "Expected build output not found: $BUILD_OUTPUT_PATH"
   exit 1
@@ -55,13 +55,13 @@ cat > "$APP_DIR/Contents/Info.plist" <<EOF
   <string>1</string>
   <key>LSMinimumSystemVersion</key>
   <string>13.0</string>
-  <key>LSUIElement</key>
-  <true/>
   <key>NSMicrophoneUsageDescription</key>
-  <string>SuperWhisper needs microphone access for hold-to-talk transcription.</string>
+  <string>Echo needs microphone access for hold-to-talk transcription.</string>
 </dict>
 </plist>
 EOF
+
+codesign --force --deep --sign - --identifier "$APP_BUNDLE_ID" "$APP_DIR"
 
 if [ -n "${OPENAI_API_KEY:-}" ]; then
   mkdir -p "$CONFIG_DIR"
@@ -75,7 +75,7 @@ EOF
   echo "Wrote config file: $CONFIG_FILE"
 else
   echo "OPENAI_API_KEY not set."
-  echo "Create config file at: $CONFIG_FILE"
+  echo "Set API key later in Echo app UI."
 fi
 
 if [ "${1:-}" = "--launch-at-login" ]; then
