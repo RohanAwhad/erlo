@@ -44,6 +44,7 @@ Use app buttons to request/check:
 - Microphone access
 - Accessibility/Input Monitoring (for global hotkey + auto-paste)
 - Diagnostics report (`Run Diagnostics`) for monitor/audio checks
+- Output-path probe (`Run Output Test`) for cursor insertion checks
 
 If the hotkey does not trigger, enable permissions manually in:
 

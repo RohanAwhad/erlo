@@ -428,17 +428,37 @@ final class GlobalModifierMonitor: @unchecked Sendable {
 }
 
 enum TextPaster {
-    static func pasteAtCursor(_ text: String) {
+    struct OutputResult {
+        let method: String
+        let copiedToClipboard: Bool
+    }
+
+    static func pasteAtCursor(_ text: String) -> OutputResult {
         let frontmostBundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "unknown"
         EchoLogger.log("text_output frontmost=\(frontmostBundleID)")
+        EchoLogger.log("text_output access ax=\(AXIsProcessTrusted()) post=\(CGPreflightPostEventAccess()) listen=\(CGPreflightListenEventAccess())")
+
+        let copiedToClipboard = copyToClipboard(text)
+        EchoLogger.log("text_output clipboard=\(copiedToClipboard)")
 
         if typeAtCursor(text) {
             EchoLogger.log("text_output method=unicode")
-            return
+            return OutputResult(method: "unicode", copiedToClipboard: copiedToClipboard)
         }
 
-        EchoLogger.log("text_output method=cmdv_fallback")
-        pasteWithCommandV(text)
+        if pasteWithCommandV() {
+            EchoLogger.log("text_output method=cmdv_fallback")
+            return OutputResult(method: "cmdv_fallback", copiedToClipboard: copiedToClipboard)
+        }
+
+        EchoLogger.log("text_output method=clipboard_only")
+        return OutputResult(method: "clipboard_only", copiedToClipboard: copiedToClipboard)
+    }
+
+    private static func copyToClipboard(_ text: String) -> Bool {
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        return pasteboard.setString(text, forType: .string)
     }
 
     private static func typeAtCursor(_ text: String) -> Bool {
@@ -477,15 +497,11 @@ enum TextPaster {
         return true
     }
 
-    private static func pasteWithCommandV(_ text: String) {
-        let pasteboard = NSPasteboard.general
-        pasteboard.clearContents()
-        pasteboard.setString(text, forType: .string)
-
+    private static func pasteWithCommandV() -> Bool {
         usleep(30_000)
 
         guard let source = CGEventSource(stateID: .hidSystemState) else {
-            return
+            return false
         }
 
         let keyDown = CGEvent(keyboardEventSource: source, virtualKey: vKeyCode, keyDown: true)
@@ -495,6 +511,8 @@ enum TextPaster {
         let keyUp = CGEvent(keyboardEventSource: source, virtualKey: vKeyCode, keyDown: false)
         keyUp?.flags = .maskCommand
         keyUp?.post(tap: .cghidEventTap)
+
+        return true
     }
 }
 
@@ -568,9 +586,13 @@ actor DictationController {
 
         await MainActor.run {
             if let text, !text.isEmpty {
-                TextPaster.pasteAtCursor(text)
-                print("Inserted transcription.")
-                self.onStatus("Status: inserted transcription")
+                let result = TextPaster.pasteAtCursor(text)
+                print("Output transcription with method: \(result.method)")
+                if result.copiedToClipboard {
+                    self.onStatus("Status: transcription copied; output via \(result.method)")
+                } else {
+                    self.onStatus("Status: output via \(result.method); clipboard write failed")
+                }
             } else {
                 print("No transcription returned.")
                 self.onStatus("Status: no transcription returned")
@@ -589,6 +611,7 @@ final class EchoWindowController: NSWindowController {
     var onRequestAccessibility: (() -> Void)?
     var onRefreshStatus: (() -> Void)?
     var onRunDiagnostics: (() -> Void)?
+    var onRunOutputTest: (() -> Void)?
 
     private let apiKeyField = NSSecureTextField()
     private let permissionLabel = NSTextField(labelWithString: "Permissions: checking...")
@@ -646,6 +669,10 @@ final class EchoWindowController: NSWindowController {
         onRunDiagnostics?()
     }
 
+    @objc private func runOutputTestPressed() {
+        onRunOutputTest?()
+    }
+
     @objc private func openPrivacySettingsPressed() {
         let settingsURL = URL(fileURLWithPath: "/System/Applications/System Settings.app")
         NSWorkspace.shared.open(settingsURL)
@@ -671,8 +698,9 @@ final class EchoWindowController: NSWindowController {
         let openSettingsButton = NSButton(title: "Open Privacy Settings", target: self, action: #selector(openPrivacySettingsPressed))
         let refreshButton = NSButton(title: "Refresh Status", target: self, action: #selector(refreshPressed))
         let diagnosticsButton = NSButton(title: "Run Diagnostics", target: self, action: #selector(runDiagnosticsPressed))
+        let outputTestButton = NSButton(title: "Run Output Test", target: self, action: #selector(runOutputTestPressed))
 
-        let firstRow = NSStackView(views: [saveButton, refreshButton, diagnosticsButton])
+        let firstRow = NSStackView(views: [saveButton, refreshButton, diagnosticsButton, outputTestButton])
         firstRow.orientation = .horizontal
         firstRow.spacing = 10
         firstRow.alignment = .centerY
@@ -740,6 +768,9 @@ final class EchoAppDelegate: NSObject, NSApplicationDelegate {
         windowController.onRunDiagnostics = { [weak self] in
             self?.runDiagnostics()
         }
+        windowController.onRunOutputTest = { [weak self] in
+            self?.runOutputTest()
+        }
 
         self.windowController = windowController
 
@@ -795,9 +826,38 @@ final class EchoAppDelegate: NSObject, NSApplicationDelegate {
             _ = AXIsProcessTrustedWithOptions(options)
         }
 
+        _ = CGRequestPostEventAccess()
+
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.75) {
             self.refreshState()
         }
+    }
+
+    private func runOutputTest() {
+        let token = "echo-output-test-\(Int(Date().timeIntervalSince1970))"
+        let frontmostBundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "unknown"
+        let axTrusted = AXIsProcessTrusted()
+        let postEventAccess = CGPreflightPostEventAccess()
+        let listenEventAccess = CGPreflightListenEventAccess()
+
+        EchoLogger.log("output_test begin token=\(token) frontmost=\(frontmostBundleID) ax=\(axTrusted) post=\(postEventAccess) listen=\(listenEventAccess)")
+
+        let result = TextPaster.pasteAtCursor(token)
+        let clipboardMatches = NSPasteboard.general.string(forType: .string) == token
+
+        let lines = [
+            "OUTPUT TEST token=\(token)",
+            "INFO frontmost=\(frontmostBundleID)",
+            "INFO ax_trusted=\(axTrusted)",
+            "INFO post_event_access=\(postEventAccess)",
+            "INFO listen_event_access=\(listenEventAccess)",
+            "INFO method=\(result.method)",
+            "INFO clipboard_matches=\(clipboardMatches)",
+            "TIP if token did not appear at cursor, posting keystrokes is blocked for target app",
+        ]
+
+        windowController?.updateDiagnostics(lines.joined(separator: "\n"))
+        refreshState(runtimeOverride: "Status: output test ran (\(result.method))")
     }
 
     private func runDiagnostics() {
@@ -832,6 +892,8 @@ final class EchoAppDelegate: NSObject, NSApplicationDelegate {
 
         let accessibilityTrusted = AXIsProcessTrusted()
         lines.append("INFO accessibility trusted=\(accessibilityTrusted)")
+        lines.append("INFO post-event access=\(CGPreflightPostEventAccess())")
+        lines.append("INFO listen-event access=\(CGPreflightListenEventAccess())")
 
         let monitorProbe = GlobalModifierMonitor(
             keyCode: rightOptionKeyCode,
@@ -893,8 +955,11 @@ final class EchoAppDelegate: NSObject, NSApplicationDelegate {
         } else {
             accessibilityText = "missing"
         }
+
+        let postEventAccess = CGPreflightPostEventAccess()
+        let postEventText = postEventAccess ? "granted" : "missing"
         let hotkeyBackend = monitor?.backendDescription ?? "none"
-        let permissionText = "Permissions: microphone \(microphoneText), accessibility \(accessibilityText), input monitoring required for hotkey (events down/up: \(hotkeyDownCount)/\(hotkeyUpCount), backend: \(hotkeyBackend))"
+        let permissionText = "Permissions: microphone \(microphoneText), accessibility \(accessibilityText), post-events \(postEventText), input monitoring required for hotkey (events down/up: \(hotkeyDownCount)/\(hotkeyUpCount), backend: \(hotkeyBackend))"
 
         let runtimeText: String
         if let runtimeOverride {

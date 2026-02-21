@@ -66,3 +66,9 @@
 - Added polling release debounce (4 consecutive `up` polls) before firing `onKeyUp`.
 - Kept immediate `onKeyUp` for event-driven backends (`CGEventTap` / `NSEvent flagsChanged`).
 - This reduces false short recordings caused by transient poll-state flapping while key is still held.
+
+### Phase: Output-path diagnostics
+
+- Added `Run Output Test` UI action to isolate cursor insertion without needing transcription.
+- Added explicit post-event/listen-event access indicators in diagnostics and runtime permission line.
+- Added output-path logging for AX/post/listen access and frontmost app during text insertion.
