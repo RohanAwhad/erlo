@@ -54,3 +54,15 @@
 - Added backend visibility in UI permission line and diagnostics output.
 - Added clearer status transitions with capture byte count during transcription.
 - Updated accessibility label behavior to show fallback-active state when hotkey events are observed.
+
+### Phase: Active-window text insertion
+
+- Added direct Unicode text injection to the active cursor target (works better in terminal and background app focus).
+- Kept previous clipboard + `Cmd+V` approach as a fallback path.
+- Added logging of frontmost app and insertion method for debugging paste behavior.
+
+### Phase: Poll release debounce
+
+- Added polling release debounce (4 consecutive `up` polls) before firing `onKeyUp`.
+- Kept immediate `onKeyUp` for event-driven backends (`CGEventTap` / `NSEvent flagsChanged`).
+- This reduces false short recordings caused by transient poll-state flapping while key is still held.

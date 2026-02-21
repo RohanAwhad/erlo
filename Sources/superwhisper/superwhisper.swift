@@ -228,6 +228,11 @@ enum MultipartBody {
 final class GlobalModifierMonitor: @unchecked Sendable {
     typealias Handler = () -> Void
 
+    private enum SignalSource {
+        case event
+        case poll
+    }
+
     private let keyCode: Int64
     private let modifierFlag: CGEventFlags
     private let onKeyDown: Handler
@@ -239,6 +244,10 @@ final class GlobalModifierMonitor: @unchecked Sendable {
     private var pollTimer: Timer?
     private(set) var backendDescription = "none"
     private var isPressed = false
+    private var pollReleaseStreak = 0
+
+    private let pollIntervalSeconds = 0.035
+    private let pollReleaseThreshold = 4
 
     init(keyCode: Int64, modifierFlag: CGEventFlags, onKeyDown: @escaping Handler, onKeyUp: @escaping Handler) {
         self.keyCode = keyCode
@@ -332,6 +341,7 @@ final class GlobalModifierMonitor: @unchecked Sendable {
         localMonitor = nil
         backendDescription = "none"
         isPressed = false
+        pollReleaseStreak = 0
     }
 
     deinit {
@@ -349,7 +359,7 @@ final class GlobalModifierMonitor: @unchecked Sendable {
         }
 
         let nowPressed = event.modifierFlags.contains(.option)
-        processPressedState(nowPressed)
+        processPressedState(nowPressed, source: .event)
     }
 
     private func handle(eventType: CGEventType, event: CGEvent) {
@@ -370,11 +380,11 @@ final class GlobalModifierMonitor: @unchecked Sendable {
         }
 
         let nowPressed = event.flags.contains(modifierFlag)
-        processPressedState(nowPressed)
+        processPressedState(nowPressed, source: .event)
     }
 
     private func startPolling() {
-        pollTimer = Timer.scheduledTimer(withTimeInterval: 0.035, repeats: true) { [weak self] _ in
+        pollTimer = Timer.scheduledTimer(withTimeInterval: pollIntervalSeconds, repeats: true) { [weak self] _ in
             guard let self else {
                 return
             }
@@ -382,21 +392,35 @@ final class GlobalModifierMonitor: @unchecked Sendable {
             let rightOptionDown = CGEventSource.keyState(.hidSystemState, key: CGKeyCode(self.keyCode))
             let leftOptionDown = CGEventSource.keyState(.hidSystemState, key: CGKeyCode(leftOptionKeyCode))
             let nowPressed = rightOptionDown || leftOptionDown
-            self.processPressedState(nowPressed)
+            self.processPressedState(nowPressed, source: .poll)
         }
         if let pollTimer {
             RunLoop.main.add(pollTimer, forMode: .common)
         }
     }
 
-    private func processPressedState(_ nowPressed: Bool) {
+    private func processPressedState(_ nowPressed: Bool, source: SignalSource) {
         if nowPressed, !isPressed {
+            pollReleaseStreak = 0
             isPressed = true
             onKeyDown()
             return
         }
 
+        if nowPressed, isPressed {
+            pollReleaseStreak = 0
+            return
+        }
+
         if !nowPressed, isPressed {
+            if source == .poll {
+                pollReleaseStreak += 1
+                if pollReleaseStreak < pollReleaseThreshold {
+                    return
+                }
+            }
+
+            pollReleaseStreak = 0
             isPressed = false
             onKeyUp()
         }
@@ -405,6 +429,55 @@ final class GlobalModifierMonitor: @unchecked Sendable {
 
 enum TextPaster {
     static func pasteAtCursor(_ text: String) {
+        let frontmostBundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "unknown"
+        EchoLogger.log("text_output frontmost=\(frontmostBundleID)")
+
+        if typeAtCursor(text) {
+            EchoLogger.log("text_output method=unicode")
+            return
+        }
+
+        EchoLogger.log("text_output method=cmdv_fallback")
+        pasteWithCommandV(text)
+    }
+
+    private static func typeAtCursor(_ text: String) -> Bool {
+        guard !text.isEmpty else {
+            return false
+        }
+
+        guard let source = CGEventSource(stateID: .hidSystemState) else {
+            return false
+        }
+
+        let utf16 = Array(text.utf16)
+        let chunkSize = 120
+        var startIndex = 0
+
+        while startIndex < utf16.count {
+            let endIndex = min(startIndex + chunkSize, utf16.count)
+            let chunk = Array(utf16[startIndex..<endIndex])
+
+            guard let keyDown = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: true),
+                  let keyUp = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: false)
+            else {
+                return false
+            }
+
+            keyDown.keyboardSetUnicodeString(stringLength: chunk.count, unicodeString: chunk)
+            keyUp.keyboardSetUnicodeString(stringLength: chunk.count, unicodeString: chunk)
+
+            keyDown.post(tap: .cghidEventTap)
+            keyUp.post(tap: .cghidEventTap)
+
+            startIndex = endIndex
+            usleep(1_500)
+        }
+
+        return true
+    }
+
+    private static func pasteWithCommandV(_ text: String) {
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
         pasteboard.setString(text, forType: .string)
@@ -496,8 +569,8 @@ actor DictationController {
         await MainActor.run {
             if let text, !text.isEmpty {
                 TextPaster.pasteAtCursor(text)
-                print("Pasted transcription.")
-                self.onStatus("Status: pasted transcription")
+                print("Inserted transcription.")
+                self.onStatus("Status: inserted transcription")
             } else {
                 print("No transcription returned.")
                 self.onStatus("Status: no transcription returned")

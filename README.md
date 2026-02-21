@@ -4,7 +4,7 @@ Minimal macOS hold-to-talk transcription tool in Swift:
 
 - Hold `right option` to record audio.
 - Release `right option` to send audio to OpenAI transcription API.
-- Transcribed text is pasted at the current cursor using `Cmd+V` simulation.
+- Transcribed text is inserted at the active cursor (Unicode key events, with `Cmd+V` fallback).
 - API key is entered in the app UI (`NSSecureTextField`) and saved locally.
 - Diagnostics button runs environment checks and writes logs to `~/logs/echo_diagnostics.log`.
 
