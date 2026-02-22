@@ -18,5 +18,11 @@ let package = Package(
             name: "Echo",
             path: "Sources/superwhisper"
         ),
+        .testTarget(
+            name: "EchoTests",
+            dependencies: ["Echo"],
+            path: "Tests/EchoTests",
+            resources: [.process("Fixtures")]
+        ),
     ]
 )

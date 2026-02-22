@@ -78,3 +78,22 @@
 - Switched hotkey registration to right-option key only for key-down activation.
 - Changed release behavior to require poll-confirmed stable-up before firing `onKeyUp`.
 - Event-source `keyUp` signals are now treated as release candidates, with final release confirmed by poll to avoid false quick-release while key remains held.
+
+## 2026-02-22
+
+### Phase: Functional state model + behavior-first tests
+
+- Added a single `AppState` root object for runtime state (`config`, hotkey counters/backend, monitoring flag, permission/runtime/diagnostics text).
+- Added pure behavior helpers for app gating/status derivation (`AppBehavior`) and dictation transitions (`DictationBehavior`).
+- Refactored `EchoAppDelegate.refreshState` to use pure behavior functions for monitoring decisions and all status text generation.
+- Refactored `DictationController` to use explicit `DictationState` (`idle`/`recording`/`transcribing`) instead of scattered booleans.
+- Added injectable network boundary in `OpenAITranscriber` (`dataLoader`) with `URLSession` default for production.
+
+### Phase: Automated test baseline (no manual verification required)
+
+- Added `EchoTests` target in `Package.swift` and fixture resources under `Tests/EchoTests/Fixtures`.
+- Added behavior tests for app readiness/monitoring/status text in `Tests/EchoTests/AppBehaviorTests.swift`.
+- Added behavior tests for key-down/key-up dictation decisions in `Tests/EchoTests/DictationBehaviorTests.swift`.
+- Added multipart body unit test in `Tests/EchoTests/MultipartBodyTests.swift`.
+- Added transcriber fixture-backed tests in `Tests/EchoTests/OpenAITranscriberTests.swift`.
+- Verified with `swift test` (all tests passing).
