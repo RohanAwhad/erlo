@@ -97,3 +97,11 @@
 - Added multipart body unit test in `Tests/EchoTests/MultipartBodyTests.swift`.
 - Added transcriber fixture-backed tests in `Tests/EchoTests/OpenAITranscriberTests.swift`.
 - Verified with `swift test` (all tests passing).
+
+### Phase: Event-driven app state store
+
+- Added `AppStore` + `AppReducer` with explicit `AppEvent` and `AppEffect` contracts in `Sources/superwhisper/AppStore.swift`.
+- Expanded `AppState` to persist environment/permission snapshot values used for deterministic text derivation.
+- Refactored `EchoAppDelegate` to dispatch refresh/hotkey/diagnostic events through `AppStore` and render from store state.
+- Moved monitor start/stop decisions to reducer-emitted effects and added effect application wiring in app delegate.
+- Added sequence behavior tests for event flows in `Tests/EchoTests/AppStoreFlowTests.swift`.

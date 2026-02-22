@@ -51,10 +51,15 @@ enum MonitoringAction: Equatable {
 
 struct AppState {
     var config: AppConfig?
+    var microphonePermission: MicrophonePermission = .notRequested
+    var accessibilityTrusted = false
+    var postEventAccess = false
+    var listenEventAccess = false
     var hotkeyDownCount = 0
     var hotkeyUpCount = 0
     var hotkeyBackendDescription = "none"
     var isMonitoring = false
+    var runtimeOverride: String?
     var permissionText = "Permissions: checking..."
     var runtimeText = "Status: starting..."
     var diagnosticsText = "Diagnostics: not run yet"

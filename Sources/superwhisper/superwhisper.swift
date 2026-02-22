@@ -783,7 +783,7 @@ final class EchoAppDelegate: NSObject, NSApplicationDelegate {
     private var monitor: GlobalModifierMonitor?
     private var controller: DictationController?
     private var windowController: EchoWindowController?
-    private var appState = AppState()
+    private let store = AppStore()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let windowController = EchoWindowController()
@@ -809,7 +809,6 @@ final class EchoAppDelegate: NSObject, NSApplicationDelegate {
         self.windowController = windowController
 
         if let loaded = AppConfig.load() {
-            appState.config = loaded
             windowController.setAPIKey(loaded.apiKey)
         }
 
@@ -817,8 +816,8 @@ final class EchoAppDelegate: NSObject, NSApplicationDelegate {
         NSApplication.shared.activate(ignoringOtherApps: true)
 
         EchoLogger.log("echo launch; log_path=\(EchoLogger.logFileURL.path)")
-        appState.diagnosticsText = "Diagnostics log: \(EchoLogger.logFileURL.path)"
-        windowController.updateDiagnostics(appState.diagnosticsText)
+        _ = store.send(.diagnosticsUpdated("Diagnostics log: \(EchoLogger.logFileURL.path)"))
+        windowController.updateDiagnostics(store.state.diagnosticsText)
 
         refreshState()
     }
@@ -834,7 +833,6 @@ final class EchoAppDelegate: NSObject, NSApplicationDelegate {
             return
         }
 
-        appState.config = AppConfig.load()
         EchoLogger.log("api_key_saved")
         refreshState(runtimeOverride: "Status: API key saved")
     }
@@ -872,8 +870,8 @@ final class EchoAppDelegate: NSObject, NSApplicationDelegate {
     private func runOutputTest() {
         let delaySeconds = 2.5
         let token = "echo-output-test-\(Int(Date().timeIntervalSince1970))"
-        appState.diagnosticsText = "OUTPUT TEST scheduled token=\(token)\nINFO switch to target app now; test will run in \(delaySeconds)s"
-        windowController?.updateDiagnostics(appState.diagnosticsText)
+        _ = store.send(.diagnosticsUpdated("OUTPUT TEST scheduled token=\(token)\nINFO switch to target app now; test will run in \(delaySeconds)s"))
+        windowController?.updateDiagnostics(store.state.diagnosticsText)
         refreshState(runtimeOverride: "Status: output test scheduled - switch to target app now")
 
         EchoLogger.log("output_test scheduled token=\(token) delay=\(delaySeconds)")
@@ -905,16 +903,16 @@ final class EchoAppDelegate: NSObject, NSApplicationDelegate {
             "TIP if token did not appear at cursor, posting keystrokes is blocked for target app",
         ]
 
-        appState.diagnosticsText = lines.joined(separator: "\n")
-        windowController?.updateDiagnostics(appState.diagnosticsText)
+        _ = store.send(.diagnosticsUpdated(lines.joined(separator: "\n")))
+        windowController?.updateDiagnostics(store.state.diagnosticsText)
         refreshState(runtimeOverride: "Status: output test ran (\(result.method))")
     }
 
     private func runDiagnostics() {
         let diagnosticsLines = buildDiagnosticsReport()
         let diagnosticsText = diagnosticsLines.joined(separator: "\n")
-        appState.diagnosticsText = diagnosticsText
-        windowController?.updateDiagnostics(appState.diagnosticsText)
+        _ = store.send(.diagnosticsUpdated(diagnosticsText))
+        windowController?.updateDiagnostics(store.state.diagnosticsText)
         EchoLogger.log("diagnostics_run \(diagnosticsLines.joined(separator: " | "))")
         refreshState(runtimeOverride: "Status: diagnostics completed")
     }
@@ -971,7 +969,7 @@ final class EchoAppDelegate: NSObject, NSApplicationDelegate {
             lines.append("FAIL audio capture probe start")
         }
 
-        lines.append("INFO hotkey events down/up=\(appState.hotkeyDownCount)/\(appState.hotkeyUpCount)")
+        lines.append("INFO hotkey events down/up=\(store.state.hotkeyDownCount)/\(store.state.hotkeyUpCount)")
         lines.append("INFO log file=\(EchoLogger.logFileURL.path)")
         lines.append("TIP hold right option for 1s and click Refresh Status")
 
@@ -979,51 +977,23 @@ final class EchoAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func refreshState(runtimeOverride: String? = nil) {
-        appState.config = AppConfig.load()
-
-        let microphonePermission = MicrophonePermission(
-            authorizationStatus: AVCaptureDevice.authorizationStatus(for: .audio)
-        )
-        let accessibilityTrusted = AXIsProcessTrusted()
-        let postEventAccess = CGPreflightPostEventAccess()
-        let listenEventAccess = CGPreflightListenEventAccess()
-
-        let monitoringAction = AppBehavior.monitoringAction(
-            hasConfig: appState.config != nil,
-            microphonePermission: microphonePermission,
-            isMonitoring: monitor != nil
-        )
-
-        switch monitoringAction {
-        case .start:
-            if !startMonitoringIfNeeded() {
-                stopMonitoring()
-            }
-        case .stop:
-            stopMonitoring()
-        case .keep:
-            break
-        }
-
-        appState.isMonitoring = monitor != nil
-        appState.hotkeyBackendDescription = monitor?.backendDescription ?? "none"
-
-        let snapshot = AppRefreshSnapshot(
-            hasConfig: appState.config != nil,
-            microphonePermission: microphonePermission,
-            accessibilityTrusted: accessibilityTrusted,
-            postEventAccess: postEventAccess,
-            listenEventAccess: listenEventAccess,
-            hotkeyDownCount: appState.hotkeyDownCount,
-            hotkeyUpCount: appState.hotkeyUpCount,
-            hotkeyBackendDescription: appState.hotkeyBackendDescription,
-            isMonitoring: appState.isMonitoring
+        let effects = store.send(
+            .refreshEnvironment(
+                config: AppConfig.load(),
+                microphonePermission: MicrophonePermission(
+                    authorizationStatus: AVCaptureDevice.authorizationStatus(for: .audio)
+                ),
+                accessibilityTrusted: AXIsProcessTrusted(),
+                postEventAccess: CGPreflightPostEventAccess(),
+                listenEventAccess: CGPreflightListenEventAccess(),
+                isMonitoring: monitor != nil,
+                backendDescription: monitor?.backendDescription ?? "none",
+                runtimeOverride: runtimeOverride
+            )
         )
 
-        appState.permissionText = AppBehavior.permissionText(for: snapshot)
-        appState.runtimeText = AppBehavior.runtimeText(for: snapshot, runtimeOverride: runtimeOverride)
-
-        windowController?.update(permissionText: appState.permissionText, runtimeText: appState.runtimeText)
+        apply(effects: effects)
+        renderState()
 
         if let runtimeOverride {
             EchoLogger.log("runtime_override=\(runtimeOverride)")
@@ -1035,7 +1005,7 @@ final class EchoAppDelegate: NSObject, NSApplicationDelegate {
             return true
         }
 
-        guard let config = appState.config else {
+        guard let config = store.state.config else {
             return false
         }
 
@@ -1053,9 +1023,12 @@ final class EchoAppDelegate: NSObject, NSApplicationDelegate {
             modifierFlag: .maskAlternate,
             onKeyDown: { [weak self] in
                 Task { @MainActor in
-                    self?.appState.hotkeyDownCount += 1
-                    EchoLogger.log("hotkey_down count=\(self?.appState.hotkeyDownCount ?? 0)")
-                    self?.refreshState()
+                    guard let self else {
+                        return
+                    }
+                    _ = self.store.send(.hotkeyDownObserved)
+                    EchoLogger.log("hotkey_down count=\(self.store.state.hotkeyDownCount)")
+                    self.renderState()
                 }
                 Task {
                     await controller.handleKeyDown()
@@ -1063,9 +1036,12 @@ final class EchoAppDelegate: NSObject, NSApplicationDelegate {
             },
             onKeyUp: { [weak self] in
                 Task { @MainActor in
-                    self?.appState.hotkeyUpCount += 1
-                    EchoLogger.log("hotkey_up count=\(self?.appState.hotkeyUpCount ?? 0)")
-                    self?.refreshState()
+                    guard let self else {
+                        return
+                    }
+                    _ = self.store.send(.hotkeyUpObserved)
+                    EchoLogger.log("hotkey_up count=\(self.store.state.hotkeyUpCount)")
+                    self.renderState()
                 }
                 Task {
                     await controller.handleKeyUp()
@@ -1089,8 +1065,35 @@ final class EchoAppDelegate: NSObject, NSApplicationDelegate {
         monitor?.stop()
         monitor = nil
         controller = nil
-        appState.isMonitoring = false
-        appState.hotkeyBackendDescription = "none"
+    }
+
+    private func apply(effects: [AppEffect]) {
+        for effect in effects {
+            switch effect {
+            case .startMonitoring:
+                let didStart = startMonitoringIfNeeded()
+                if !didStart {
+                    stopMonitoring()
+                }
+
+                _ = store.send(
+                    .monitoringUpdated(
+                        isMonitoring: monitor != nil,
+                        backendDescription: monitor?.backendDescription ?? "none"
+                    )
+                )
+            case .stopMonitoring:
+                stopMonitoring()
+                _ = store.send(.monitoringUpdated(isMonitoring: false, backendDescription: "none"))
+            }
+        }
+    }
+
+    private func renderState() {
+        windowController?.update(
+            permissionText: store.state.permissionText,
+            runtimeText: store.state.runtimeText
+        )
     }
 }
 
