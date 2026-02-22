@@ -72,3 +72,9 @@
 - Added `Run Output Test` UI action to isolate cursor insertion without needing transcription.
 - Added explicit post-event/listen-event access indicators in diagnostics and runtime permission line.
 - Added output-path logging for AX/post/listen access and frontmost app during text insertion.
+
+### Phase: Right-option stability refinement
+
+- Switched hotkey registration to right-option key only for key-down activation.
+- Changed release behavior to require poll-confirmed stable-up before firing `onKeyUp`.
+- Event-source `keyUp` signals are now treated as release candidates, with final release confirmed by poll to avoid false quick-release while key remains held.

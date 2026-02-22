@@ -4,7 +4,7 @@ import AVFoundation
 import Foundation
 
 private let rightOptionKeyCode: Int64 = 61
-private let leftOptionKeyCode: Int64 = 58
+private let optionFallbackKeyCode: Int64 = 58
 private let vKeyCode: CGKeyCode = 9
 
 enum EchoLogger {
@@ -354,7 +354,7 @@ final class GlobalModifierMonitor: @unchecked Sendable {
         }
 
         let eventKeyCode = Int64(event.keyCode)
-        guard eventKeyCode == keyCode || eventKeyCode == leftOptionKeyCode else {
+        guard eventKeyCode == keyCode else {
             return
         }
 
@@ -375,7 +375,7 @@ final class GlobalModifierMonitor: @unchecked Sendable {
         }
 
         let eventKeyCode = event.getIntegerValueField(.keyboardEventKeycode)
-        guard eventKeyCode == keyCode || eventKeyCode == leftOptionKeyCode else {
+        guard eventKeyCode == keyCode else {
             return
         }
 
@@ -390,8 +390,8 @@ final class GlobalModifierMonitor: @unchecked Sendable {
             }
 
             let rightOptionDown = CGEventSource.keyState(.hidSystemState, key: CGKeyCode(self.keyCode))
-            let leftOptionDown = CGEventSource.keyState(.hidSystemState, key: CGKeyCode(leftOptionKeyCode))
-            let nowPressed = rightOptionDown || leftOptionDown
+            let fallbackOptionDown = CGEventSource.keyState(.hidSystemState, key: CGKeyCode(optionFallbackKeyCode))
+            let nowPressed = self.isPressed ? (rightOptionDown || fallbackOptionDown) : rightOptionDown
             self.processPressedState(nowPressed, source: .poll)
         }
         if let pollTimer {
@@ -413,11 +413,21 @@ final class GlobalModifierMonitor: @unchecked Sendable {
         }
 
         if !nowPressed, isPressed {
-            if source == .poll {
-                pollReleaseStreak += 1
-                if pollReleaseStreak < pollReleaseThreshold {
-                    return
-                }
+            if source == .event {
+                pollReleaseStreak = max(1, pollReleaseStreak)
+                return
+            }
+
+            pollReleaseStreak += 1
+            if pollReleaseStreak < pollReleaseThreshold {
+                return
+            }
+
+            let rightOptionDown = CGEventSource.keyState(.hidSystemState, key: CGKeyCode(keyCode))
+            let fallbackOptionDown = CGEventSource.keyState(.hidSystemState, key: CGKeyCode(optionFallbackKeyCode))
+            if rightOptionDown || fallbackOptionDown {
+                pollReleaseStreak = 0
+                return
             }
 
             pollReleaseStreak = 0
@@ -826,6 +836,7 @@ final class EchoAppDelegate: NSObject, NSApplicationDelegate {
             _ = AXIsProcessTrustedWithOptions(options)
         }
 
+        _ = CGRequestListenEventAccess()
         _ = CGRequestPostEventAccess()
 
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.75) {
@@ -834,7 +845,19 @@ final class EchoAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func runOutputTest() {
+        let delaySeconds = 2.5
         let token = "echo-output-test-\(Int(Date().timeIntervalSince1970))"
+        windowController?.updateDiagnostics("OUTPUT TEST scheduled token=\(token)\nINFO switch to target app now; test will run in \(delaySeconds)s")
+        refreshState(runtimeOverride: "Status: output test scheduled - switch to target app now")
+
+        EchoLogger.log("output_test scheduled token=\(token) delay=\(delaySeconds)")
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + delaySeconds) {
+            self.executeOutputTest(token: token)
+        }
+    }
+
+    private func executeOutputTest(token: String) {
         let frontmostBundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "unknown"
         let axTrusted = AXIsProcessTrusted()
         let postEventAccess = CGPreflightPostEventAccess()
