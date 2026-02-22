@@ -113,3 +113,26 @@
 - Updated `DictationController` to consume injected dependencies while keeping the existing live initializer for app runtime.
 - Marked runtime carriers as `Sendable` where needed for safe actor crossing (`AudioRecorder`, `TextPaster.OutputResult`, `DictationDependencies`).
 - Added behavior tests for controller-level flows in `Tests/EchoTests/DictationControllerBehaviorTests.swift` (busy-on-reentry, short-hold ignore, valid-hold transcribe/output/ready).
+
+### Phase: Effect-driven permissions/diagnostics/output-test flows
+
+- Added new `AppEffect` paths for permission prompts, diagnostics execution, and output-test preparation/execution.
+- Added new `AppEvent` transitions for diagnostics completion and output-test scheduling/completion (`outputTestPrepared`, `outputTestCompleted`).
+- Refactored app delegate button handlers to dispatch events instead of invoking imperative handlers directly.
+- Centralized effect execution in app delegate `apply(effects:)` while keeping reducer logic pure.
+
+### Phase: Module split from monolith source file
+
+- Split `Sources/superwhisper/superwhisper.swift` into focused modules:
+  - `Sources/superwhisper/AppDelegate.swift`
+  - `Sources/superwhisper/DictationController.swift`
+  - `Sources/superwhisper/Transcriber.swift`
+  - `Sources/superwhisper/HotkeyMonitor.swift`
+  - `Sources/superwhisper/UI/EchoWindowController.swift`
+  - `Sources/superwhisper/Logging.swift`
+- Removed the old monolithic `Sources/superwhisper/superwhisper.swift` file.
+
+### Phase: Store/effect integration behavior coverage expansion
+
+- Expanded `Tests/EchoTests/AppStoreFlowTests.swift` to cover permission-request effects, diagnostics request/completion, and output-test request/prepare/complete event sequences.
+- Verified event-to-effect contracts plus final state expectations for diagnostics/output pathways.

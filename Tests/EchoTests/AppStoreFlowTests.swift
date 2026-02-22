@@ -131,6 +131,92 @@ final class AppStoreFlowTests: XCTestCase {
         XCTAssertTrue(store.state.permissionText.contains("events down/up: 1/1"))
     }
 
+    func testGivenMicrophoneRequestEventWhenSentThenEmitPermissionEffect() {
+        let store = AppStore()
+
+        let effects = store.send(.microphonePermissionRequestTapped)
+
+        XCTAssertEqual(effects, [.requestMicrophonePermission])
+    }
+
+    func testGivenAccessibilityRequestEventWhenSentThenEmitPermissionEffect() {
+        let store = AppStore()
+
+        let effects = store.send(.accessibilityPermissionRequestTapped)
+
+        XCTAssertEqual(effects, [.requestAccessibilityPermission])
+    }
+
+    func testGivenDiagnosticsRequestedWhenSentThenEmitRunDiagnosticsEffect() {
+        let store = AppStore()
+
+        let effects = store.send(.diagnosticsRequested)
+
+        XCTAssertEqual(effects, [.runDiagnostics])
+    }
+
+    func testGivenDiagnosticsCompletedWhenSentThenUpdateDiagnosticsAndRuntime() {
+        let store = seededReadyStore()
+
+        let effects = store.send(.diagnosticsCompleted("PASS diagnostics"))
+
+        XCTAssertEqual(effects, [])
+        XCTAssertEqual(store.state.diagnosticsText, "PASS diagnostics")
+        XCTAssertEqual(store.state.runtimeText, "Status: diagnostics completed")
+    }
+
+    func testGivenOutputTestRequestedWhenSentThenEmitPrepareEffect() {
+        let store = AppStore()
+
+        let effects = store.send(.outputTestRequested)
+
+        XCTAssertEqual(effects, [.prepareOutputTest])
+    }
+
+    func testGivenOutputTestPreparedWhenSentThenUpdateStateAndEmitExecuteEffect() {
+        let store = seededReadyStore()
+
+        let effects = store.send(.outputTestPrepared(token: "echo-output-test-42", delaySeconds: 2.5))
+
+        XCTAssertEqual(
+            effects,
+            [.executeOutputTest(token: "echo-output-test-42", delaySeconds: 2.5)]
+        )
+        XCTAssertEqual(store.state.runtimeText, "Status: output test scheduled - switch to target app now")
+        XCTAssertTrue(store.state.diagnosticsText.contains("OUTPUT TEST scheduled token=echo-output-test-42"))
+    }
+
+    func testGivenOutputTestCompletedWhenSentThenUpdateDiagnosticsAndRuntime() {
+        let store = seededReadyStore()
+        let report = OutputTestReport(
+            diagnosticsText: "OUTPUT TEST token=echo-output-test-42\nINFO method=unicode",
+            method: "unicode"
+        )
+
+        let effects = store.send(.outputTestCompleted(report))
+
+        XCTAssertEqual(effects, [])
+        XCTAssertEqual(store.state.diagnosticsText, report.diagnosticsText)
+        XCTAssertEqual(store.state.runtimeText, "Status: output test ran (unicode)")
+    }
+
+    private func seededReadyStore() -> AppStore {
+        let store = AppStore()
+        _ = store.send(
+            .refreshEnvironment(
+                config: testConfig,
+                microphonePermission: .granted,
+                accessibilityTrusted: true,
+                postEventAccess: true,
+                listenEventAccess: true,
+                isMonitoring: true,
+                backendDescription: "eventTap,poll",
+                runtimeOverride: nil
+            )
+        )
+        return store
+    }
+
     private var testConfig: AppConfig {
         AppConfig(
             apiKey: "test-api-key",

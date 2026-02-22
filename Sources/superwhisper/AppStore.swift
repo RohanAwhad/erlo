@@ -1,8 +1,18 @@
 import Foundation
 
+struct OutputTestReport: Equatable, Sendable {
+    let diagnosticsText: String
+    let method: String
+}
+
 enum AppEffect: Equatable {
     case startMonitoring
     case stopMonitoring
+    case requestMicrophonePermission
+    case requestAccessibilityPermission
+    case runDiagnostics
+    case prepareOutputTest
+    case executeOutputTest(token: String, delaySeconds: TimeInterval)
 }
 
 enum AppEvent {
@@ -20,6 +30,13 @@ enum AppEvent {
     case hotkeyDownObserved
     case hotkeyUpObserved
     case runtimeOverrideUpdated(String?)
+    case microphonePermissionRequestTapped
+    case accessibilityPermissionRequestTapped
+    case diagnosticsRequested
+    case diagnosticsCompleted(String)
+    case outputTestRequested
+    case outputTestPrepared(token: String, delaySeconds: TimeInterval)
+    case outputTestCompleted(OutputTestReport)
     case diagnosticsUpdated(String)
 }
 
@@ -69,6 +86,29 @@ enum AppReducer {
             return []
         case let .runtimeOverrideUpdated(runtimeOverride):
             state.runtimeOverride = runtimeOverride
+            updateDerivedTexts(state: &state)
+            return []
+        case .microphonePermissionRequestTapped:
+            return [.requestMicrophonePermission]
+        case .accessibilityPermissionRequestTapped:
+            return [.requestAccessibilityPermission]
+        case .diagnosticsRequested:
+            return [.runDiagnostics]
+        case let .diagnosticsCompleted(text):
+            state.diagnosticsText = text
+            state.runtimeOverride = "Status: diagnostics completed"
+            updateDerivedTexts(state: &state)
+            return []
+        case .outputTestRequested:
+            return [.prepareOutputTest]
+        case let .outputTestPrepared(token, delaySeconds):
+            state.diagnosticsText = "OUTPUT TEST scheduled token=\(token)\nINFO switch to target app now; test will run in \(delaySeconds)s"
+            state.runtimeOverride = "Status: output test scheduled - switch to target app now"
+            updateDerivedTexts(state: &state)
+            return [.executeOutputTest(token: token, delaySeconds: delaySeconds)]
+        case let .outputTestCompleted(report):
+            state.diagnosticsText = report.diagnosticsText
+            state.runtimeOverride = "Status: output test ran (\(report.method))"
             updateDerivedTexts(state: &state)
             return []
         case let .diagnosticsUpdated(text):
