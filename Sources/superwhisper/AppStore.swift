@@ -19,6 +19,7 @@ enum AppEvent {
     case monitoringUpdated(isMonitoring: Bool, backendDescription: String)
     case hotkeyDownObserved
     case hotkeyUpObserved
+    case runtimeOverrideUpdated(String?)
     case diagnosticsUpdated(String)
 }
 
@@ -64,6 +65,10 @@ enum AppReducer {
             return []
         case .hotkeyUpObserved:
             state.hotkeyUpCount += 1
+            updateDerivedTexts(state: &state)
+            return []
+        case let .runtimeOverrideUpdated(runtimeOverride):
+            state.runtimeOverride = runtimeOverride
             updateDerivedTexts(state: &state)
             return []
         case let .diagnosticsUpdated(text):

@@ -105,3 +105,4 @@
 - Refactored `EchoAppDelegate` to dispatch refresh/hotkey/diagnostic events through `AppStore` and render from store state.
 - Moved monitor start/stop decisions to reducer-emitted effects and added effect application wiring in app delegate.
 - Added sequence behavior tests for event flows in `Tests/EchoTests/AppStoreFlowTests.swift`.
+- Added `runtimeOverrideUpdated` event to update runtime status text directly from dictation callbacks without re-reading environment state.

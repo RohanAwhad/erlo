@@ -1014,7 +1014,8 @@ final class EchoAppDelegate: NSObject, NSApplicationDelegate {
             onStatus: { [weak self] message in
                 Task { @MainActor in
                     EchoLogger.log("dictation_status \(message)")
-                    self?.refreshState(runtimeOverride: message)
+                    _ = self?.store.send(.runtimeOverrideUpdated(message))
+                    self?.renderState()
                 }
             }
         )

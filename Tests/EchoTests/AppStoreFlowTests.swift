@@ -84,6 +84,28 @@ final class AppStoreFlowTests: XCTestCase {
         XCTAssertEqual(store.state.runtimeText, "Status: transcribing...")
     }
 
+    func testGivenRuntimeOverrideEventWhenSentThenTextUpdatesWithoutEffects() {
+        let store = AppStore()
+
+        _ = store.send(
+            .refreshEnvironment(
+                config: testConfig,
+                microphonePermission: .granted,
+                accessibilityTrusted: true,
+                postEventAccess: true,
+                listenEventAccess: true,
+                isMonitoring: true,
+                backendDescription: "eventTap,poll",
+                runtimeOverride: nil
+            )
+        )
+
+        let effects = store.send(.runtimeOverrideUpdated("Status: transcribing..."))
+
+        XCTAssertEqual(effects, [])
+        XCTAssertEqual(store.state.runtimeText, "Status: transcribing...")
+    }
+
     func testGivenHotkeyEventsWhenObservedThenCountsAndFallbackTextUpdate() {
         let store = AppStore()
 
