@@ -151,8 +151,22 @@ final class AudioRecorder {
     }
 }
 
-struct OpenAITranscriber {
+struct OpenAITranscriber: Sendable {
+    typealias DataLoader = @Sendable (URLRequest) async throws -> (Data, URLResponse)
+
     let config: AppConfig
+    let dataLoader: DataLoader
+
+    init(config: AppConfig, session: URLSession = .shared) {
+        self.init(config: config) { request in
+            try await session.data(for: request)
+        }
+    }
+
+    init(config: AppConfig, dataLoader: @escaping DataLoader) {
+        self.config = config
+        self.dataLoader = dataLoader
+    }
 
     func transcribe(audioURL: URL) async -> String? {
         let fileData = try? Data(contentsOf: audioURL)
@@ -174,7 +188,7 @@ struct OpenAITranscriber {
             mimeType: "audio/m4a"
         )
 
-        let responseResult = try? await URLSession.shared.data(for: request)
+        let responseResult = try? await dataLoader(request)
         guard let responseResult else {
             return nil
         }
@@ -240,11 +254,11 @@ final class GlobalModifierMonitor: @unchecked Sendable {
     private var eventTap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
     private var globalMonitor: Any?
-    private var localMonitor: Any?
     private var pollTimer: Timer?
     private(set) var backendDescription = "none"
     private var isPressed = false
     private var pollReleaseStreak = 0
+    private var sawEventReleaseCandidate = false
 
     private let pollIntervalSeconds = 0.035
     private let pollReleaseThreshold = 4
@@ -298,14 +312,6 @@ final class GlobalModifierMonitor: @unchecked Sendable {
             backends.append("globalMonitor")
         }
 
-        localMonitor = NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { [weak self] event in
-            self?.handleNSEvent(event)
-            return event
-        }
-        if localMonitor != nil {
-            backends.append("localMonitor")
-        }
-
         startPolling()
         backends.append("poll")
 
@@ -328,20 +334,16 @@ final class GlobalModifierMonitor: @unchecked Sendable {
             NSEvent.removeMonitor(globalMonitor)
         }
 
-        if let localMonitor {
-            NSEvent.removeMonitor(localMonitor)
-        }
-
         pollTimer?.invalidate()
         pollTimer = nil
 
         eventTap = nil
         runLoopSource = nil
         globalMonitor = nil
-        localMonitor = nil
         backendDescription = "none"
         isPressed = false
         pollReleaseStreak = 0
+        sawEventReleaseCandidate = false
     }
 
     deinit {
@@ -389,9 +391,7 @@ final class GlobalModifierMonitor: @unchecked Sendable {
                 return
             }
 
-            let rightOptionDown = CGEventSource.keyState(.hidSystemState, key: CGKeyCode(self.keyCode))
-            let fallbackOptionDown = CGEventSource.keyState(.hidSystemState, key: CGKeyCode(optionFallbackKeyCode))
-            let nowPressed = self.isPressed ? (rightOptionDown || fallbackOptionDown) : rightOptionDown
+            let nowPressed = self.isPressed ? self.isOptionPressedIncludingFallback() : self.isRightOptionPressed()
             self.processPressedState(nowPressed, source: .poll)
         }
         if let pollTimer {
@@ -402,6 +402,7 @@ final class GlobalModifierMonitor: @unchecked Sendable {
     private func processPressedState(_ nowPressed: Bool, source: SignalSource) {
         if nowPressed, !isPressed {
             pollReleaseStreak = 0
+            sawEventReleaseCandidate = false
             isPressed = true
             onKeyDown()
             return
@@ -409,31 +410,46 @@ final class GlobalModifierMonitor: @unchecked Sendable {
 
         if nowPressed, isPressed {
             pollReleaseStreak = 0
+            sawEventReleaseCandidate = false
             return
         }
 
         if !nowPressed, isPressed {
             if source == .event {
+                sawEventReleaseCandidate = true
                 pollReleaseStreak = max(1, pollReleaseStreak)
                 return
             }
 
             pollReleaseStreak += 1
-            if pollReleaseStreak < pollReleaseThreshold {
+            let releaseThreshold = sawEventReleaseCandidate ? pollReleaseThreshold : (pollReleaseThreshold * 6)
+            if pollReleaseStreak < releaseThreshold {
                 return
             }
 
-            let rightOptionDown = CGEventSource.keyState(.hidSystemState, key: CGKeyCode(keyCode))
-            let fallbackOptionDown = CGEventSource.keyState(.hidSystemState, key: CGKeyCode(optionFallbackKeyCode))
-            if rightOptionDown || fallbackOptionDown {
+            if isOptionPressedIncludingFallback() {
                 pollReleaseStreak = 0
                 return
             }
 
             pollReleaseStreak = 0
+            sawEventReleaseCandidate = false
             isPressed = false
             onKeyUp()
         }
+    }
+
+    private func isRightOptionPressed() -> Bool {
+        keyIsPressed(keyCode)
+    }
+
+    private func isOptionPressedIncludingFallback() -> Bool {
+        keyIsPressed(keyCode) || keyIsPressed(optionFallbackKeyCode)
+    }
+
+    private func keyIsPressed(_ code: Int64) -> Bool {
+        let keyCode = CGKeyCode(code)
+        return CGEventSource.keyState(.hidSystemState, key: keyCode) || CGEventSource.keyState(.combinedSessionState, key: keyCode)
     }
 }
 
@@ -531,9 +547,7 @@ actor DictationController {
     private let transcriber: OpenAITranscriber
     private let onStatus: @Sendable (String) -> Void
 
-    private var isRecording = false
-    private var isTranscribing = false
-    private var startTime: Date?
+    private var state = DictationState()
 
     init(transcriber: OpenAITranscriber, onStatus: @escaping @Sendable (String) -> Void) {
         self.transcriber = transcriber
@@ -541,76 +555,88 @@ actor DictationController {
     }
 
     func handleKeyDown() {
-        guard !isRecording, !isTranscribing else {
+        switch DictationBehavior.keyDownDecision(for: state.phase) {
+        case .busy:
             onStatus("Status: busy - waiting for previous transcription")
-            return
-        }
+        case .startRecording:
+            guard recorder.start() else {
+                print("Could not start microphone recording.")
+                onStatus("Status: failed to start microphone recording")
+                return
+            }
 
-        guard recorder.start() else {
-            print("Could not start microphone recording.")
-            onStatus("Status: failed to start microphone recording")
-            return
+            state.phase = .recording
+            state.recordingStartTime = Date()
+            print("Recording... (hold right option)")
+            onStatus("Status: recording... (right option is active)")
         }
-
-        startTime = Date()
-        isRecording = true
-        print("Recording... (hold right option)")
-        onStatus("Status: recording... (right option is active)")
     }
 
     func handleKeyUp() async {
-        guard isRecording else {
+        guard state.phase == .recording else {
             onStatus("Status: hold right option to record")
             return
         }
 
-        isRecording = false
-        let heldFor = Date().timeIntervalSince(startTime ?? Date())
+        let now = Date()
+        let heldFor = now.timeIntervalSince(state.recordingStartTime ?? now)
         let audioURL = recorder.stop()
-        startTime = nil
+        state.recordingStartTime = nil
+        let byteCount = (try? FileManager.default.attributesOfItem(atPath: audioURL?.path ?? "")[.size] as? NSNumber)?.intValue ?? 0
 
-        guard heldFor >= 0.15 else {
+        let decision = DictationBehavior.keyUpDecision(
+            for: .recording,
+            heldFor: heldFor,
+            audioURL: audioURL,
+            byteCount: byteCount
+        )
+
+        switch decision {
+        case .idlePrompt:
+            state.phase = .idle
+            onStatus("Status: hold right option to record")
+            return
+        case .ignoreShortHold:
             if let audioURL {
                 try? FileManager.default.removeItem(at: audioURL)
             }
+            state.phase = .idle
             print("Ignored: key hold too short.")
             onStatus("Status: hold key slightly longer")
             return
-        }
-
-        guard let audioURL else {
+        case .missingAudio:
+            state.phase = .idle
             print("Could not read captured audio.")
             onStatus("Status: captured audio missing")
             return
-        }
+        case let .transcribe(audioURL, byteCount):
+            EchoLogger.log("recording_file bytes=\(byteCount)")
 
-        let byteCount = (try? FileManager.default.attributesOfItem(atPath: audioURL.path)[.size] as? NSNumber)?.intValue ?? 0
-        EchoLogger.log("recording_file bytes=\(byteCount)")
+            state.phase = .transcribing
+            print("Transcribing...")
+            onStatus("Status: transcribing... (captured \(byteCount) bytes)")
 
-        isTranscribing = true
-        print("Transcribing...")
-        onStatus("Status: transcribing... (captured \(byteCount) bytes)")
+            let text = await transcriber.transcribe(audioURL: audioURL)?.trimmingCharacters(in: .whitespacesAndNewlines)
+            try? FileManager.default.removeItem(at: audioURL)
 
-        let text = await transcriber.transcribe(audioURL: audioURL)?.trimmingCharacters(in: .whitespacesAndNewlines)
-        try? FileManager.default.removeItem(at: audioURL)
-
-        await MainActor.run {
-            if let text, !text.isEmpty {
-                let result = TextPaster.pasteAtCursor(text)
-                print("Output transcription with method: \(result.method)")
-                if result.copiedToClipboard {
-                    self.onStatus("Status: transcription copied; output via \(result.method)")
+            await MainActor.run {
+                if let text, !text.isEmpty {
+                    let result = TextPaster.pasteAtCursor(text)
+                    print("Output transcription with method: \(result.method)")
+                    if result.copiedToClipboard {
+                        self.onStatus("Status: transcription copied; output via \(result.method)")
+                    } else {
+                        self.onStatus("Status: output via \(result.method); clipboard write failed")
+                    }
                 } else {
-                    self.onStatus("Status: output via \(result.method); clipboard write failed")
+                    print("No transcription returned.")
+                    self.onStatus("Status: no transcription returned")
                 }
-            } else {
-                print("No transcription returned.")
-                self.onStatus("Status: no transcription returned")
             }
-        }
 
-        isTranscribing = false
-        onStatus("Status: ready - hold right option")
+            state.phase = .idle
+            onStatus("Status: ready - hold right option")
+        }
     }
 }
 
@@ -757,9 +783,7 @@ final class EchoAppDelegate: NSObject, NSApplicationDelegate {
     private var monitor: GlobalModifierMonitor?
     private var controller: DictationController?
     private var windowController: EchoWindowController?
-    private var config: AppConfig?
-    private var hotkeyDownCount = 0
-    private var hotkeyUpCount = 0
+    private var appState = AppState()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let windowController = EchoWindowController()
@@ -785,7 +809,7 @@ final class EchoAppDelegate: NSObject, NSApplicationDelegate {
         self.windowController = windowController
 
         if let loaded = AppConfig.load() {
-            config = loaded
+            appState.config = loaded
             windowController.setAPIKey(loaded.apiKey)
         }
 
@@ -793,7 +817,8 @@ final class EchoAppDelegate: NSObject, NSApplicationDelegate {
         NSApplication.shared.activate(ignoringOtherApps: true)
 
         EchoLogger.log("echo launch; log_path=\(EchoLogger.logFileURL.path)")
-        windowController.updateDiagnostics("Diagnostics log: \(EchoLogger.logFileURL.path)")
+        appState.diagnosticsText = "Diagnostics log: \(EchoLogger.logFileURL.path)"
+        windowController.updateDiagnostics(appState.diagnosticsText)
 
         refreshState()
     }
@@ -809,7 +834,7 @@ final class EchoAppDelegate: NSObject, NSApplicationDelegate {
             return
         }
 
-        config = AppConfig.load()
+        appState.config = AppConfig.load()
         EchoLogger.log("api_key_saved")
         refreshState(runtimeOverride: "Status: API key saved")
     }
@@ -847,7 +872,8 @@ final class EchoAppDelegate: NSObject, NSApplicationDelegate {
     private func runOutputTest() {
         let delaySeconds = 2.5
         let token = "echo-output-test-\(Int(Date().timeIntervalSince1970))"
-        windowController?.updateDiagnostics("OUTPUT TEST scheduled token=\(token)\nINFO switch to target app now; test will run in \(delaySeconds)s")
+        appState.diagnosticsText = "OUTPUT TEST scheduled token=\(token)\nINFO switch to target app now; test will run in \(delaySeconds)s"
+        windowController?.updateDiagnostics(appState.diagnosticsText)
         refreshState(runtimeOverride: "Status: output test scheduled - switch to target app now")
 
         EchoLogger.log("output_test scheduled token=\(token) delay=\(delaySeconds)")
@@ -879,14 +905,16 @@ final class EchoAppDelegate: NSObject, NSApplicationDelegate {
             "TIP if token did not appear at cursor, posting keystrokes is blocked for target app",
         ]
 
-        windowController?.updateDiagnostics(lines.joined(separator: "\n"))
+        appState.diagnosticsText = lines.joined(separator: "\n")
+        windowController?.updateDiagnostics(appState.diagnosticsText)
         refreshState(runtimeOverride: "Status: output test ran (\(result.method))")
     }
 
     private func runDiagnostics() {
         let diagnosticsLines = buildDiagnosticsReport()
         let diagnosticsText = diagnosticsLines.joined(separator: "\n")
-        windowController?.updateDiagnostics(diagnosticsText)
+        appState.diagnosticsText = diagnosticsText
+        windowController?.updateDiagnostics(appState.diagnosticsText)
         EchoLogger.log("diagnostics_run \(diagnosticsLines.joined(separator: " | "))")
         refreshState(runtimeOverride: "Status: diagnostics completed")
     }
@@ -943,7 +971,7 @@ final class EchoAppDelegate: NSObject, NSApplicationDelegate {
             lines.append("FAIL audio capture probe start")
         }
 
-        lines.append("INFO hotkey events down/up=\(hotkeyDownCount)/\(hotkeyUpCount)")
+        lines.append("INFO hotkey events down/up=\(appState.hotkeyDownCount)/\(appState.hotkeyUpCount)")
         lines.append("INFO log file=\(EchoLogger.logFileURL.path)")
         lines.append("TIP hold right option for 1s and click Refresh Status")
 
@@ -951,68 +979,51 @@ final class EchoAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func refreshState(runtimeOverride: String? = nil) {
-        config = AppConfig.load()
+        appState.config = AppConfig.load()
 
-        let microphoneStatus = AVCaptureDevice.authorizationStatus(for: .audio)
+        let microphonePermission = MicrophonePermission(
+            authorizationStatus: AVCaptureDevice.authorizationStatus(for: .audio)
+        )
         let accessibilityTrusted = AXIsProcessTrusted()
-
-        let microphoneText: String
-        switch microphoneStatus {
-        case .authorized:
-            microphoneText = "granted"
-        case .notDetermined:
-            microphoneText = "not requested"
-        case .denied:
-            microphoneText = "denied"
-        case .restricted:
-            microphoneText = "restricted"
-        @unknown default:
-            microphoneText = "unknown"
-        }
-
-        let accessibilityText: String
-        if accessibilityTrusted {
-            accessibilityText = "granted"
-        } else if hotkeyDownCount > 0 || hotkeyUpCount > 0 {
-            accessibilityText = "fallback active"
-        } else {
-            accessibilityText = "missing"
-        }
-
         let postEventAccess = CGPreflightPostEventAccess()
-        let postEventText = postEventAccess ? "granted" : "missing"
-        let hotkeyBackend = monitor?.backendDescription ?? "none"
-        let permissionText = "Permissions: microphone \(microphoneText), accessibility \(accessibilityText), post-events \(postEventText), input monitoring required for hotkey (events down/up: \(hotkeyDownCount)/\(hotkeyUpCount), backend: \(hotkeyBackend))"
+        let listenEventAccess = CGPreflightListenEventAccess()
 
-        let runtimeText: String
-        if let runtimeOverride {
-            runtimeText = runtimeOverride
-        } else if config == nil {
-            stopMonitoring()
-            runtimeText = "Status: paste API key and click Save API Key"
-        } else if microphoneStatus != .authorized {
-            stopMonitoring()
-            runtimeText = "Status: click Request Microphone"
-        } else {
-            let monitorReady = startMonitoringIfNeeded()
+        let monitoringAction = AppBehavior.monitoringAction(
+            hasConfig: appState.config != nil,
+            microphonePermission: microphonePermission,
+            isMonitoring: monitor != nil
+        )
 
-            if monitorReady {
-                if accessibilityTrusted {
-                    runtimeText = "Status: ready - hold right option"
-                } else {
-                    runtimeText = "Status: ready (accessibility check shows missing; hotkey is active)"
-                }
-            } else {
+        switch monitoringAction {
+        case .start:
+            if !startMonitoringIfNeeded() {
                 stopMonitoring()
-                if accessibilityTrusted {
-                    runtimeText = "Status: global hotkey unavailable; enable Input Monitoring and relaunch"
-                } else {
-                    runtimeText = "Status: global hotkey unavailable; enable Input Monitoring (accessibility may still show missing)"
-                }
             }
+        case .stop:
+            stopMonitoring()
+        case .keep:
+            break
         }
 
-        windowController?.update(permissionText: permissionText, runtimeText: runtimeText)
+        appState.isMonitoring = monitor != nil
+        appState.hotkeyBackendDescription = monitor?.backendDescription ?? "none"
+
+        let snapshot = AppRefreshSnapshot(
+            hasConfig: appState.config != nil,
+            microphonePermission: microphonePermission,
+            accessibilityTrusted: accessibilityTrusted,
+            postEventAccess: postEventAccess,
+            listenEventAccess: listenEventAccess,
+            hotkeyDownCount: appState.hotkeyDownCount,
+            hotkeyUpCount: appState.hotkeyUpCount,
+            hotkeyBackendDescription: appState.hotkeyBackendDescription,
+            isMonitoring: appState.isMonitoring
+        )
+
+        appState.permissionText = AppBehavior.permissionText(for: snapshot)
+        appState.runtimeText = AppBehavior.runtimeText(for: snapshot, runtimeOverride: runtimeOverride)
+
+        windowController?.update(permissionText: appState.permissionText, runtimeText: appState.runtimeText)
 
         if let runtimeOverride {
             EchoLogger.log("runtime_override=\(runtimeOverride)")
@@ -1024,7 +1035,7 @@ final class EchoAppDelegate: NSObject, NSApplicationDelegate {
             return true
         }
 
-        guard let config else {
+        guard let config = appState.config else {
             return false
         }
 
@@ -1042,8 +1053,8 @@ final class EchoAppDelegate: NSObject, NSApplicationDelegate {
             modifierFlag: .maskAlternate,
             onKeyDown: { [weak self] in
                 Task { @MainActor in
-                    self?.hotkeyDownCount += 1
-                    EchoLogger.log("hotkey_down count=\(self?.hotkeyDownCount ?? 0)")
+                    self?.appState.hotkeyDownCount += 1
+                    EchoLogger.log("hotkey_down count=\(self?.appState.hotkeyDownCount ?? 0)")
                     self?.refreshState()
                 }
                 Task {
@@ -1052,8 +1063,8 @@ final class EchoAppDelegate: NSObject, NSApplicationDelegate {
             },
             onKeyUp: { [weak self] in
                 Task { @MainActor in
-                    self?.hotkeyUpCount += 1
-                    EchoLogger.log("hotkey_up count=\(self?.hotkeyUpCount ?? 0)")
+                    self?.appState.hotkeyUpCount += 1
+                    EchoLogger.log("hotkey_up count=\(self?.appState.hotkeyUpCount ?? 0)")
                     self?.refreshState()
                 }
                 Task {
@@ -1078,6 +1089,8 @@ final class EchoAppDelegate: NSObject, NSApplicationDelegate {
         monitor?.stop()
         monitor = nil
         controller = nil
+        appState.isMonitoring = false
+        appState.hotkeyBackendDescription = "none"
     }
 }
 
