@@ -106,3 +106,10 @@
 - Moved monitor start/stop decisions to reducer-emitted effects and added effect application wiring in app delegate.
 - Added sequence behavior tests for event flows in `Tests/EchoTests/AppStoreFlowTests.swift`.
 - Added `runtimeOverrideUpdated` event to update runtime status text directly from dictation callbacks without re-reading environment state.
+
+### Phase: Dictation runtime seams + controller behavior tests
+
+- Added `DictationDependencies` to separate dictation state transitions from runtime side effects (recording, transcription, output, file I/O, clock).
+- Updated `DictationController` to consume injected dependencies while keeping the existing live initializer for app runtime.
+- Marked runtime carriers as `Sendable` where needed for safe actor crossing (`AudioRecorder`, `TextPaster.OutputResult`, `DictationDependencies`).
+- Added behavior tests for controller-level flows in `Tests/EchoTests/DictationControllerBehaviorTests.swift` (busy-on-reentry, short-hold ignore, valid-hold transcribe/output/ready).

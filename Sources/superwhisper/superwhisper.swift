@@ -112,7 +112,7 @@ struct PersistedConfig: Codable {
     }
 }
 
-final class AudioRecorder {
+final class AudioRecorder: @unchecked Sendable {
     private var recorder: AVAudioRecorder?
     private var outputURL: URL?
 
@@ -454,7 +454,7 @@ final class GlobalModifierMonitor: @unchecked Sendable {
 }
 
 enum TextPaster {
-    struct OutputResult {
+    struct OutputResult: Sendable {
         let method: String
         let copiedToClipboard: Bool
     }
@@ -542,15 +542,57 @@ enum TextPaster {
     }
 }
 
+struct DictationDependencies: Sendable {
+    let startRecording: @Sendable () -> Bool
+    let stopRecording: @Sendable () -> URL?
+    let transcribe: @Sendable (URL) async -> String?
+    let outputText: @Sendable (String) -> TextPaster.OutputResult
+    let now: @Sendable () -> Date
+    let byteCount: @Sendable (URL?) -> Int
+    let removeFile: @Sendable (URL) -> Void
+
+    static func live(transcriber: OpenAITranscriber) -> DictationDependencies {
+        let recorder = AudioRecorder()
+        return DictationDependencies(
+            startRecording: {
+                recorder.start()
+            },
+            stopRecording: {
+                recorder.stop()
+            },
+            transcribe: { audioURL in
+                await transcriber.transcribe(audioURL: audioURL)
+            },
+            outputText: { text in
+                TextPaster.pasteAtCursor(text)
+            },
+            now: {
+                Date()
+            },
+            byteCount: { audioURL in
+                let path = audioURL?.path ?? ""
+                return (try? FileManager.default.attributesOfItem(atPath: path)[.size] as? NSNumber)?.intValue ?? 0
+            },
+            removeFile: { audioURL in
+                try? FileManager.default.removeItem(at: audioURL)
+            }
+        )
+    }
+}
+
 actor DictationController {
-    private let recorder = AudioRecorder()
-    private let transcriber: OpenAITranscriber
+    private let dependencies: DictationDependencies
     private let onStatus: @Sendable (String) -> Void
 
     private var state = DictationState()
 
     init(transcriber: OpenAITranscriber, onStatus: @escaping @Sendable (String) -> Void) {
-        self.transcriber = transcriber
+        dependencies = .live(transcriber: transcriber)
+        self.onStatus = onStatus
+    }
+
+    init(dependencies: DictationDependencies, onStatus: @escaping @Sendable (String) -> Void) {
+        self.dependencies = dependencies
         self.onStatus = onStatus
     }
 
@@ -559,14 +601,14 @@ actor DictationController {
         case .busy:
             onStatus("Status: busy - waiting for previous transcription")
         case .startRecording:
-            guard recorder.start() else {
+            guard dependencies.startRecording() else {
                 print("Could not start microphone recording.")
                 onStatus("Status: failed to start microphone recording")
                 return
             }
 
             state.phase = .recording
-            state.recordingStartTime = Date()
+            state.recordingStartTime = dependencies.now()
             print("Recording... (hold right option)")
             onStatus("Status: recording... (right option is active)")
         }
@@ -578,11 +620,11 @@ actor DictationController {
             return
         }
 
-        let now = Date()
+        let now = dependencies.now()
         let heldFor = now.timeIntervalSince(state.recordingStartTime ?? now)
-        let audioURL = recorder.stop()
+        let audioURL = dependencies.stopRecording()
         state.recordingStartTime = nil
-        let byteCount = (try? FileManager.default.attributesOfItem(atPath: audioURL?.path ?? "")[.size] as? NSNumber)?.intValue ?? 0
+        let byteCount = dependencies.byteCount(audioURL)
 
         let decision = DictationBehavior.keyUpDecision(
             for: .recording,
@@ -598,7 +640,7 @@ actor DictationController {
             return
         case .ignoreShortHold:
             if let audioURL {
-                try? FileManager.default.removeItem(at: audioURL)
+                dependencies.removeFile(audioURL)
             }
             state.phase = .idle
             print("Ignored: key hold too short.")
@@ -616,22 +658,20 @@ actor DictationController {
             print("Transcribing...")
             onStatus("Status: transcribing... (captured \(byteCount) bytes)")
 
-            let text = await transcriber.transcribe(audioURL: audioURL)?.trimmingCharacters(in: .whitespacesAndNewlines)
-            try? FileManager.default.removeItem(at: audioURL)
+            let text = await dependencies.transcribe(audioURL)?.trimmingCharacters(in: .whitespacesAndNewlines)
+            dependencies.removeFile(audioURL)
 
-            await MainActor.run {
-                if let text, !text.isEmpty {
-                    let result = TextPaster.pasteAtCursor(text)
-                    print("Output transcription with method: \(result.method)")
-                    if result.copiedToClipboard {
-                        self.onStatus("Status: transcription copied; output via \(result.method)")
-                    } else {
-                        self.onStatus("Status: output via \(result.method); clipboard write failed")
-                    }
+            if let text, !text.isEmpty {
+                let result = dependencies.outputText(text)
+                print("Output transcription with method: \(result.method)")
+                if result.copiedToClipboard {
+                    onStatus("Status: transcription copied; output via \(result.method)")
                 } else {
-                    print("No transcription returned.")
-                    self.onStatus("Status: no transcription returned")
+                    onStatus("Status: output via \(result.method); clipboard write failed")
                 }
+            } else {
+                print("No transcription returned.")
+                onStatus("Status: no transcription returned")
             }
 
             state.phase = .idle
