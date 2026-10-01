@@ -164,6 +164,34 @@ final class DictationControllerBehaviorTests: XCTestCase {
         )
     }
 
+    func testGivenProviderLabelWhenTranscriptionFailsThenStatusNamesProvider() async {
+        let runtime = DictationRuntimeBox()
+        runtime.startResult = true
+        runtime.stopURL = URL(fileURLWithPath: "/tmp/echo-gemini-fail.m4a")
+        runtime.byteCount = 256
+        runtime.transcribeResult = .failure(.api(statusCode: 403, reason: "PERMISSION_DENIED"))
+        runtime.nowQueue = [
+            Date(timeIntervalSince1970: 70),
+            Date(timeIntervalSince1970: 70.5),
+        ]
+
+        let statuses = StatusCollector()
+        let controller = DictationController(
+            dependencies: runtime.dependencies,
+            providerLabel: "Gemini (Vertex)"
+        ) { message in
+            statuses.append(message)
+        }
+
+        await controller.handleKeyDown()
+        await controller.handleKeyUp()
+
+        XCTAssertTrue(
+            statuses.snapshot().contains("Status: Gemini (Vertex) transcription failed - PERMISSION_DENIED"),
+            "expected provider-named failure, got \(statuses.snapshot())"
+        )
+    }
+
     func testGivenRecordingWhenKeyDownAgainThenBusyStatus() async {
         let runtime = DictationRuntimeBox()
         runtime.startResult = true

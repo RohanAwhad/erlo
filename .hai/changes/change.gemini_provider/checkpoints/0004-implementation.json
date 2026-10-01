@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "id": "checkpoint.change-gemini-provider.0004",
+  "change_id": "change.gemini_provider",
+  "sequence": 4,
+  "phase": "implementation",
+  "status": "in_progress",
+  "summary": "Starting implementation. Verified out-of-band that manual ADC OAuth refresh (no gcloud) mints a token in ~0.14s and calls Vertex generateContent successfully (HTTP 200, host aiplatform.googleapis.com, no x-goog-user-project header), de-risking the Swift auth design.",
+  "actor": "agent",
+  "created_at": "2026-10-01T19:44:51.889280Z",
+  "previous_id": "checkpoint.change-gemini-provider.0003",
+  "repository_revision": null,
+  "project_revision": null,
+  "delta_ids": [],
+  "task_updates": [
+    {
+      "task_id": "t.fix_clobber",
+      "status": "in_progress",
+      "evidence": []
+    }
+  ],
+  "artifacts": [
+    {
+      "kind": "report",
+      "reference": "adc-oauth-vertex-probe-passed",
+      "description": null
+    }
+  ]
+}

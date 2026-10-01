@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "id": "checkpoint.change-gemini-provider.0001",
+  "change_id": "change.gemini_provider",
+  "sequence": 1,
+  "phase": "intent",
+  "status": "completed",
+  "summary": "Captured the two-provider request and the accepted recommendations (ADC-OAuth-in-Swift auth, provider config+dropdown, low-latency Gemini default, terse dictation prompt, provider-attributed failures, fix config.save clobber first) as intent delta.",
+  "actor": "agent",
+  "created_at": "2026-10-01T19:42:07.935124Z",
+  "previous_id": null,
+  "repository_revision": null,
+  "project_revision": 2,
+  "delta_ids": [
+    "intent.gemini_provider.20261001"
+  ],
+  "task_updates": [],
+  "artifacts": [
+    {
+      "kind": "file",
+      "reference": ".hai/candidates/intent.gemini_provider.20261001.json",
+      "description": null
+    }
+  ]
+}

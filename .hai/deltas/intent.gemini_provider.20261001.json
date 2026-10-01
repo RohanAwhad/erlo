@@ -1,0 +1,316 @@
+{
+  "schema_version": 1,
+  "id": "intent.gemini_provider.20261001",
+  "kind": "intent",
+  "summary": "Add a second, user-selectable transcription provider (Gemini on Vertex AI) alongside OpenAI, with ADC OAuth-in-Swift auth, provider config + dropdown, a low-latency default model, a terse dictation prompt, and provider-attributed failures. Fix the config.save clobber first.",
+  "base_revision": 1,
+  "created_at": "2026-10-01T19:40:00Z",
+  "source": {
+    "kind": "human_message",
+    "text": "MESSAGE 1 (original request):\nnow take a look at gemini transcriber at ~/1_Projects/personal_projects/gemini transcriber or something. \n\nwe want to have 2 options openai transcription or gemini transcription. my company uses gemini vertex, so we should be able to use that. so read it, and tell me what you understand, and if you get my intended outcome. dont code, just recon, and understand\n\nMESSAGE 2 (decisions, accepting the recommendations):\ngo with the provided recommendations. Company data is fine, because it is company model. and yes to the other\n\nRECOMMENDATIONS ACCEPTED: (1) auth = read ADC JSON + OAuth refresh in Swift, no gcloud subprocess; (2) config gains transcription_provider + gemini_project/location/model, openai_* retained; (3) explicit provider dropdown in the UI; (4) default gemini model = low-latency flash (gemini-2.5-flash) with thinkingBudget 0; (5) terse verbatim dictation prompt, no paragraph/inaudible formatting; (6) status line names which provider failed; prerequisite = fix AppConfig.save clobber as read-modify-write first.",
+    "reference": null,
+    "repository_revision": null
+  },
+  "operations": [
+    {
+      "op": "add",
+      "node": {
+        "id": "int.cap.provider_choice",
+        "kind": "capability",
+        "label": "User-selectable transcription provider",
+        "description": "The user can choose between OpenAI transcription and Gemini-on-Vertex transcription; Echo works on either a personal OpenAI key or the company's Vertex access.",
+        "parent_id": "cap.transcribe",
+        "resolution": "focused",
+        "intent": {
+          "status": "intended",
+          "authority": "explicit_human",
+          "source_delta_ids": [
+            "intent.gemini_provider.20261001"
+          ],
+          "note": "Motivated by the OpenAI project having no transcription model access (403 model_not_found); the company uses Gemini via Vertex."
+        },
+        "observation": null,
+        "superseded_by": null
+      }
+    },
+    {
+      "op": "add",
+      "node": {
+        "id": "sys.transcriber_gemini",
+        "kind": "system",
+        "label": "VertexGeminiTranscriber",
+        "description": "Transcribes audio via Gemini on Vertex AI (generateContent with inline base64 audio), conforming to the existing transcribe seam: (URL) async -> Result<String, TranscriptionError>.",
+        "parent_id": null,
+        "resolution": "focused",
+        "intent": {
+          "status": "intended",
+          "authority": "explicit_human",
+          "source_delta_ids": [
+            "intent.gemini_provider.20261001"
+          ],
+          "note": null
+        },
+        "observation": null,
+        "superseded_by": null
+      }
+    },
+    {
+      "op": "add",
+      "node": {
+        "id": "decision.gemini_auth",
+        "kind": "decision",
+        "label": "Vertex auth via ADC JSON + OAuth refresh in Swift",
+        "description": "Read ~/.config/gcloud/application_default_credentials.json and perform the OAuth2 refresh in Swift (cache token ~55 min). No gcloud subprocess, which is slow (~1s) and unreliable under a GUI PATH. Host is aiplatform.googleapis.com (NOT {location}-aiplatform for global).",
+        "parent_id": null,
+        "resolution": "detailed",
+        "intent": {
+          "status": "intended",
+          "authority": "explicit_human",
+          "source_delta_ids": [
+            "intent.gemini_provider.20261001"
+          ],
+          "note": "Agent-recommended option explicitly accepted by the human."
+        },
+        "observation": null,
+        "superseded_by": null
+      }
+    },
+    {
+      "op": "add",
+      "node": {
+        "id": "decision.provider_config",
+        "kind": "decision",
+        "label": "Provider-aware config schema",
+        "description": "AppConfig/PersistedConfig gain transcription_provider (openai|gemini) and gemini_project / gemini_location / gemini_model; existing openai_* fields are retained and unchanged.",
+        "parent_id": null,
+        "resolution": "detailed",
+        "intent": {
+          "status": "intended",
+          "authority": "explicit_human",
+          "source_delta_ids": [
+            "intent.gemini_provider.20261001"
+          ],
+          "note": null
+        },
+        "observation": null,
+        "superseded_by": null
+      }
+    },
+    {
+      "op": "add",
+      "node": {
+        "id": "decision.provider_ui",
+        "kind": "decision",
+        "label": "Explicit provider dropdown",
+        "description": "The window shows an explicit provider selector (not auto-detect), so the choice is visible and deliberate.",
+        "parent_id": null,
+        "resolution": "detailed",
+        "intent": {
+          "status": "intended",
+          "authority": "explicit_human",
+          "source_delta_ids": [
+            "intent.gemini_provider.20261001"
+          ],
+          "note": null
+        },
+        "observation": null,
+        "superseded_by": null
+      }
+    },
+    {
+      "op": "add",
+      "node": {
+        "id": "decision.gemini_model_default",
+        "kind": "decision",
+        "label": "Low-latency Gemini default",
+        "description": "Default model gemini-2.5-flash (~1.3s measured) for interactive dictation, with generationConfig.thinkingConfig.thinkingBudget = 0 (mandatory, else 3.x latency explodes). Model overridable via config.",
+        "parent_id": null,
+        "resolution": "detailed",
+        "intent": {
+          "status": "intended",
+          "authority": "explicit_human",
+          "source_delta_ids": [
+            "intent.gemini_provider.20261001"
+          ],
+          "note": null
+        },
+        "observation": null,
+        "superseded_by": null
+      }
+    },
+    {
+      "op": "add",
+      "node": {
+        "id": "decision.dictation_prompt",
+        "kind": "decision",
+        "label": "Terse verbatim dictation prompt",
+        "description": "Gemini prompt asks for verbatim text only, no paragraph breaks and no [inaudible] markers, so the output is safe to type straight into an editor. Distinct from the batch-file prompt in the gemini_transcriber reference.",
+        "parent_id": null,
+        "resolution": "detailed",
+        "intent": {
+          "status": "intended",
+          "authority": "explicit_human",
+          "source_delta_ids": [
+            "intent.gemini_provider.20261001"
+          ],
+          "note": null
+        },
+        "observation": null,
+        "superseded_by": null
+      }
+    },
+    {
+      "op": "add",
+      "node": {
+        "id": "decision.failure_attribution",
+        "kind": "decision",
+        "label": "Provider-attributed failures",
+        "description": "When transcription fails, the status line and log name which provider failed and why (e.g. gemini PERMISSION_DENIED vs openai insufficient_quota), reusing the TranscriptionError.api reason path.",
+        "parent_id": null,
+        "resolution": "detailed",
+        "intent": {
+          "status": "intended",
+          "authority": "explicit_human",
+          "source_delta_ids": [
+            "intent.gemini_provider.20261001"
+          ],
+          "note": null
+        },
+        "observation": null,
+        "superseded_by": null
+      }
+    },
+    {
+      "op": "add",
+      "node": {
+        "id": "decision.company_data_ok",
+        "kind": "decision",
+        "label": "Company Vertex for dictation audio is acceptable",
+        "description": "Sending dictation audio through the Red Hat Vertex project (lightwell-devel) is accepted by the human because it is a company model.",
+        "parent_id": null,
+        "resolution": "focused",
+        "intent": {
+          "status": "intended",
+          "authority": "explicit_human",
+          "source_delta_ids": [
+            "intent.gemini_provider.20261001"
+          ],
+          "note": "Resolves the data-path concern raised during recon."
+        },
+        "observation": null,
+        "superseded_by": null
+      }
+    },
+    {
+      "op": "add",
+      "node": {
+        "id": "decision.fix_config_clobber",
+        "kind": "decision",
+        "label": "Fix config.save clobber first (prerequisite)",
+        "description": "AppConfig.save(apiKey:) currently rewrites model/endpoint to hardcoded defaults. Convert it to read-modify-write before adding provider fields, so saving the API key cannot drop provider settings.",
+        "parent_id": null,
+        "resolution": "detailed",
+        "intent": {
+          "status": "intended",
+          "authority": "explicit_human",
+          "source_delta_ids": [
+            "intent.gemini_provider.20261001"
+          ],
+          "note": "Flagged by the agent as a prerequisite; accepted under 'yes to the other'."
+        },
+        "observation": null,
+        "superseded_by": null
+      }
+    },
+    {
+      "op": "relate",
+      "relation": {
+        "id": "rel.int.gemini_impl_transcribe",
+        "source": "sys.transcriber_gemini",
+        "kind": "implements",
+        "target": "cap.transcribe"
+      }
+    },
+    {
+      "op": "relate",
+      "relation": {
+        "id": "rel.int.gemini_satisfies_choice",
+        "source": "sys.transcriber_gemini",
+        "kind": "satisfies",
+        "target": "int.cap.provider_choice"
+      }
+    },
+    {
+      "op": "relate",
+      "relation": {
+        "id": "rel.int.openai_satisfies_choice",
+        "source": "sys.transcriber_openai",
+        "kind": "satisfies",
+        "target": "int.cap.provider_choice"
+      }
+    },
+    {
+      "op": "relate",
+      "relation": {
+        "id": "rel.int.auth_constrains_gemini",
+        "source": "decision.gemini_auth",
+        "kind": "constrains",
+        "target": "sys.transcriber_gemini"
+      }
+    },
+    {
+      "op": "relate",
+      "relation": {
+        "id": "rel.int.model_constrains_gemini",
+        "source": "decision.gemini_model_default",
+        "kind": "constrains",
+        "target": "sys.transcriber_gemini"
+      }
+    },
+    {
+      "op": "relate",
+      "relation": {
+        "id": "rel.int.prompt_constrains_gemini",
+        "source": "decision.dictation_prompt",
+        "kind": "constrains",
+        "target": "sys.transcriber_gemini"
+      }
+    },
+    {
+      "op": "relate",
+      "relation": {
+        "id": "rel.int.cfg_constrains_config",
+        "source": "decision.provider_config",
+        "kind": "constrains",
+        "target": "sys.config"
+      }
+    },
+    {
+      "op": "relate",
+      "relation": {
+        "id": "rel.int.clobber_constrains_config",
+        "source": "decision.fix_config_clobber",
+        "kind": "constrains",
+        "target": "sys.config"
+      }
+    },
+    {
+      "op": "relate",
+      "relation": {
+        "id": "rel.int.ui_constrains_ui",
+        "source": "decision.provider_ui",
+        "kind": "constrains",
+        "target": "sys.ui"
+      }
+    },
+    {
+      "op": "relate",
+      "relation": {
+        "id": "rel.int.attrib_constrains_controller",
+        "source": "decision.failure_attribution",
+        "kind": "constrains",
+        "target": "sys.dictation_controller"
+      }
+    }
+  ]
+}

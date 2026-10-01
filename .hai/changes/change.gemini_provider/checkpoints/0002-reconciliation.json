@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "id": "checkpoint.change-gemini-provider.0002",
+  "change_id": "change.gemini_provider",
+  "sequence": 2,
+  "phase": "reconciliation",
+  "status": "completed",
+  "summary": "Brownfield baseline established: 22 observed nodes covering dictation outcome, transcription (OpenAI-only), config, hotkey, output cascade, UI, installer, and the backend-agnostic transcribe seam the new provider will plug into.",
+  "actor": "agent",
+  "created_at": "2026-10-01T19:42:08.057408Z",
+  "previous_id": "checkpoint.change-gemini-provider.0001",
+  "repository_revision": "5222ff289b7016aa232168fb483b5d72daf2e37e",
+  "project_revision": 2,
+  "delta_ids": [
+    "obs.bootstrap.20261001"
+  ],
+  "task_updates": [],
+  "artifacts": [
+    {
+      "kind": "file",
+      "reference": ".hai/candidates/obs.bootstrap.20261001.json",
+      "description": null
+    }
+  ]
+}

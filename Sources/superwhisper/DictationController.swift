@@ -159,7 +159,9 @@ struct DictationDependencies: Sendable {
     let byteCount: @Sendable (URL?) -> Int
     let removeFile: @Sendable (URL) -> Void
 
-    static func live(transcriber: OpenAITranscriber) -> DictationDependencies {
+    static func live(
+        transcribe: @escaping @Sendable (URL) async -> Result<String, TranscriptionError>
+    ) -> DictationDependencies {
         let recorder = AudioRecorder()
         return DictationDependencies(
             startRecording: {
@@ -168,9 +170,7 @@ struct DictationDependencies: Sendable {
             stopRecording: {
                 recorder.stop()
             },
-            transcribe: { audioURL in
-                await transcriber.transcribe(audioURL: audioURL)
-            },
+            transcribe: transcribe,
             outputText: { text in
                 TextPaster.pasteAtCursor(text)
             },
@@ -191,16 +191,27 @@ struct DictationDependencies: Sendable {
 actor DictationController {
     private let dependencies: DictationDependencies
     private let onStatus: @Sendable (String) -> Void
+    private let providerLabel: String
 
     private var state = DictationState()
 
-    init(transcriber: OpenAITranscriber, onStatus: @escaping @Sendable (String) -> Void) {
-        dependencies = .live(transcriber: transcriber)
+    init(
+        transcribe: @escaping @Sendable (URL) async -> Result<String, TranscriptionError>,
+        providerLabel: String = "",
+        onStatus: @escaping @Sendable (String) -> Void
+    ) {
+        dependencies = .live(transcribe: transcribe)
+        self.providerLabel = providerLabel
         self.onStatus = onStatus
     }
 
-    init(dependencies: DictationDependencies, onStatus: @escaping @Sendable (String) -> Void) {
+    init(
+        dependencies: DictationDependencies,
+        providerLabel: String = "",
+        onStatus: @escaping @Sendable (String) -> Void
+    ) {
         self.dependencies = dependencies
+        self.providerLabel = providerLabel
         self.onStatus = onStatus
     }
 
@@ -289,7 +300,8 @@ actor DictationController {
                 }
             case let .failure(error):
                 print("Transcription failed: \(error)")
-                onStatus("Status: transcription failed - \(error.shortReason)")
+                let prefix = providerLabel.isEmpty ? "" : "\(providerLabel) "
+                onStatus("Status: \(prefix)transcription failed - \(error.shortReason)")
             }
 
             state.phase = .idle

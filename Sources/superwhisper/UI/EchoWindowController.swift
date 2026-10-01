@@ -8,7 +8,9 @@ final class EchoWindowController: NSWindowController, NSWindowDelegate {
     var onRefreshStatus: (() -> Void)?
     var onRunDiagnostics: (() -> Void)?
     var onRunOutputTest: (() -> Void)?
+    var onSelectProvider: ((TranscriptionProvider) -> Void)?
 
+    private let providerPopUp = NSPopUpButton(frame: .zero, pullsDown: false)
     private let apiKeyField = NSSecureTextField()
     private let permissionLabel = NSTextField(labelWithString: "Permissions: checking...")
     private let runtimeLabel = NSTextField(labelWithString: "Status: starting...")
@@ -42,6 +44,12 @@ final class EchoWindowController: NSWindowController, NSWindowDelegate {
 
     func setAPIKey(_ apiKey: String) {
         apiKeyField.stringValue = apiKey
+    }
+
+    func setProvider(_ provider: TranscriptionProvider) {
+        if let index = TranscriptionProvider.allCases.firstIndex(of: provider) {
+            providerPopUp.selectItem(at: index)
+        }
     }
 
     func update(permissionText: String, runtimeText: String) {
@@ -82,6 +90,15 @@ final class EchoWindowController: NSWindowController, NSWindowDelegate {
         NSWorkspace.shared.open(settingsURL)
     }
 
+    @objc private func providerChanged() {
+        let index = providerPopUp.indexOfSelectedItem
+        let providers = TranscriptionProvider.allCases
+        guard providers.indices.contains(index) else {
+            return
+        }
+        onSelectProvider?(providers[index])
+    }
+
     private func setupUI() {
         guard let contentView = window?.contentView else {
             return
@@ -95,6 +112,16 @@ final class EchoWindowController: NSWindowController, NSWindowDelegate {
         subtitleLabel.maximumNumberOfLines = 2
 
         apiKeyField.placeholderString = "Paste OpenAI API key"
+
+        let providerLabel = NSTextField(labelWithString: "Transcription provider:")
+        providerPopUp.removeAllItems()
+        providerPopUp.addItems(withTitles: TranscriptionProvider.allCases.map(\.displayName))
+        providerPopUp.target = self
+        providerPopUp.action = #selector(providerChanged)
+        let providerRow = NSStackView(views: [providerLabel, providerPopUp])
+        providerRow.orientation = .horizontal
+        providerRow.spacing = 10
+        providerRow.alignment = .centerY
 
         let saveButton = NSButton(title: "Save API Key", target: self, action: #selector(saveAPIKeyPressed))
         let micButton = NSButton(title: "Request Microphone", target: self, action: #selector(requestMicrophonePressed))
@@ -125,6 +152,7 @@ final class EchoWindowController: NSWindowController, NSWindowDelegate {
         let stack = NSStackView(views: [
             titleLabel,
             subtitleLabel,
+            providerRow,
             apiKeyField,
             firstRow,
             secondRow,

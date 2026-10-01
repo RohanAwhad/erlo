@@ -7,3 +7,8 @@ DerivedData/
 .swiftpm/xcode/package.xcworkspace/contents.xcworkspacedata
 .netrc
 /logs/
+
+# HAI scratch: keep canonical project.json/deltas/changes, drop locks and candidates
+.hai/state.lock
+.hai/**/*.lock
+.hai/candidates/

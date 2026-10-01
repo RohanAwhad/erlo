@@ -1,0 +1,830 @@
+{
+  "schema_version": 1,
+  "project": {
+    "id": "project.echo",
+    "name": "Echo",
+    "mode": "brownfield",
+    "description": "macOS hold-to-talk dictation: hold right option, record mic, transcribe, insert text at the cursor.",
+    "revision": 2,
+    "created_at": "2026-10-01T19:37:28.020879Z",
+    "updated_at": "2026-10-01T19:40:00Z",
+    "repository_revision": "5222ff289b7016aa232168fb483b5d72daf2e37e"
+  },
+  "nodes": [
+    {
+      "id": "outcome.dictation",
+      "kind": "outcome",
+      "label": "Spoken audio becomes text at the cursor",
+      "description": "Holding the right option key records the microphone; on release the audio is transcribed and the text is inserted into the frontmost app.",
+      "parent_id": null,
+      "resolution": "coarse",
+      "intent": null,
+      "observation": {
+        "status": "supported",
+        "confidence": "high",
+        "evidence": [
+          {
+            "kind": "code",
+            "reference": "Sources/superwhisper/DictationController.swift (DictationController.handleKeyDown/handleKeyUp)",
+            "description": "End-to-end record->transcribe->output flow.",
+            "repository_revision": null,
+            "stance": "supports"
+          },
+          {
+            "kind": "runtime",
+            "reference": "~/logs/echo_diagnostics.log 2026-10-01T19:18:40 text_output method=unicode",
+            "description": "Verified live dictation inserted text at cursor this session.",
+            "repository_revision": null,
+            "stance": "supports"
+          }
+        ]
+      },
+      "superseded_by": null
+    },
+    {
+      "id": "cap.hotkey",
+      "kind": "capability",
+      "label": "Global hold-to-talk hotkey",
+      "description": "Right option held = recording; release = stop. Detected globally across apps.",
+      "parent_id": "outcome.dictation",
+      "resolution": "coarse",
+      "intent": null,
+      "observation": {
+        "status": "supported",
+        "confidence": "high",
+        "evidence": [
+          {
+            "kind": "code",
+            "reference": "Sources/superwhisper/HotkeyMonitor.swift (GlobalModifierMonitor)",
+            "description": null,
+            "repository_revision": null,
+            "stance": "supports"
+          }
+        ]
+      },
+      "superseded_by": null
+    },
+    {
+      "id": "cap.record",
+      "kind": "capability",
+      "label": "Record microphone audio",
+      "description": "Captures AAC/16kHz/mono m4a to a temp file while the key is held.",
+      "parent_id": "outcome.dictation",
+      "resolution": "coarse",
+      "intent": null,
+      "observation": {
+        "status": "supported",
+        "confidence": "high",
+        "evidence": [
+          {
+            "kind": "code",
+            "reference": "Sources/superwhisper/DictationController.swift (AudioRecorder)",
+            "description": null,
+            "repository_revision": null,
+            "stance": "supports"
+          }
+        ]
+      },
+      "superseded_by": null
+    },
+    {
+      "id": "cap.transcribe",
+      "kind": "capability",
+      "label": "Transcribe audio to text",
+      "description": "Sends recorded audio to a transcription API and returns text. Currently OpenAI only.",
+      "parent_id": "outcome.dictation",
+      "resolution": "coarse",
+      "intent": null,
+      "observation": {
+        "status": "supported",
+        "confidence": "high",
+        "evidence": [
+          {
+            "kind": "code",
+            "reference": "Sources/superwhisper/Transcriber.swift (OpenAITranscriber.transcribe)",
+            "description": "Single provider: OpenAI /v1/audio/transcriptions.",
+            "repository_revision": null,
+            "stance": "supports"
+          }
+        ]
+      },
+      "superseded_by": null
+    },
+    {
+      "id": "cap.insert",
+      "kind": "capability",
+      "label": "Insert transcript at cursor",
+      "description": "3-tier output: clipboard write first, then synthetic Unicode keystrokes, then Cmd+V, then clipboard-only.",
+      "parent_id": "outcome.dictation",
+      "resolution": "coarse",
+      "intent": null,
+      "observation": {
+        "status": "supported",
+        "confidence": "high",
+        "evidence": [
+          {
+            "kind": "code",
+            "reference": "Sources/superwhisper/DictationController.swift (TextPaster.pasteAtCursor)",
+            "description": null,
+            "repository_revision": null,
+            "stance": "supports"
+          }
+        ]
+      },
+      "superseded_by": null
+    },
+    {
+      "id": "cap.config",
+      "kind": "capability",
+      "label": "Store and load credentials/config",
+      "description": "Plaintext JSON config with API key, model, endpoint.",
+      "parent_id": "outcome.dictation",
+      "resolution": "coarse",
+      "intent": null,
+      "observation": {
+        "status": "supported",
+        "confidence": "high",
+        "evidence": [
+          {
+            "kind": "code",
+            "reference": "Sources/superwhisper/Transcriber.swift (AppConfig.load/save, PersistedConfig)",
+            "description": null,
+            "repository_revision": null,
+            "stance": "supports"
+          }
+        ]
+      },
+      "superseded_by": null
+    },
+    {
+      "id": "cap.apikey_entry",
+      "kind": "capability",
+      "label": "Enter and save API key in-app",
+      "description": "Secure text field with a working Edit menu so paste/copy/cut function.",
+      "parent_id": "outcome.dictation",
+      "resolution": "coarse",
+      "intent": null,
+      "observation": {
+        "status": "supported",
+        "confidence": "high",
+        "evidence": [
+          {
+            "kind": "code",
+            "reference": "Sources/superwhisper/UI/EchoMainMenu.swift; Sources/superwhisper/UI/EchoWindowController.swift",
+            "description": null,
+            "repository_revision": null,
+            "stance": "supports"
+          }
+        ]
+      },
+      "superseded_by": null
+    },
+    {
+      "id": "cap.diagnostics",
+      "kind": "capability",
+      "label": "Diagnose permissions and output path",
+      "description": "Run Diagnostics and Run Output Test report mic/accessibility/post-event/input-monitoring state and insertion method to the log and UI.",
+      "parent_id": "outcome.dictation",
+      "resolution": "coarse",
+      "intent": null,
+      "observation": {
+        "status": "supported",
+        "confidence": "high",
+        "evidence": [
+          {
+            "kind": "code",
+            "reference": "Sources/superwhisper/AppDelegate.swift (buildDiagnosticsReport, buildOutputTestReport)",
+            "description": null,
+            "repository_revision": null,
+            "stance": "supports"
+          }
+        ]
+      },
+      "superseded_by": null
+    },
+    {
+      "id": "sys.appstore",
+      "kind": "system",
+      "label": "Unidirectional AppStore / reducer",
+      "description": "Hand-rolled mini-TCA: pure AppReducer maps AppEvent to [AppEffect]; AppDelegate.apply(effects:) runs side effects.",
+      "parent_id": null,
+      "resolution": "coarse",
+      "intent": null,
+      "observation": {
+        "status": "supported",
+        "confidence": "high",
+        "evidence": [
+          {
+            "kind": "code",
+            "reference": "Sources/superwhisper/AppStore.swift; Sources/superwhisper/AppState.swift",
+            "description": null,
+            "repository_revision": null,
+            "stance": "supports"
+          }
+        ]
+      },
+      "superseded_by": null
+    },
+    {
+      "id": "sys.dictation_controller",
+      "kind": "system",
+      "label": "DictationController actor",
+      "description": "Actor orchestrating record->transcribe->output via injected DictationDependencies closures.",
+      "parent_id": null,
+      "resolution": "coarse",
+      "intent": null,
+      "observation": {
+        "status": "supported",
+        "confidence": "high",
+        "evidence": [
+          {
+            "kind": "code",
+            "reference": "Sources/superwhisper/DictationController.swift (DictationController, DictationDependencies)",
+            "description": null,
+            "repository_revision": null,
+            "stance": "supports"
+          }
+        ]
+      },
+      "superseded_by": null
+    },
+    {
+      "id": "sys.hotkey_monitor",
+      "kind": "system",
+      "label": "Triple-backend hotkey monitor",
+      "description": "CGEventTap + NSEvent global monitor + 35ms key-state poll feeding one debounced state machine; poll-confirmed release.",
+      "parent_id": null,
+      "resolution": "coarse",
+      "intent": null,
+      "observation": {
+        "status": "supported",
+        "confidence": "high",
+        "evidence": [
+          {
+            "kind": "code",
+            "reference": "Sources/superwhisper/HotkeyMonitor.swift",
+            "description": null,
+            "repository_revision": null,
+            "stance": "supports"
+          }
+        ]
+      },
+      "superseded_by": null
+    },
+    {
+      "id": "sys.transcriber_openai",
+      "kind": "system",
+      "label": "OpenAITranscriber",
+      "description": "Hand-built multipart POST to OpenAI; returns Result<String, TranscriptionError>; logs API failures to the diagnostics log.",
+      "parent_id": null,
+      "resolution": "coarse",
+      "intent": null,
+      "observation": {
+        "status": "supported",
+        "confidence": "high",
+        "evidence": [
+          {
+            "kind": "code",
+            "reference": "Sources/superwhisper/Transcriber.swift (OpenAITranscriber, MultipartBody, TranscriptionError)",
+            "description": null,
+            "repository_revision": null,
+            "stance": "supports"
+          }
+        ]
+      },
+      "superseded_by": null
+    },
+    {
+      "id": "sys.text_paster",
+      "kind": "system",
+      "label": "TextPaster output cascade",
+      "description": "Gates on CGPreflightPostEventAccess(); OutputMethod enum unicode/cmdv_fallback/clipboard_only.",
+      "parent_id": null,
+      "resolution": "coarse",
+      "intent": null,
+      "observation": {
+        "status": "supported",
+        "confidence": "high",
+        "evidence": [
+          {
+            "kind": "code",
+            "reference": "Sources/superwhisper/DictationController.swift (TextPaster)",
+            "description": null,
+            "repository_revision": null,
+            "stance": "supports"
+          }
+        ]
+      },
+      "superseded_by": null
+    },
+    {
+      "id": "sys.config",
+      "kind": "system",
+      "label": "AppConfig JSON store",
+      "description": "Loads/saves ~/Library/Application Support/Echo/config.json. save(apiKey:) currently rewrites model/endpoint to hardcoded defaults (known clobber bug).",
+      "parent_id": null,
+      "resolution": "coarse",
+      "intent": null,
+      "observation": {
+        "status": "supported",
+        "confidence": "high",
+        "evidence": [
+          {
+            "kind": "code",
+            "reference": "Sources/superwhisper/Transcriber.swift (AppConfig.save)",
+            "description": "save ignores in-memory model/endpoint and writes defaults.",
+            "repository_revision": null,
+            "stance": "supports"
+          }
+        ]
+      },
+      "superseded_by": null
+    },
+    {
+      "id": "sys.ui",
+      "kind": "system",
+      "label": "AppKit window + main menu",
+      "description": "EchoWindowController (API key field, permission/diagnostics buttons) and EchoMainMenu (app + Edit menu).",
+      "parent_id": null,
+      "resolution": "coarse",
+      "intent": null,
+      "observation": {
+        "status": "supported",
+        "confidence": "high",
+        "evidence": [
+          {
+            "kind": "code",
+            "reference": "Sources/superwhisper/UI/EchoWindowController.swift; Sources/superwhisper/UI/EchoMainMenu.swift",
+            "description": null,
+            "repository_revision": null,
+            "stance": "supports"
+          }
+        ]
+      },
+      "superseded_by": null
+    },
+    {
+      "id": "sys.installer",
+      "kind": "system",
+      "label": "install_app.sh bundle + signing",
+      "description": "Builds release binary, assembles .app, signs with detected Apple Development identity (ad-hoc fallback) so TCC grants survive rebuilds.",
+      "parent_id": null,
+      "resolution": "coarse",
+      "intent": null,
+      "observation": {
+        "status": "supported",
+        "confidence": "high",
+        "evidence": [
+          {
+            "kind": "code",
+            "reference": "scripts/install_app.sh",
+            "description": null,
+            "repository_revision": null,
+            "stance": "supports"
+          },
+          {
+            "kind": "doc",
+            "reference": "docs/troubleshooting-permissions.md",
+            "description": null,
+            "repository_revision": null,
+            "stance": "supports"
+          }
+        ]
+      },
+      "superseded_by": null
+    },
+    {
+      "id": "state.config_file",
+      "kind": "state",
+      "label": "config.json (plaintext)",
+      "description": "~/Library/Application Support/Echo/config.json holding openai_api_key, model, endpoint.",
+      "parent_id": null,
+      "resolution": "coarse",
+      "intent": null,
+      "observation": {
+        "status": "supported",
+        "confidence": "high",
+        "evidence": [
+          {
+            "kind": "code",
+            "reference": "Sources/superwhisper/Transcriber.swift (AppConfig.configFileURL, PersistedConfig.CodingKeys)",
+            "description": null,
+            "repository_revision": null,
+            "stance": "supports"
+          }
+        ]
+      },
+      "superseded_by": null
+    },
+    {
+      "id": "state.dictation_phase",
+      "kind": "state",
+      "label": "Dictation phase",
+      "description": "idle / recording / transcribing, held in the DictationController actor.",
+      "parent_id": null,
+      "resolution": "coarse",
+      "intent": null,
+      "observation": {
+        "status": "supported",
+        "confidence": "high",
+        "evidence": [
+          {
+            "kind": "code",
+            "reference": "Sources/superwhisper/AppState.swift (DictationPhase, DictationState)",
+            "description": null,
+            "repository_revision": null,
+            "stance": "supports"
+          }
+        ]
+      },
+      "superseded_by": null
+    },
+    {
+      "id": "constraint.tcc",
+      "kind": "constraint",
+      "label": "Requires macOS TCC permissions",
+      "description": "Microphone, Accessibility, PostEvent, and Input Monitoring grants are needed; ad-hoc signing ties them to the binary hash.",
+      "parent_id": null,
+      "resolution": "coarse",
+      "intent": null,
+      "observation": {
+        "status": "supported",
+        "confidence": "high",
+        "evidence": [
+          {
+            "kind": "doc",
+            "reference": "docs/troubleshooting-permissions.md",
+            "description": null,
+            "repository_revision": null,
+            "stance": "supports"
+          },
+          {
+            "kind": "runtime",
+            "reference": "~/logs/echo_diagnostics.log diagnostics_run lines",
+            "description": null,
+            "repository_revision": null,
+            "stance": "supports"
+          }
+        ]
+      },
+      "superseded_by": null
+    },
+    {
+      "id": "constraint.post_event",
+      "kind": "constraint",
+      "label": "Typing needs post-event access",
+      "description": "Without CGPreflightPostEventAccess the transcript can only go to the clipboard, not be typed at the cursor.",
+      "parent_id": null,
+      "resolution": "coarse",
+      "intent": null,
+      "observation": {
+        "status": "supported",
+        "confidence": "high",
+        "evidence": [
+          {
+            "kind": "code",
+            "reference": "Sources/superwhisper/DictationController.swift (TextPaster.pasteAtCursor canPostEvents gate)",
+            "description": null,
+            "repository_revision": null,
+            "stance": "supports"
+          }
+        ]
+      },
+      "superseded_by": null
+    },
+    {
+      "id": "decision.transcribe_seam",
+      "kind": "decision",
+      "label": "Backend-agnostic transcribe seam",
+      "description": "DictationDependencies.transcribe is @Sendable (URL) async -> Result<String, TranscriptionError>, a provider-independent closure injected into the controller.",
+      "parent_id": null,
+      "resolution": "coarse",
+      "intent": null,
+      "observation": {
+        "status": "supported",
+        "confidence": "high",
+        "evidence": [
+          {
+            "kind": "code",
+            "reference": "Sources/superwhisper/DictationController.swift (DictationDependencies.transcribe, .live)",
+            "description": null,
+            "repository_revision": null,
+            "stance": "supports"
+          }
+        ]
+      },
+      "superseded_by": null
+    },
+    {
+      "id": "decision.error_result",
+      "kind": "decision",
+      "label": "Typed transcription Result",
+      "description": "Transcription returns Result<String, TranscriptionError> with distinct cases (audioUnreadable, transportUnavailable, api, malformedResponse) surfaced to the UI and log.",
+      "parent_id": null,
+      "resolution": "coarse",
+      "intent": null,
+      "observation": {
+        "status": "supported",
+        "confidence": "high",
+        "evidence": [
+          {
+            "kind": "code",
+            "reference": "Sources/superwhisper/Transcriber.swift (TranscriptionError)",
+            "description": null,
+            "repository_revision": null,
+            "stance": "supports"
+          }
+        ]
+      },
+      "superseded_by": null
+    },
+    {
+      "id": "int.cap.provider_choice",
+      "kind": "capability",
+      "label": "User-selectable transcription provider",
+      "description": "The user can choose between OpenAI transcription and Gemini-on-Vertex transcription; Echo works on either a personal OpenAI key or the company's Vertex access.",
+      "parent_id": "cap.transcribe",
+      "resolution": "focused",
+      "intent": {
+        "status": "intended",
+        "authority": "explicit_human",
+        "source_delta_ids": [
+          "intent.gemini_provider.20261001"
+        ],
+        "note": "Motivated by the OpenAI project having no transcription model access (403 model_not_found); the company uses Gemini via Vertex."
+      },
+      "observation": null,
+      "superseded_by": null
+    },
+    {
+      "id": "sys.transcriber_gemini",
+      "kind": "system",
+      "label": "VertexGeminiTranscriber",
+      "description": "Transcribes audio via Gemini on Vertex AI (generateContent with inline base64 audio), conforming to the existing transcribe seam: (URL) async -> Result<String, TranscriptionError>.",
+      "parent_id": null,
+      "resolution": "focused",
+      "intent": {
+        "status": "intended",
+        "authority": "explicit_human",
+        "source_delta_ids": [
+          "intent.gemini_provider.20261001"
+        ],
+        "note": null
+      },
+      "observation": null,
+      "superseded_by": null
+    },
+    {
+      "id": "decision.gemini_auth",
+      "kind": "decision",
+      "label": "Vertex auth via ADC JSON + OAuth refresh in Swift",
+      "description": "Read ~/.config/gcloud/application_default_credentials.json and perform the OAuth2 refresh in Swift (cache token ~55 min). No gcloud subprocess, which is slow (~1s) and unreliable under a GUI PATH. Host is aiplatform.googleapis.com (NOT {location}-aiplatform for global).",
+      "parent_id": null,
+      "resolution": "detailed",
+      "intent": {
+        "status": "intended",
+        "authority": "explicit_human",
+        "source_delta_ids": [
+          "intent.gemini_provider.20261001"
+        ],
+        "note": "Agent-recommended option explicitly accepted by the human."
+      },
+      "observation": null,
+      "superseded_by": null
+    },
+    {
+      "id": "decision.provider_config",
+      "kind": "decision",
+      "label": "Provider-aware config schema",
+      "description": "AppConfig/PersistedConfig gain transcription_provider (openai|gemini) and gemini_project / gemini_location / gemini_model; existing openai_* fields are retained and unchanged.",
+      "parent_id": null,
+      "resolution": "detailed",
+      "intent": {
+        "status": "intended",
+        "authority": "explicit_human",
+        "source_delta_ids": [
+          "intent.gemini_provider.20261001"
+        ],
+        "note": null
+      },
+      "observation": null,
+      "superseded_by": null
+    },
+    {
+      "id": "decision.provider_ui",
+      "kind": "decision",
+      "label": "Explicit provider dropdown",
+      "description": "The window shows an explicit provider selector (not auto-detect), so the choice is visible and deliberate.",
+      "parent_id": null,
+      "resolution": "detailed",
+      "intent": {
+        "status": "intended",
+        "authority": "explicit_human",
+        "source_delta_ids": [
+          "intent.gemini_provider.20261001"
+        ],
+        "note": null
+      },
+      "observation": null,
+      "superseded_by": null
+    },
+    {
+      "id": "decision.gemini_model_default",
+      "kind": "decision",
+      "label": "Low-latency Gemini default",
+      "description": "Default model gemini-2.5-flash (~1.3s measured) for interactive dictation, with generationConfig.thinkingConfig.thinkingBudget = 0 (mandatory, else 3.x latency explodes). Model overridable via config.",
+      "parent_id": null,
+      "resolution": "detailed",
+      "intent": {
+        "status": "intended",
+        "authority": "explicit_human",
+        "source_delta_ids": [
+          "intent.gemini_provider.20261001"
+        ],
+        "note": null
+      },
+      "observation": null,
+      "superseded_by": null
+    },
+    {
+      "id": "decision.dictation_prompt",
+      "kind": "decision",
+      "label": "Terse verbatim dictation prompt",
+      "description": "Gemini prompt asks for verbatim text only, no paragraph breaks and no [inaudible] markers, so the output is safe to type straight into an editor. Distinct from the batch-file prompt in the gemini_transcriber reference.",
+      "parent_id": null,
+      "resolution": "detailed",
+      "intent": {
+        "status": "intended",
+        "authority": "explicit_human",
+        "source_delta_ids": [
+          "intent.gemini_provider.20261001"
+        ],
+        "note": null
+      },
+      "observation": null,
+      "superseded_by": null
+    },
+    {
+      "id": "decision.failure_attribution",
+      "kind": "decision",
+      "label": "Provider-attributed failures",
+      "description": "When transcription fails, the status line and log name which provider failed and why (e.g. gemini PERMISSION_DENIED vs openai insufficient_quota), reusing the TranscriptionError.api reason path.",
+      "parent_id": null,
+      "resolution": "detailed",
+      "intent": {
+        "status": "intended",
+        "authority": "explicit_human",
+        "source_delta_ids": [
+          "intent.gemini_provider.20261001"
+        ],
+        "note": null
+      },
+      "observation": null,
+      "superseded_by": null
+    },
+    {
+      "id": "decision.company_data_ok",
+      "kind": "decision",
+      "label": "Company Vertex for dictation audio is acceptable",
+      "description": "Sending dictation audio through the Red Hat Vertex project (lightwell-devel) is accepted by the human because it is a company model.",
+      "parent_id": null,
+      "resolution": "focused",
+      "intent": {
+        "status": "intended",
+        "authority": "explicit_human",
+        "source_delta_ids": [
+          "intent.gemini_provider.20261001"
+        ],
+        "note": "Resolves the data-path concern raised during recon."
+      },
+      "observation": null,
+      "superseded_by": null
+    },
+    {
+      "id": "decision.fix_config_clobber",
+      "kind": "decision",
+      "label": "Fix config.save clobber first (prerequisite)",
+      "description": "AppConfig.save(apiKey:) currently rewrites model/endpoint to hardcoded defaults. Convert it to read-modify-write before adding provider fields, so saving the API key cannot drop provider settings.",
+      "parent_id": null,
+      "resolution": "detailed",
+      "intent": {
+        "status": "intended",
+        "authority": "explicit_human",
+        "source_delta_ids": [
+          "intent.gemini_provider.20261001"
+        ],
+        "note": "Flagged by the agent as a prerequisite; accepted under 'yes to the other'."
+      },
+      "observation": null,
+      "superseded_by": null
+    }
+  ],
+  "relations": [
+    {
+      "id": "rel.openai_impl_transcribe",
+      "source": "sys.transcriber_openai",
+      "kind": "implements",
+      "target": "cap.transcribe"
+    },
+    {
+      "id": "rel.paster_impl_insert",
+      "source": "sys.text_paster",
+      "kind": "implements",
+      "target": "cap.insert"
+    },
+    {
+      "id": "rel.monitor_impl_hotkey",
+      "source": "sys.hotkey_monitor",
+      "kind": "implements",
+      "target": "cap.hotkey"
+    },
+    {
+      "id": "rel.config_impl_config",
+      "source": "sys.config",
+      "kind": "implements",
+      "target": "cap.config"
+    },
+    {
+      "id": "rel.controller_impl_transcribe",
+      "source": "sys.dictation_controller",
+      "kind": "implements",
+      "target": "cap.transcribe"
+    },
+    {
+      "id": "rel.postevent_constrains_insert",
+      "source": "constraint.post_event",
+      "kind": "constrains",
+      "target": "cap.insert"
+    },
+    {
+      "id": "rel.seam_derives_controller",
+      "source": "decision.transcribe_seam",
+      "kind": "derived_from",
+      "target": "sys.dictation_controller"
+    },
+    {
+      "id": "rel.int.gemini_impl_transcribe",
+      "source": "sys.transcriber_gemini",
+      "kind": "implements",
+      "target": "cap.transcribe"
+    },
+    {
+      "id": "rel.int.gemini_satisfies_choice",
+      "source": "sys.transcriber_gemini",
+      "kind": "satisfies",
+      "target": "int.cap.provider_choice"
+    },
+    {
+      "id": "rel.int.openai_satisfies_choice",
+      "source": "sys.transcriber_openai",
+      "kind": "satisfies",
+      "target": "int.cap.provider_choice"
+    },
+    {
+      "id": "rel.int.auth_constrains_gemini",
+      "source": "decision.gemini_auth",
+      "kind": "constrains",
+      "target": "sys.transcriber_gemini"
+    },
+    {
+      "id": "rel.int.model_constrains_gemini",
+      "source": "decision.gemini_model_default",
+      "kind": "constrains",
+      "target": "sys.transcriber_gemini"
+    },
+    {
+      "id": "rel.int.prompt_constrains_gemini",
+      "source": "decision.dictation_prompt",
+      "kind": "constrains",
+      "target": "sys.transcriber_gemini"
+    },
+    {
+      "id": "rel.int.cfg_constrains_config",
+      "source": "decision.provider_config",
+      "kind": "constrains",
+      "target": "sys.config"
+    },
+    {
+      "id": "rel.int.clobber_constrains_config",
+      "source": "decision.fix_config_clobber",
+      "kind": "constrains",
+      "target": "sys.config"
+    },
+    {
+      "id": "rel.int.ui_constrains_ui",
+      "source": "decision.provider_ui",
+      "kind": "constrains",
+      "target": "sys.ui"
+    },
+    {
+      "id": "rel.int.attrib_constrains_controller",
+      "source": "decision.failure_attribution",
+      "kind": "constrains",
+      "target": "sys.dictation_controller"
+    }
+  ],
+  "applied_delta_ids": [
+    "obs.bootstrap.20261001",
+    "intent.gemini_provider.20261001"
+  ]
+}

@@ -197,3 +197,16 @@
   - the file-organization guidance still described the codebase as "largely single-file".
 - Replaced the flat source path with the actual module list.
 - Documented the signing model and the TCC failure mode in the Run section, so an agent facing a broken hotkey or missing cursor insertion reads `docs/troubleshooting-permissions.md` before assuming a code bug.
+
+### Phase: Second transcription provider (Gemini on Vertex AI)
+
+- Added a user-selectable transcription provider (OpenAI or Gemini-on-Vertex), so Echo works on either a personal OpenAI key or the company's Vertex access. Motivated by the OpenAI project having no transcription-model access (403 model_not_found).
+- Tracked under HAI Change Set `change.gemini_provider` (intent delta `intent.gemini_provider.20261001`, IR r2); checkpoints record intent/reconciliation/contract/implementation/verification/reconciliation.
+- Config: `AppConfig`/`PersistedConfig` gained `transcription_provider` + `gemini_project`/`gemini_location`/`gemini_model`; `openai_*` retained. Per-provider readiness (OpenAI needs a key; Gemini needs a project, which defaults) so a Gemini-only user without an OpenAI key still runs.
+- Fixed the pre-existing `AppConfig.save` clobber: it is now read-modify-write, so saving the API key no longer discards provider/model/endpoint/gemini fields. Load/save are path-parameterized so tests never touch the real config.
+- `VertexTokenProvider` (actor): mints Google OAuth tokens from the ADC `authorized_user` file by refreshing directly against `oauth2.googleapis.com/token` (no `gcloud` subprocess), cached until ~60s before expiry. Verified a manual refresh is ~0.15s vs ~0.8-1.1s for the subprocess.
+- `VertexGeminiTranscriber`: inline base64 audio to `aiplatform.googleapis.com .../locations/<loc>/...:generateContent` (host is always `aiplatform.googleapis.com`; `{location}-aiplatform` 404s for `global`), `thinkingBudget: 0`, terse verbatim dictation prompt. Conforms to the existing seam `(URL) async -> Result<String, TranscriptionError>`.
+- `TranscriberFactory` selects the transcriber by provider; `DictationController` now takes a provider-agnostic transcribe closure plus a `providerLabel`, and names the provider in failure status/log (e.g. `Gemini (Vertex) transcription failed - PERMISSION_DENIED`).
+- UI: provider dropdown that persists the choice and rebuilds monitoring so the next dictation uses the new backend.
+- Default Gemini model `gemini-2.5-flash` (~1.3s measured) for interactive latency; overridable.
+- Tests 48 -> 71 (AppConfig clobber/round-trip, VertexAuth refresh+cache+errors, GeminiTranscriber parse/flow/mapping, provider-attributed failure). Live acceptance confirmed: real transcriber via real ADC returned an exact transcript from lightwell-devel in 1.24s.

@@ -3,10 +3,37 @@
 Minimal macOS hold-to-talk transcription tool in Swift:
 
 - Hold `right option` to record audio.
-- Release `right option` to send audio to OpenAI transcription API.
+- Release `right option` to transcribe via the selected provider.
 - Transcribed text is inserted at the active cursor (Unicode key events, with `Cmd+V` fallback).
-- API key is entered in the app UI (`NSSecureTextField`) and saved locally.
+- Two transcription providers, chosen from a dropdown in the app:
+  - **OpenAI** — uses an API key entered in the UI (`NSSecureTextField`).
+  - **Gemini (Vertex AI)** — uses your `gcloud` Application Default Credentials; no key needed.
 - Diagnostics button runs environment checks and writes logs to `~/logs/echo_diagnostics.log`.
+
+## Transcription providers
+
+Pick the provider in the **Transcription provider** dropdown; the choice is saved to
+`config.json` and persists across launches.
+
+### OpenAI
+Paste an OpenAI API key and click **Save API Key**.
+
+### Gemini (Vertex AI)
+Authenticates with your Google Application Default Credentials (ADC); no API key is
+stored in Echo. The OAuth refresh runs in-process (no `gcloud` subprocess).
+
+```bash
+gcloud auth application-default login   # only if ADC is missing/expired
+```
+
+Config keys (all optional, with defaults):
+
+| Key | Default | Notes |
+|---|---|---|
+| `transcription_provider` | `openai` | `openai` or `gemini` |
+| `gemini_project` | `lightwell-devel` | GCP project with Vertex AI enabled |
+| `gemini_location` | `global` | Gemini 3.x serves only on `global` |
+| `gemini_model` | `gemini-2.5-flash` | low-latency default for dictation |
 
 ## Requirements
 

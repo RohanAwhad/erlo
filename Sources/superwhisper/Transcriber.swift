@@ -1,76 +1,181 @@
 import Foundation
 
-struct AppConfig {
+enum TranscriptionProvider: String, Codable, CaseIterable, Sendable {
+    case openai
+    case gemini
+
+    var displayName: String {
+        switch self {
+        case .openai:
+            return "OpenAI"
+        case .gemini:
+            return "Gemini (Vertex)"
+        }
+    }
+}
+
+struct AppConfig: Sendable {
+    let provider: TranscriptionProvider
+    // OpenAI
     let apiKey: String
     let model: String
     let endpoint: URL
+    // Gemini on Vertex AI
+    let geminiProject: String
+    let geminiLocation: String
+    let geminiModel: String
 
-    private static let defaultModel = "gpt-4o-mini-transcribe"
-    private static let defaultEndpoint = "https://api.openai.com/v1/audio/transcriptions"
+    static let defaultModel = "gpt-4o-mini-transcribe"
+    static let defaultEndpoint = "https://api.openai.com/v1/audio/transcriptions"
+    static let defaultGeminiProject = "lightwell-devel"
+    static let defaultGeminiLocation = "global"
+    static let defaultGeminiModel = "gemini-2.5-flash"
 
     static let configFileURL: URL = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent("Library/Application Support/Echo/config.json")
 
-    static func load() -> AppConfig? {
-        let fileData = try? Data(contentsOf: configFileURL)
-        guard let fileData else {
-            return nil
-        }
-
-        let persisted = try? JSONDecoder().decode(PersistedConfig.self, from: fileData)
-        guard let persisted else {
-            return nil
-        }
-
-        guard !persisted.apiKey.isEmpty else {
-            return nil
-        }
-
-        let model = persisted.model ?? defaultModel
-        let endpointString = persisted.endpoint ?? defaultEndpoint
-
-        guard let endpoint = URL(string: endpointString) else {
-            return nil
-        }
-
-        return AppConfig(apiKey: persisted.apiKey, model: model, endpoint: endpoint)
+    init(
+        provider: TranscriptionProvider = .openai,
+        apiKey: String = "",
+        model: String? = nil,
+        endpoint: URL? = nil,
+        geminiProject: String? = nil,
+        geminiLocation: String? = nil,
+        geminiModel: String? = nil
+    ) {
+        self.provider = provider
+        self.apiKey = apiKey
+        self.model = model ?? Self.defaultModel
+        self.endpoint = endpoint ?? URL(string: Self.defaultEndpoint)!
+        self.geminiProject = geminiProject ?? Self.defaultGeminiProject
+        self.geminiLocation = geminiLocation ?? Self.defaultGeminiLocation
+        self.geminiModel = geminiModel ?? Self.defaultGeminiModel
     }
 
+    init(persisted: PersistedConfig) {
+        self.init(
+            provider: TranscriptionProvider(rawValue: persisted.provider ?? "") ?? .openai,
+            apiKey: persisted.apiKey ?? "",
+            model: persisted.model,
+            endpoint: (persisted.endpoint).flatMap(URL.init(string:)),
+            geminiProject: persisted.geminiProject,
+            geminiLocation: persisted.geminiLocation,
+            geminiModel: persisted.geminiModel
+        )
+    }
+
+    /// Whether the selected provider has the minimum configuration to run.
+    /// OpenAI needs an API key; Gemini needs a project (which has a default).
+    var isReady: Bool {
+        switch provider {
+        case .openai:
+            return !apiKey.isEmpty
+        case .gemini:
+            return !geminiProject.isEmpty
+        }
+    }
+
+    static func load() -> AppConfig? {
+        load(from: configFileURL)
+    }
+
+    static func load(from url: URL) -> AppConfig? {
+        guard let fileData = try? Data(contentsOf: url),
+              let persisted = try? JSONDecoder().decode(PersistedConfig.self, from: fileData)
+        else {
+            return nil
+        }
+
+        let config = AppConfig(persisted: persisted)
+        return config.isReady ? config : nil
+    }
+
+    /// Persists the OpenAI API key without disturbing any other field
+    /// (read-modify-write). Returns false for an empty key.
     static func save(apiKey: String) -> Bool {
+        save(apiKey: apiKey, to: configFileURL)
+    }
+
+    static func save(apiKey: String, to url: URL) -> Bool {
         let trimmedKey = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedKey.isEmpty else {
             return false
         }
 
-        let persisted = PersistedConfig(
-            apiKey: trimmedKey,
-            model: defaultModel,
-            endpoint: defaultEndpoint
-        )
+        var persisted = loadPersistedOrDefault(from: url)
+        persisted.apiKey = trimmedKey
+        return write(persisted, to: url)
+    }
 
-        let directory = configFileURL.deletingLastPathComponent()
+    /// Persists the selected provider without disturbing any other field.
+    /// Does not require an API key, so a Gemini-only user can switch providers.
+    static func save(provider: TranscriptionProvider) -> Bool {
+        save(provider: provider, to: configFileURL)
+    }
+
+    static func save(provider: TranscriptionProvider, to url: URL) -> Bool {
+        var persisted = loadPersistedOrDefault(from: url)
+        persisted.provider = provider.rawValue
+        return write(persisted, to: url)
+    }
+
+    private static func loadPersistedOrDefault(from url: URL) -> PersistedConfig {
+        if let fileData = try? Data(contentsOf: url),
+           let persisted = try? JSONDecoder().decode(PersistedConfig.self, from: fileData) {
+            return persisted
+        }
+        return PersistedConfig()
+    }
+
+    private static func write(_ persisted: PersistedConfig, to url: URL) -> Bool {
+        let directory = url.deletingLastPathComponent()
         guard (try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)) != nil else {
             return false
         }
 
-        let encoded = try? JSONEncoder().encode(persisted)
-        guard let encoded else {
+        guard let encoded = try? JSONEncoder().encode(persisted) else {
             return false
         }
 
-        return (try? encoded.write(to: configFileURL, options: .atomic)) != nil
+        return (try? encoded.write(to: url, options: .atomic)) != nil
     }
 }
 
 struct PersistedConfig: Codable {
-    let apiKey: String
-    let model: String?
-    let endpoint: String?
+    var provider: String?
+    var apiKey: String?
+    var model: String?
+    var endpoint: String?
+    var geminiProject: String?
+    var geminiLocation: String?
+    var geminiModel: String?
+
+    init(
+        provider: String? = nil,
+        apiKey: String? = nil,
+        model: String? = nil,
+        endpoint: String? = nil,
+        geminiProject: String? = nil,
+        geminiLocation: String? = nil,
+        geminiModel: String? = nil
+    ) {
+        self.provider = provider
+        self.apiKey = apiKey
+        self.model = model
+        self.endpoint = endpoint
+        self.geminiProject = geminiProject
+        self.geminiLocation = geminiLocation
+        self.geminiModel = geminiModel
+    }
 
     enum CodingKeys: String, CodingKey {
+        case provider = "transcription_provider"
         case apiKey = "openai_api_key"
         case model = "openai_transcription_model"
         case endpoint = "openai_transcription_endpoint"
+        case geminiProject = "gemini_project"
+        case geminiLocation = "gemini_location"
+        case geminiModel = "gemini_model"
     }
 }
 
@@ -161,7 +266,7 @@ struct OpenAITranscriber: Sendable {
             let reason = Self.failureReason(statusCode: httpResponse.statusCode, body: data)
             let flattenedBody = body.replacingOccurrences(of: "\n", with: " ")
             print("OpenAI API error (\(httpResponse.statusCode)): \(body)")
-            EchoLogger.log("transcription_failed stage=api status=\(httpResponse.statusCode) reason=\(reason) body=\(flattenedBody)")
+            EchoLogger.log("transcription_failed provider=openai stage=api status=\(httpResponse.statusCode) reason=\(reason) body=\(flattenedBody)")
             return .failure(.api(statusCode: httpResponse.statusCode, reason: reason))
         }
 
@@ -195,6 +300,23 @@ struct OpenAITranscriber: Sendable {
 
 struct TranscriptionResponse: Decodable {
     let text: String
+}
+
+/// Builds the backend-agnostic transcribe closure for the configured provider,
+/// so the DictationController never knows which backend it is using.
+enum TranscriberFactory {
+    static func makeTranscribe(
+        config: AppConfig
+    ) -> @Sendable (URL) async -> Result<String, TranscriptionError> {
+        switch config.provider {
+        case .openai:
+            let transcriber = OpenAITranscriber(config: config)
+            return { await transcriber.transcribe(audioURL: $0) }
+        case .gemini:
+            let transcriber = VertexGeminiTranscriber(config: config)
+            return { await transcriber.transcribe(audioURL: $0) }
+        }
+    }
 }
 
 enum MultipartBody {

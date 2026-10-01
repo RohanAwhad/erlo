@@ -30,11 +30,15 @@ final class EchoAppDelegate: NSObject, NSApplicationDelegate {
         windowController.onRunOutputTest = { [weak self] in
             self?.dispatch(.outputTestRequested)
         }
+        windowController.onSelectProvider = { [weak self] provider in
+            self?.selectProvider(provider)
+        }
 
         self.windowController = windowController
 
         if let loaded = AppConfig.load() {
             windowController.setAPIKey(loaded.apiKey)
+            windowController.setProvider(loaded.provider)
         }
 
         windowController.showWindow(nil)
@@ -48,6 +52,20 @@ final class EchoAppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         true
+    }
+
+    /// Persists the chosen provider and rebuilds the monitor so the next
+    /// dictation uses the new provider's transcriber.
+    private func selectProvider(_ provider: TranscriptionProvider) {
+        guard AppConfig.save(provider: provider) else {
+            EchoLogger.log("provider_save_failed provider=\(provider.rawValue)")
+            refreshState(runtimeOverride: "Status: could not save provider selection")
+            return
+        }
+
+        EchoLogger.log("provider_selected=\(provider.rawValue)")
+        stopMonitoring()
+        refreshState(runtimeOverride: "Status: provider set to \(provider.displayName)")
     }
 
     private func saveAPIKey(_ apiKey: String) {
@@ -186,8 +204,10 @@ final class EchoAppDelegate: NSObject, NSApplicationDelegate {
             return false
         }
 
+        EchoLogger.log("transcriber_provider=\(config.provider.rawValue)")
         let controller = DictationController(
-            transcriber: OpenAITranscriber(config: config),
+            transcribe: TranscriberFactory.makeTranscribe(config: config),
+            providerLabel: config.provider.displayName,
             onStatus: { [weak self] message in
                 Task { @MainActor in
                     EchoLogger.log("dictation_status \(message)")

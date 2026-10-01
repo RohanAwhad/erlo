@@ -1,0 +1,181 @@
+{
+  "schema_version": 1,
+  "id": "change.gemini_provider",
+  "title": "Add Gemini-on-Vertex as a second transcription provider",
+  "summary": "Make transcription provider user-selectable (OpenAI or Gemini on Vertex AI). Add provider-aware config, a Swift ADC/OAuth Vertex transcriber conforming to the existing transcribe seam, a provider dropdown, provider-attributed failures, and a low-latency default. Fix the AppConfig.save clobber first.",
+  "intent_delta_ids": [
+    "intent.gemini_provider.20261001"
+  ],
+  "base_ir_revision": 2,
+  "base_repository_revision": "5222ff289b7016aa232168fb483b5d72daf2e37e",
+  "scope_node_ids": [
+    "cap.transcribe",
+    "int.cap.provider_choice",
+    "sys.transcriber_gemini",
+    "sys.transcriber_openai",
+    "sys.config",
+    "sys.ui",
+    "sys.dictation_controller",
+    "state.config_file",
+    "decision.gemini_auth",
+    "decision.provider_config",
+    "decision.provider_ui",
+    "decision.gemini_model_default",
+    "decision.dictation_prompt",
+    "decision.failure_attribution",
+    "decision.fix_config_clobber"
+  ],
+  "contract": {
+    "satisfy_node_ids": [
+      "int.cap.provider_choice",
+      "sys.transcriber_gemini",
+      "decision.gemini_auth",
+      "decision.provider_config",
+      "decision.provider_ui",
+      "decision.gemini_model_default",
+      "decision.dictation_prompt",
+      "decision.failure_attribution",
+      "decision.fix_config_clobber"
+    ],
+    "preserve_node_ids": [
+      "outcome.dictation",
+      "cap.transcribe",
+      "sys.transcriber_openai",
+      "cap.insert",
+      "cap.hotkey",
+      "cap.record",
+      "cap.config",
+      "cap.apikey_entry",
+      "constraint.post_event",
+      "decision.error_result",
+      "decision.transcribe_seam"
+    ],
+    "acceptance_criteria": [
+      {
+        "id": "ac.openai_noregress",
+        "statement": "With provider=openai, dictation transcribes via OpenAI exactly as before; existing OpenAI tests still pass.",
+        "node_ids": [
+          "sys.transcriber_openai",
+          "cap.transcribe"
+        ]
+      },
+      {
+        "id": "ac.gemini_works",
+        "statement": "With provider=gemini, a recorded clip is transcribed via Vertex Gemini and returned as Result.success text (verified against the live lightwell-devel project).",
+        "node_ids": [
+          "sys.transcriber_gemini",
+          "int.cap.provider_choice"
+        ]
+      },
+      {
+        "id": "ac.provider_selectable",
+        "statement": "The provider is chosen in the UI dropdown and the choice persists across relaunch via config.",
+        "node_ids": [
+          "decision.provider_ui",
+          "decision.provider_config"
+        ]
+      },
+      {
+        "id": "ac.no_clobber",
+        "statement": "Saving the API key preserves transcription_provider, model, endpoint, and gemini_* fields (read-modify-write, covered by a regression test).",
+        "node_ids": [
+          "decision.fix_config_clobber",
+          "sys.config"
+        ]
+      },
+      {
+        "id": "ac.swift_auth",
+        "statement": "Gemini authentication reads ADC JSON and refreshes the OAuth token in Swift with caching; no gcloud subprocess is spawned.",
+        "node_ids": [
+          "decision.gemini_auth"
+        ]
+      },
+      {
+        "id": "ac.failure_named",
+        "statement": "A transcription failure shows a status line naming the provider and reason and writes it to the diagnostics log.",
+        "node_ids": [
+          "decision.failure_attribution"
+        ]
+      },
+      {
+        "id": "ac.build_test",
+        "statement": "swift build and swift test both pass.",
+        "node_ids": []
+      }
+    ],
+    "open_question_ids": []
+  },
+  "tasks": [
+    {
+      "id": "t.fix_clobber",
+      "statement": "Convert AppConfig.save to read-modify-write and add a regression test.",
+      "node_ids": [
+        "decision.fix_config_clobber",
+        "sys.config"
+      ]
+    },
+    {
+      "id": "t.config_fields",
+      "statement": "Add transcription_provider + gemini_project/location/model to AppConfig and PersistedConfig, with defaults and a TranscriptionProvider enum.",
+      "node_ids": [
+        "decision.provider_config",
+        "sys.config",
+        "state.config_file"
+      ]
+    },
+    {
+      "id": "t.gemini_auth",
+      "statement": "Implement ADC credential load and OAuth token refresh/cache in Swift (no subprocess).",
+      "node_ids": [
+        "decision.gemini_auth"
+      ]
+    },
+    {
+      "id": "t.gemini_transcriber",
+      "statement": "Implement VertexGeminiTranscriber (inline base64 audio, generateContent, thinkingBudget 0, terse prompt) returning Result<String, TranscriptionError>.",
+      "node_ids": [
+        "sys.transcriber_gemini",
+        "decision.gemini_model_default",
+        "decision.dictation_prompt"
+      ]
+    },
+    {
+      "id": "t.provider_select",
+      "statement": "Select the transcriber by provider when constructing the DictationController; keep the transcribe seam unchanged.",
+      "node_ids": [
+        "sys.dictation_controller",
+        "int.cap.provider_choice"
+      ]
+    },
+    {
+      "id": "t.ui_dropdown",
+      "statement": "Add a provider dropdown to the window and persist the selection.",
+      "node_ids": [
+        "decision.provider_ui",
+        "sys.ui"
+      ]
+    },
+    {
+      "id": "t.failure_attrib",
+      "statement": "Attribute transcription failures to the active provider in status text and the log.",
+      "node_ids": [
+        "decision.failure_attribution",
+        "sys.dictation_controller"
+      ]
+    },
+    {
+      "id": "t.tests",
+      "statement": "Add tests: Gemini response/error parsing, config round-trip preserving all fields, provider selection.",
+      "node_ids": [
+        "sys.transcriber_gemini",
+        "sys.config"
+      ]
+    },
+    {
+      "id": "t.verify_docs",
+      "statement": "swift build + full suite, update devlogs/README, final IR reconciliation, commit and push.",
+      "node_ids": []
+    }
+  ],
+  "created_at": "2026-10-01T19:41:30Z"
+}

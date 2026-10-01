@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "id": "checkpoint.change-gemini-provider.0005",
+  "change_id": "change.gemini_provider",
+  "sequence": 5,
+  "phase": "implementation",
+  "status": "in_progress",
+  "summary": "Implemented the provider split: config.save is read-modify-write; AppConfig/PersistedConfig gained transcription_provider + gemini_* with per-provider readiness; VertexTokenProvider mints ADC OAuth tokens in Swift (cached); VertexGeminiTranscriber conforms to the transcribe seam; TranscriberFactory selects by provider; controller takes a provider-agnostic transcribe closure + providerLabel; UI has a provider dropdown that persists and rebuilds monitoring; failures are provider-attributed in status and log. Full app builds clean.",
+  "actor": "agent",
+  "created_at": "2026-10-01T19:49:08.126037Z",
+  "previous_id": "checkpoint.change-gemini-provider.0004",
+  "repository_revision": null,
+  "project_revision": null,
+  "delta_ids": [],
+  "task_updates": [
+    {
+      "task_id": "t.fix_clobber",
+      "status": "completed",
+      "evidence": []
+    },
+    {
+      "task_id": "t.config_fields",
+      "status": "completed",
+      "evidence": []
+    },
+    {
+      "task_id": "t.gemini_auth",
+      "status": "completed",
+      "evidence": []
+    },
+    {
+      "task_id": "t.gemini_transcriber",
+      "status": "completed",
+      "evidence": []
+    },
+    {
+      "task_id": "t.provider_select",
+      "status": "completed",
+      "evidence": []
+    },
+    {
+      "task_id": "t.ui_dropdown",
+      "status": "completed",
+      "evidence": []
+    },
+    {
+      "task_id": "t.failure_attrib",
+      "status": "completed",
+      "evidence": []
+    },
+    {
+      "task_id": "t.tests",
+      "status": "in_progress",
+      "evidence": []
+    }
+  ],
+  "artifacts": [
+    {
+      "kind": "file",
+      "reference": "Sources/superwhisper/GeminiTranscriber.swift",
+      "description": null
+    },
+    {
+      "kind": "file",
+      "reference": "Sources/superwhisper/VertexAuth.swift",
+      "description": null
+    },
+    {
+      "kind": "report",
+      "reference": "swift-build-complete",
+      "description": null
+    }
+  ]
+}
