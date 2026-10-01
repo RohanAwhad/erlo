@@ -14,14 +14,17 @@
   - `AppStore.swift` — reducer, `AppEvent`, `AppEffect`
   - `DictationController.swift` — recorder, text output, dictation actor
   - `HotkeyMonitor.swift` — event tap + global monitor + poll backends
-  - `Transcriber.swift` — config, OpenAI multipart client
+  - `Transcriber.swift` — `AppConfig`/`PersistedConfig`, `OpenAITranscriber`, `TranscriberFactory` (provider dispatch)
+  - `GeminiTranscriber.swift` — `VertexGeminiTranscriber` (Gemini on Vertex AI)
+  - `VertexAuth.swift` — `VertexTokenProvider` (ADC OAuth token minting + cache)
   - `Logging.swift`
   - `UI/EchoWindowController.swift`, `UI/EchoMainMenu.swift`
 - Installer script: `scripts/install_app.sh`.
 - Runtime config path: `~/Library/Application Support/Echo/config.json`.
 - Diagnostics log path: `~/logs/echo_diagnostics.log`.
-- Test status: `Tests/EchoTests` (48 tests) — run with `swift test`.
+- Test status: `Tests/EchoTests` (71 tests) — run with `swift test`.
 - CI status: no `.github/workflows/` files checked in.
+- Setup & orientation (build, install, credentials for both providers): `docs/SETUP.md`.
 - Permission troubleshooting: `docs/troubleshooting-permissions.md`.
 - Project history lives in `devlogs.md`; read it at session start.
 

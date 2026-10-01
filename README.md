@@ -1,5 +1,9 @@
 # Echo (Swift MVP)
 
+> **New here (human or AI agent)?** Start with
+> [docs/SETUP.md](docs/SETUP.md) — full setup & orientation: repo map, build,
+> install on macOS, permissions, and credentials for both OpenAI and Gemini/Vertex.
+
 Minimal macOS hold-to-talk transcription tool in Swift:
 
 - Hold `right option` to record audio.
