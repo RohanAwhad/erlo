@@ -49,21 +49,30 @@ final class AppConfigTests: XCTestCase {
     }
 
     func testSaveProviderPreservesApiKeyAndFields() {
+        let json = #"{"gemini_project":"their-project"}"#
+        try! json.write(to: configURL, atomically: true, encoding: .utf8)
+
         XCTAssertTrue(AppConfig.save(apiKey: "key-123", to: configURL))
         XCTAssertTrue(AppConfig.save(provider: .gemini, to: configURL))
 
         let reloaded = AppConfig.load(from: configURL)
         XCTAssertEqual(reloaded?.provider, .gemini)
         XCTAssertEqual(reloaded?.apiKey, "key-123")
+        XCTAssertEqual(reloaded?.geminiProject, "their-project")
     }
 
     func testSaveProviderWorksWithoutAnyApiKey() {
-        // A Gemini-only user never enters an OpenAI key.
+        // A Gemini-only user never enters an OpenAI key; the project comes from
+        // first-run env seeding or a hand-edited config.
+        let json = #"{"gemini_project":"their-project"}"#
+        try! json.write(to: configURL, atomically: true, encoding: .utf8)
+
         XCTAssertTrue(AppConfig.save(provider: .gemini, to: configURL))
 
         let reloaded = AppConfig.load(from: configURL)
         XCTAssertEqual(reloaded?.provider, .gemini)
-        XCTAssertEqual(reloaded?.geminiProject, AppConfig.defaultGeminiProject)
+        XCTAssertEqual(reloaded?.apiKey, "")
+        XCTAssertEqual(reloaded?.geminiProject, "their-project")
     }
 
     func testSaveEmptyApiKeyIsRejected() {
@@ -86,7 +95,9 @@ final class AppConfigTests: XCTestCase {
     func testReadinessPerProvider() {
         XCTAssertFalse(AppConfig(provider: .openai, apiKey: "").isReady)
         XCTAssertTrue(AppConfig(provider: .openai, apiKey: "k").isReady)
-        XCTAssertTrue(AppConfig(provider: .gemini, apiKey: "").isReady)
+        // Gemini has no baked-in project default, so it needs an explicit one.
+        XCTAssertFalse(AppConfig(provider: .gemini, apiKey: "").isReady)
+        XCTAssertTrue(AppConfig(provider: .gemini, apiKey: "", geminiProject: "p").isReady)
         XCTAssertFalse(AppConfig(provider: .gemini, apiKey: "", geminiProject: "").isReady)
     }
 }

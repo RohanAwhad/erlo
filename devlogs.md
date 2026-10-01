@@ -210,3 +210,13 @@
 - UI: provider dropdown that persists the choice and rebuilds monitoring so the next dictation uses the new backend.
 - Default Gemini model `gemini-2.5-flash` (~1.3s measured) for interactive latency; overridable.
 - Tests 48 -> 71 (AppConfig clobber/round-trip, VertexAuth refresh+cache+errors, GeminiTranscriber parse/flow/mapping, provider-attributed failure). Live acceptance confirmed: real transcriber via real ADC returned an exact transcript from lightwell-devel in 1.24s.
+
+### Phase: Shareable release (first-run env seeding + v0.1.0 DMG)
+
+- Packaging for friends: `scripts/package_release.sh` builds the arm64 release, assembles `dist/Echo.app`, signs it (Apple Development, `ECHO_SIGNING_IDENTITY` override), runs `codesign --verify --deep --strict`, and wraps it in `dist/Echo-<version>.dmg` (drag-to-Applications, prints sha256). `/dist/` is gitignored. Signed but not notarized, so release notes cover the one-time `xattr -dr com.apple.quarantine` (or System Settings ▸ Open Anyway).
+- First-run seeding: when `config.json` is absent, `ShellEnvSeed` reads `~/.zshenv` -> `~/.zprofile` -> `~/.zshrc` (later assignments win) plus the launch environment, and seeds `openai_api_key` from `OPENAI_API_KEY`, `gemini_project` from `GOOGLE_CLOUD_PROJECT`/`GCLOUD_PROJECT`/`CLOUDSDK_CORE_PROJECT`, `gemini_location` from `GOOGLE_VERTEX_LOCATION`/`VERTEX_LOCATION`/`GOOGLE_CLOUD_LOCATION`. Provider becomes gemini when a project is found, else openai. Only literal assignments are parsed (no command substitution); seeded values never overwrite an existing config; the outcome is logged as `env_seed ...`.
+- Removed the baked-in `lightwell-devel` Gemini default: a hardcoded company project would silently send another user's audio there. `gemini_project` is now required for the Gemini provider (seeded from env or set in config.json); OpenAI flow unchanged.
+- `AppConfig.write` made internal so the seeder reuses the same atomic write path.
+- Tests 71 -> 78 (ShellEnvSeed parsing/mapping/precedence/no-clobber; AppConfig readiness updated for the required project).
+- Docs: SETUP.md gains "Install from a prebuilt release (friends)" and §10.1 seeding reference; README updated.
+- Distribution: GitHub draft release `v0.1.0` on the private repo with the DMG attached (friends must be collaborators to download).

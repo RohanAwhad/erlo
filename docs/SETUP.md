@@ -125,6 +125,33 @@ If you don't have a certificate, get a free one by signing into Xcode with an
 Apple ID (Xcode ▸ Settings ▸ Accounts ▸ Manage Certificates ▸ + ▸ Apple
 Development), then re-run the installer.
 
+### Install from a prebuilt release (friends)
+
+Maintainers produce the artifact with `scripts/package_release.sh`, which writes
+`dist/Echo-<version>.dmg` (signed, **not notarized** — see below). To install:
+
+1. Download the DMG from the repo's **Releases** page (the repo is private, so
+   you must be a collaborator).
+2. Open the DMG, drag **Echo** into **Applications**.
+3. macOS quarantines downloaded, un-notarized apps. Clear the flag once:
+   ```bash
+   xattr -dr com.apple.quarantine /Applications/Echo.app
+   ```
+   Or: try to open the app, then **System Settings ▸ Privacy & Security ▸ Open
+   Anyway**.
+4. Launch Echo and continue at §6 (permissions). Credentials: §7–§9.
+
+On first launch with no `config.json`, Echo seeds one from your shell profiles
+(§10.1), so if you already `export OPENAI_API_KEY` / `GOOGLE_CLOUD_PROJECT` in
+`~/.zshrc` you can start dictating with no manual configuration.
+
+To build the release artifact locally:
+
+```bash
+./scripts/package_release.sh                 # -> dist/Echo-0.1.0.dmg (+ sha256)
+ECHO_VERSION=0.2.0 ./scripts/package_release.sh
+```
+
 ---
 
 ## 6. Grant macOS permissions (one time per identity)
@@ -237,9 +264,11 @@ gcloud projects add-iam-policy-binding YOUR_PROJECT_ID \
   --member="user:YOUR_EMAIL" --role="roles/aiplatform.user"
 ```
 
-> Company note: this repo's **default** project is `lightwell-devel` (a company
-> Vertex project). If you use your own project, set `gemini_project` in
-> `config.json` (§10) or rely on the default only if you have access to it.
+> Company note: there is **no** baked-in default project (a hardcoded one would
+> send other users' audio to the developer's company project). On first launch
+> Echo seeds `gemini_project` from `GOOGLE_CLOUD_PROJECT` /
+> `GCLOUD_PROJECT` / `CLOUDSDK_CORE_PROJECT` in your shell profiles (§10.1);
+> otherwise set `gemini_project` in `config.json` (§10).
 
 ### 9.4 Configure Echo for Gemini
 
@@ -248,7 +277,7 @@ for you), or edit `config.json` (§10). Relevant keys:
 
 | Key | Default | Notes |
 |---|---|---|
-| `gemini_project` | `lightwell-devel` | your GCP project id |
+| `gemini_project` | *(none — required)* | your GCP project id; seeded from `GOOGLE_CLOUD_PROJECT` etc. (§10.1) or set here |
 | `gemini_location` | `global` | Gemini 3.x serves **only** on `global`; 2.5 also on `us-central1` |
 | `gemini_model` | `gemini-2.5-flash` | low-latency default good for dictation |
 
@@ -295,7 +324,7 @@ Path: `~/Library/Application Support/Echo/config.json` (plaintext JSON).
 | `openai_api_key` | OpenAI | — |
 | `openai_transcription_model` | OpenAI | `gpt-4o-mini-transcribe` |
 | `openai_transcription_endpoint` | OpenAI | `https://api.openai.com/v1/audio/transcriptions` |
-| `gemini_project` | Gemini | `lightwell-devel` |
+| `gemini_project` | Gemini | *(none — required)* |
 | `gemini_location` | Gemini | `global` |
 | `gemini_model` | Gemini | `gemini-2.5-flash` |
 
@@ -311,8 +340,30 @@ Example (Gemini on your own project):
 ```
 
 Readiness: OpenAI needs a non-empty `openai_api_key`; Gemini needs a non-empty
-`gemini_project` (which has a default), so a Gemini-only user needs no OpenAI
-key. Saving the API key is read-modify-write and never clobbers the other keys.
+`gemini_project`. Saving the API key is read-modify-write and never clobbers the
+other keys.
+
+### 10.1 First-run seeding (no `config.json` yet)
+
+On launch, if `config.json` does **not** exist, Echo reads `~/.zshenv`,
+`~/.zprofile`, and `~/.zshrc` (in that order; later assignments win) plus the
+launch environment, and seeds `config.json` from the first name found:
+
+| Config key | Env var (priority order) |
+|---|---|
+| `openai_api_key` | `OPENAI_API_KEY` |
+| `gemini_project` | `GOOGLE_CLOUD_PROJECT`, `GCLOUD_PROJECT`, `CLOUDSDK_CORE_PROJECT` |
+| `gemini_location` | `GOOGLE_VERTEX_LOCATION`, `VERTEX_LOCATION`, `GOOGLE_CLOUD_LOCATION` |
+
+Provider: **gemini** when a project was found, otherwise openai. Nothing is
+written (and the file stays absent) when neither an OpenAI key nor a project is
+found. An existing `config.json` is never touched. The result is logged as
+`env_seed ...` in `~/logs/echo_diagnostics.log`.
+
+Only literal assignments are parsed (`export NAME=value` or `NAME=value`);
+commented lines are skipped, matching quotes and trailing `# comments` are
+stripped. Values produced by command substitution (`NAME=$(op read ...)`) are
+not resolved — put those directly in `config.json` instead.
 
 ---
 
@@ -349,6 +400,7 @@ copied to the clipboard instead of typed; fix permissions (§6) and relaunch.
 | Symptom | Likely cause | Fix |
 |---|---|---|
 | Can't paste the API key | (historical; fixed) missing Edit menu | ensure you're on a current build |
+| Can't download the release | repo is private | ask for collaborator access |
 | `Status: ...transcription failed - insufficient_quota` | OpenAI out of credits | add OpenAI billing, or switch to Gemini |
 | `Status: Gemini (Vertex) transcription failed - PERMISSION_DENIED` | no Vertex IAM / API disabled | §9.3 |
 | `gemini auth: ADC missing` | no ADC login | `gcloud auth application-default login` |

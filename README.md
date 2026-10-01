@@ -35,7 +35,7 @@ Config keys (all optional, with defaults):
 | Key | Default | Notes |
 |---|---|---|
 | `transcription_provider` | `openai` | `openai` or `gemini` |
-| `gemini_project` | `lightwell-devel` | GCP project with Vertex AI enabled |
+| `gemini_project` | *(none — required)* | GCP project with Vertex AI enabled; seeded from `GOOGLE_CLOUD_PROJECT` (etc.) on first launch |
 | `gemini_location` | `global` | Gemini 3.x serves only on `global` |
 | `gemini_model` | `gemini-2.5-flash` | low-latency default for dictation |
 
@@ -57,6 +57,23 @@ Enable launch at login:
 ```
 
 This installs `~/Applications/Echo.app`.
+
+### Prebuilt release (no toolchain needed)
+
+Maintainers produce `dist/Echo-<version>.dmg` with `./scripts/package_release.sh`.
+To install: download the DMG from the repo's Releases page (the repo is private,
+so you must be a collaborator), drag **Echo** into Applications, then clear the
+quarantine flag once (the build is signed but not notarized):
+
+```bash
+xattr -dr com.apple.quarantine /Applications/Echo.app
+```
+
+On first launch with no `config.json`, Echo seeds credentials from your shell
+profiles (`~/.zshenv`, `~/.zprofile`, `~/.zshrc`): `OPENAI_API_KEY`,
+`GOOGLE_CLOUD_PROJECT`/`GCLOUD_PROJECT`/`CLOUDSDK_CORE_PROJECT`,
+`GOOGLE_VERTEX_LOCATION`/`VERTEX_LOCATION`/`GOOGLE_CLOUD_LOCATION`. See
+[docs/SETUP.md](docs/SETUP.md) §5, §10.1.
 
 Config file path used by the app:
 

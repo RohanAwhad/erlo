@@ -27,7 +27,10 @@ struct AppConfig: Sendable {
 
     static let defaultModel = "gpt-4o-mini-transcribe"
     static let defaultEndpoint = "https://api.openai.com/v1/audio/transcriptions"
-    static let defaultGeminiProject = "lightwell-devel"
+    /// No default project: a hardcoded one would silently send another user's
+    /// audio to this developer's company project. Seeded from the shell
+    /// environment (see `ShellEnvSeed`) or set in `config.json`.
+    static let defaultGeminiProject = ""
     static let defaultGeminiLocation = "global"
     static let defaultGeminiModel = "gemini-2.5-flash"
 
@@ -127,7 +130,7 @@ struct AppConfig: Sendable {
         return PersistedConfig()
     }
 
-    private static func write(_ persisted: PersistedConfig, to url: URL) -> Bool {
+    static func write(_ persisted: PersistedConfig, to url: URL) -> Bool {
         let directory = url.deletingLastPathComponent()
         guard (try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)) != nil else {
             return false

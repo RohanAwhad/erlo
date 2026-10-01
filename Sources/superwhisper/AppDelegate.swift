@@ -36,6 +36,10 @@ final class EchoAppDelegate: NSObject, NSApplicationDelegate {
 
         self.windowController = windowController
 
+        // First launch with no config: seed credentials from the user's shell
+        // profiles so they can start dictating without editing JSON.
+        ShellEnvSeed.seedIfConfigMissing()
+
         if let loaded = AppConfig.load() {
             windowController.setAPIKey(loaded.apiKey)
             windowController.setProvider(loaded.provider)

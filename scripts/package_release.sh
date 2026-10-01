@@ -1,0 +1,115 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Builds a distributable Echo release: dist/Echo-<version>.dmg
+#
+# The DMG is signed but NOT notarized (free distribution), so macOS quarantines
+# it after download. Friends clear the flag once with:
+#   xattr -dr com.apple.quarantine /Applications/Echo.app
+# The release notes include this and the right-click fallback.
+#
+# Version comes from ECHO_VERSION (default: 0.1.0).
+
+ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+APP_NAME="Echo"
+APP_BUNDLE_ID="com.echo.app"
+VERSION="${ECHO_VERSION:-0.1.0}"
+DIST_DIR="$ROOT_DIR/dist"
+APP_DIR="$DIST_DIR/${APP_NAME}.app"
+STAGING_DIR="$DIST_DIR/dmg-staging"
+DMG_PATH="$DIST_DIR/${APP_NAME}-${VERSION}.dmg"
+
+if ! command -v swift >/dev/null 2>&1; then
+  echo "swift not found in PATH"
+  exit 1
+fi
+
+echo "Building release binary (arm64)..."
+swift build -c release --arch arm64 --package-path "$ROOT_DIR"
+
+BUILD_OUTPUT_PATH="$ROOT_DIR/.build/release/Echo"
+if [ ! -f "$BUILD_OUTPUT_PATH" ]; then
+  echo "Expected build output not found: $BUILD_OUTPUT_PATH"
+  exit 1
+fi
+
+echo "Assembling $APP_DIR (version $VERSION)"
+rm -rf "$APP_DIR" "$STAGING_DIR" "$DMG_PATH"
+mkdir -p "$APP_DIR/Contents/MacOS"
+mkdir -p "$APP_DIR/Contents/Resources"
+
+cp "$BUILD_OUTPUT_PATH" "$APP_DIR/Contents/MacOS/$APP_NAME"
+chmod +x "$APP_DIR/Contents/MacOS/$APP_NAME"
+
+cat > "$APP_DIR/Contents/Info.plist" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleDisplayName</key>
+  <string>${APP_NAME}</string>
+  <key>CFBundleExecutable</key>
+  <string>${APP_NAME}</string>
+  <key>CFBundleIdentifier</key>
+  <string>${APP_BUNDLE_ID}</string>
+  <key>CFBundleInfoDictionaryVersion</key>
+  <string>6.0</string>
+  <key>CFBundleName</key>
+  <string>${APP_NAME}</string>
+  <key>CFBundlePackageType</key>
+  <string>APPL</string>
+  <key>CFBundleShortVersionString</key>
+  <string>${VERSION}</string>
+  <key>CFBundleVersion</key>
+  <string>${VERSION}</string>
+  <key>LSMinimumSystemVersion</key>
+  <string>13.0</string>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>Echo needs microphone access for hold-to-talk transcription.</string>
+</dict>
+</plist>
+EOF
+
+# Same signing policy as install_app.sh: a certificate keeps the TCC identity
+# stable (bundle id + certificate) instead of cdhash-bound ad-hoc signing.
+SIGNING_IDENTITY="${ECHO_SIGNING_IDENTITY:-}"
+if [ -z "$SIGNING_IDENTITY" ]; then
+  SIGNING_IDENTITY="$(security find-identity -v -p codesigning 2>/dev/null \
+    | grep -m1 'Apple Development' \
+    | sed -E 's/^[^"]*"(.*)"$/\1/' || true)"
+fi
+
+if [ -n "$SIGNING_IDENTITY" ]; then
+  echo "Signing with identity: $SIGNING_IDENTITY"
+  codesign --force --deep --sign "$SIGNING_IDENTITY" --identifier "$APP_BUNDLE_ID" "$APP_DIR"
+else
+  echo "No code-signing identity found; falling back to ad-hoc signing."
+  echo "NOTE: ad-hoc builds make every permission grant re-required on reinstall."
+  codesign --force --deep --sign - --identifier "$APP_BUNDLE_ID" "$APP_DIR"
+fi
+
+codesign --verify --deep --strict "$APP_DIR"
+echo "Signature verified."
+
+echo "Creating DMG..."
+mkdir -p "$STAGING_DIR"
+cp -R "$APP_DIR" "$STAGING_DIR/"
+ln -s /Applications "$STAGING_DIR/Applications"
+
+hdiutil create \
+  -volname "${APP_NAME} ${VERSION}" \
+  -srcfolder "$STAGING_DIR" \
+  -ov -format UDZO \
+  "$DMG_PATH"
+
+rm -rf "$STAGING_DIR"
+
+echo
+echo "Release artifact: $DMG_PATH"
+shasum -a 256 "$DMG_PATH"
+echo
+echo "Friends install with:"
+echo "  1. Open the DMG, drag Echo to Applications."
+echo "  2. xattr -dr com.apple.quarantine /Applications/Echo.app"
+echo "     (not notarized; this is expected)"
+echo "  3. Launch Echo and grant Microphone + Accessibility, then relaunch."
