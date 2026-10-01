@@ -39,7 +39,7 @@ final class DictationControllerBehaviorTests: XCTestCase {
         runtime.startResult = true
         runtime.stopURL = URL(fileURLWithPath: "/tmp/echo-valid-hold.m4a")
         runtime.byteCount = 1_024
-        runtime.transcribedText = " hello world "
+        runtime.transcribeResult = .success(" hello world ")
         runtime.outputResult = TextPaster.OutputResult(method: "unicode", copiedToClipboard: true)
         runtime.nowQueue = [
             Date(timeIntervalSince1970: 20),
@@ -64,6 +64,69 @@ final class DictationControllerBehaviorTests: XCTestCase {
                 "Status: recording... (right option is active)",
                 "Status: transcribing... (captured 1024 bytes)",
                 "Status: transcription copied; output via unicode",
+                "Status: ready - hold right option",
+            ]
+        )
+    }
+
+    func testGivenTranscriptionFailureWhenKeyUpThenReportDistinctStatus() async {
+        let runtime = DictationRuntimeBox()
+        runtime.startResult = true
+        runtime.stopURL = URL(fileURLWithPath: "/tmp/echo-api-failure.m4a")
+        runtime.byteCount = 512
+        runtime.transcribeResult = .failure(.api(statusCode: 429, reason: "insufficient_quota"))
+        runtime.nowQueue = [
+            Date(timeIntervalSince1970: 40),
+            Date(timeIntervalSince1970: 40.5),
+        ]
+
+        let statuses = StatusCollector()
+        let controller = DictationController(dependencies: runtime.dependencies) { message in
+            statuses.append(message)
+        }
+
+        await controller.handleKeyDown()
+        await controller.handleKeyUp()
+
+        XCTAssertEqual(runtime.outputTexts, [])
+        XCTAssertEqual(runtime.removedFiles, [URL(fileURLWithPath: "/tmp/echo-api-failure.m4a")])
+        XCTAssertEqual(
+            statuses.snapshot(),
+            [
+                "Status: recording... (right option is active)",
+                "Status: transcribing... (captured 512 bytes)",
+                "Status: transcription failed - insufficient_quota",
+                "Status: ready - hold right option",
+            ]
+        )
+    }
+
+    func testGivenEmptyTranscriptWhenKeyUpThenReportNoTranscription() async {
+        let runtime = DictationRuntimeBox()
+        runtime.startResult = true
+        runtime.stopURL = URL(fileURLWithPath: "/tmp/echo-empty.m4a")
+        runtime.byteCount = 2_048
+        runtime.transcribeResult = .success("   ")
+        runtime.nowQueue = [
+            Date(timeIntervalSince1970: 50),
+            Date(timeIntervalSince1970: 50.5),
+        ]
+
+        let statuses = StatusCollector()
+        let controller = DictationController(dependencies: runtime.dependencies) { message in
+            statuses.append(message)
+        }
+
+        await controller.handleKeyDown()
+        await controller.handleKeyUp()
+
+        XCTAssertEqual(runtime.outputTexts, [])
+        XCTAssertEqual(
+            statuses.snapshot(),
+            [
+                "Status: recording... (right option is active)",
+                "Status: transcribing... (captured 2048 bytes)",
+                "Status: no transcription returned",
                 "Status: ready - hold right option",
             ]
         )
@@ -95,7 +158,7 @@ final class DictationControllerBehaviorTests: XCTestCase {
 private final class DictationRuntimeBox: @unchecked Sendable {
     var startResult = true
     var stopURL: URL?
-    var transcribedText: String?
+    var transcribeResult: Result<String, TranscriptionError> = .success("")
     var transcribeCallCount = 0
     var transcribedAudioURLs: [URL] = []
     var outputResult = TextPaster.OutputResult(method: "unicode", copiedToClipboard: true)
@@ -115,7 +178,7 @@ private final class DictationRuntimeBox: @unchecked Sendable {
             transcribe: { audioURL in
                 self.transcribeCallCount += 1
                 self.transcribedAudioURLs.append(audioURL)
-                return self.transcribedText
+                return self.transcribeResult
             },
             outputText: { text in
                 self.outputTexts.append(text)

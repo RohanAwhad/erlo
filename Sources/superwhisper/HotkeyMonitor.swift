@@ -22,6 +22,8 @@ final class GlobalModifierMonitor: @unchecked Sendable {
     private var globalMonitor: Any?
     private var pollTimer: Timer?
     private(set) var backendDescription = "none"
+    private(set) var hasEventTap = false
+    private(set) var hasGlobalMonitor = false
     private var isPressed = false
     private var pollReleaseStreak = 0
     private var sawEventReleaseCandidate = false
@@ -34,6 +36,12 @@ final class GlobalModifierMonitor: @unchecked Sendable {
         self.modifierFlag = modifierFlag
         self.onKeyDown = onKeyDown
         self.onKeyUp = onKeyUp
+    }
+
+    /// True when at least one event-driven backend is active. The poll backend
+    /// always starts, so its presence alone does not indicate a healthy monitor.
+    var hasEventDrivenBackend: Bool {
+        hasEventTap || hasGlobalMonitor
     }
 
     func start() -> Bool {
@@ -68,6 +76,7 @@ final class GlobalModifierMonitor: @unchecked Sendable {
 
             self.eventTap = eventTap
             runLoopSource = source
+            hasEventTap = true
             backends.append("eventTap")
         }
 
@@ -75,6 +84,7 @@ final class GlobalModifierMonitor: @unchecked Sendable {
             self?.handleNSEvent(event)
         }
         if globalMonitor != nil {
+            hasGlobalMonitor = true
             backends.append("globalMonitor")
         }
 
@@ -106,6 +116,8 @@ final class GlobalModifierMonitor: @unchecked Sendable {
         eventTap = nil
         runLoopSource = nil
         globalMonitor = nil
+        hasEventTap = false
+        hasGlobalMonitor = false
         backendDescription = "none"
         isPressed = false
         pollReleaseStreak = 0

@@ -33,11 +33,11 @@ final class OpenAITranscriberTests: XCTestCase {
             return (successData, response)
         }
 
-        let text = await transcriber.transcribe(audioURL: audioURL)
-        XCTAssertEqual(text, "fixture transcript")
+        let result = await transcriber.transcribe(audioURL: audioURL)
+        XCTAssertEqual(try? result.get(), "fixture transcript")
     }
 
-    func testGivenNon2xxFixtureWhenTranscribeThenReturnsNil() async {
+    func testGivenNon2xxFixtureWhenTranscribeThenReturnsApiFailure() async {
         let errorData = fixtureData(named: "transcription_error.json")
         let audioURL = makeAudioFixtureFile()
         defer {
@@ -55,8 +55,59 @@ final class OpenAITranscriberTests: XCTestCase {
             return (errorData, response)
         }
 
-        let text = await transcriber.transcribe(audioURL: audioURL)
-        XCTAssertNil(text)
+        let result = await transcriber.transcribe(audioURL: audioURL)
+        XCTAssertEqual(result, .failure(.api(statusCode: 401, reason: "HTTP 401")))
+    }
+
+    func testGivenQuotaExceededBodyWhenTranscribeThenReasonPrefersSpecificErrorCode() async {
+        let quotaData = Data(
+            #"{"error":{"message":"You have no credits remaining.","type":"insufficient_quota","code":"credit_balance_exhausted"}}"#.utf8
+        )
+        let audioURL = makeAudioFixtureFile()
+        defer {
+            try? FileManager.default.removeItem(at: audioURL)
+        }
+
+        let transcriber = OpenAITranscriber(config: testConfig) { request in
+            let response = HTTPURLResponse(
+                url: request.url!,
+                statusCode: 429,
+                httpVersion: nil,
+                headerFields: ["Content-Type": "application/json"]
+            )!
+
+            return (quotaData, response)
+        }
+
+        let result = await transcriber.transcribe(audioURL: audioURL)
+        XCTAssertEqual(result, .failure(.api(statusCode: 429, reason: "credit_balance_exhausted")))
+    }
+
+    func testGivenTransportFailureWhenTranscribeThenReturnsTransportError() async {
+        let audioURL = makeAudioFixtureFile()
+        defer {
+            try? FileManager.default.removeItem(at: audioURL)
+        }
+
+        let transcriber = OpenAITranscriber(config: testConfig) { _ in
+            throw URLError(.notConnectedToInternet)
+        }
+
+        let result = await transcriber.transcribe(audioURL: audioURL)
+        XCTAssertEqual(result, .failure(.transportUnavailable))
+    }
+
+    func testGivenMissingAudioFileWhenTranscribeThenReturnsAudioUnreadable() async {
+        let missingURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("echo-missing-\(UUID().uuidString).m4a")
+
+        let transcriber = OpenAITranscriber(config: testConfig) { _ in
+            XCTFail("dataLoader must not be called when the audio cannot be read")
+            throw URLError(.badURL)
+        }
+
+        let result = await transcriber.transcribe(audioURL: missingURL)
+        XCTAssertEqual(result, .failure(.audioUnreadable))
     }
 
     private var testConfig: AppConfig {

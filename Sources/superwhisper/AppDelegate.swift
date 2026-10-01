@@ -122,10 +122,15 @@ final class EchoAppDelegate: NSObject, NSApplicationDelegate {
             onKeyDown: {},
             onKeyUp: {}
         )
-        let monitorStarted = monitorProbe.start()
+        _ = monitorProbe.start()
         let probeBackend = monitorProbe.backendDescription
+        let hasEventDrivenBackend = monitorProbe.hasEventDrivenBackend
         monitorProbe.stop()
-        lines.append(monitorStarted ? "PASS hotkey monitor start" : "FAIL hotkey monitor start")
+        lines.append(
+            hasEventDrivenBackend
+                ? "PASS hotkey monitor start (event-driven backend active)"
+                : "WARN hotkey monitor start (poll fallback only; release may lag)"
+        )
         lines.append("INFO hotkey backend=\(probeBackend)")
 
         let recorderProbe = AudioRecorder()

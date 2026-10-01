@@ -147,3 +147,12 @@
 - Made `EchoWindowController` the window delegate and vend an `UndoManager` so the Undo/Redo items are enabled rather than permanently greyed out.
 - Added `Tests/EchoTests/EchoMainMenuTests.swift` guarding the Edit menu bindings (paste -> Cmd+V -> `paste:` with nil target).
 - Verified with `swift build` and `swift test` (34 tests passing).
+
+### Phase: Surface transcription failures (diagnostics honesty)
+
+- `OpenAITranscriber.transcribe` now returns `Result<String, TranscriptionError>` instead of an optional, distinguishing unreadable audio, transport failure, HTTP API failure, and malformed response.
+- API failures are now written to `~/logs/echo_diagnostics.log` with status, short reason, and response body. Previously the error body went to stdout only, so a five-week quota outage was completely invisible in-app.
+- Failure reason prefers OpenAI's specific `code` (`credit_balance_exhausted`, `invalid_api_key`) over the broader `type` (`invalid_request_error`).
+- `DictationController` now reports `Status: transcription failed - <reason>` instead of the generic `Status: no transcription returned`.
+- `GlobalModifierMonitor` exposes `hasEventTap` / `hasGlobalMonitor` / `hasEventDrivenBackend`; diagnostics now report PASS only when an event-driven backend actually started, replacing the previous check that could never fail because the poll backend always starts.
+- Test coverage 34 -> 39 tests (added failure/logging and empty-transcript cases).

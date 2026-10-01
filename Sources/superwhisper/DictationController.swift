@@ -135,7 +135,7 @@ enum TextPaster {
 struct DictationDependencies: Sendable {
     let startRecording: @Sendable () -> Bool
     let stopRecording: @Sendable () -> URL?
-    let transcribe: @Sendable (URL) async -> String?
+    let transcribe: @Sendable (URL) async -> Result<String, TranscriptionError>
     let outputText: @Sendable (String) -> TextPaster.OutputResult
     let now: @Sendable () -> Date
     let byteCount: @Sendable (URL?) -> Int
@@ -248,20 +248,27 @@ actor DictationController {
             print("Transcribing...")
             onStatus("Status: transcribing... (captured \(byteCount) bytes)")
 
-            let text = await dependencies.transcribe(audioURL)?.trimmingCharacters(in: .whitespacesAndNewlines)
+            let outcome = await dependencies.transcribe(audioURL)
             dependencies.removeFile(audioURL)
 
-            if let text, !text.isEmpty {
-                let result = dependencies.outputText(text)
-                print("Output transcription with method: \(result.method)")
-                if result.copiedToClipboard {
-                    onStatus("Status: transcription copied; output via \(result.method)")
+            switch outcome {
+            case let .success(transcript):
+                let text = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+                if text.isEmpty {
+                    print("No transcription returned.")
+                    onStatus("Status: no transcription returned")
                 } else {
-                    onStatus("Status: output via \(result.method); clipboard write failed")
+                    let result = dependencies.outputText(text)
+                    print("Output transcription with method: \(result.method)")
+                    if result.copiedToClipboard {
+                        onStatus("Status: transcription copied; output via \(result.method)")
+                    } else {
+                        onStatus("Status: output via \(result.method); clipboard write failed")
+                    }
                 }
-            } else {
-                print("No transcription returned.")
-                onStatus("Status: no transcription returned")
+            case let .failure(error):
+                print("Transcription failed: \(error)")
+                onStatus("Status: transcription failed - \(error.shortReason)")
             }
 
             state.phase = .idle
