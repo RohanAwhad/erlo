@@ -171,6 +171,8 @@ final class EchoWindowController: NSWindowController, NSWindowDelegate {
         subtitleLabel.maximumNumberOfLines = 2
 
         apiKeyField.placeholderString = "Paste OpenAI API key"
+        // Cap the box width so a long pasted key cannot stretch it.
+        apiKeyField.widthAnchor.constraint(equalToConstant: 460).isActive = true
 
         let providerLabel = NSTextField(labelWithString: "Transcription provider:")
         providerPopUp.removeAllItems()
