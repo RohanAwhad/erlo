@@ -17,14 +17,15 @@
   - `Transcriber.swift` — `AppConfig`/`PersistedConfig`, `OpenAITranscriber`, `TranscriberFactory` (provider dispatch)
   - `GeminiTranscriber.swift` — `VertexGeminiTranscriber` (Gemini on Vertex AI)
   - `VertexAuth.swift` — `VertexTokenProvider` (ADC OAuth token minting + cache)
+  - `ShellEnvSeed.swift` — first-run config seeding from shell profiles
   - `Logging.swift`
   - `UI/EchoWindowController.swift`, `UI/EchoMainMenu.swift`
-- Installer script: `scripts/install_app.sh`.
+- Installer script: `scripts/install_app.sh`; release packaging: `scripts/package_release.sh` (`dist/Echo-<version>.dmg`).
 - Runtime config path: `~/Library/Application Support/Echo/config.json`.
 - Diagnostics log path: `~/logs/echo_diagnostics.log`.
-- Test status: `Tests/EchoTests` (71 tests) — run with `swift test`.
+- Test status: `Tests/EchoTests` (84 tests) — run with `swift test`.
 - CI status: no `.github/workflows/` files checked in.
-- Setup & orientation (build, install, credentials for both providers): `docs/SETUP.md`.
+- Setup & orientation (install, permissions, credentials for both providers): `docs/SETUP.md`.
 - Permission troubleshooting: `docs/troubleshooting-permissions.md`.
 - Project history lives in `devlogs.md`; read it at session start.
 
@@ -45,6 +46,7 @@
 - Run explicit executable: `swift run Echo`
 - Build and install app bundle: `./scripts/install_app.sh`
 - Install + launch at login: `./scripts/install_app.sh --launch-at-login`
+- Build release DMG: `./scripts/package_release.sh` (version via `ECHO_VERSION`)
 - The installer signs with a detected `Apple Development` identity (override with
   `ECHO_SIGNING_IDENTITY`) and falls back to ad-hoc only when none exists. Ad-hoc
   signing ties TCC permissions to the binary hash, so Microphone / Accessibility /

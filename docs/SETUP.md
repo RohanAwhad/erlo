@@ -1,9 +1,9 @@
 # Echo — Setup & Orientation Guide
 
-> **For AI coding agents and new contributors.** Read this first, then start work.
-> It explains what Echo is, how the repo is laid out, how to build/install it on
-> macOS, and how to set up each transcription provider (OpenAI and Gemini on
-> Vertex AI) including credentials.
+> **Installing Echo?** Start at §5. **Working on the code?** This doc covers
+> what Echo is, the repo layout, and how to install it on macOS plus how to set
+> up each transcription provider (OpenAI and Gemini on Vertex AI) including
+> credentials.
 >
 > Companion docs (read as needed):
 > - `AGENTS.md` — coding conventions, build/test commands, repo policy.
@@ -48,10 +48,12 @@ Sources/superwhisper/
   GeminiTranscriber.swift    VertexGeminiTranscriber (Vertex generateContent)
   VertexAuth.swift           VertexTokenProvider (ADC OAuth token minting + cache)
   Logging.swift              EchoLogger -> ~/logs/echo_diagnostics.log
-  UI/EchoWindowController.swift   window, API key field, provider dropdown, buttons
+  ShellEnvSeed.swift         first-run config seeding from shell profiles
+  UI/EchoWindowController.swift   window, provider dropdown, per-provider config fields, buttons
   UI/EchoMainMenu.swift      app + Edit menu (so Cmd+V works)
-Tests/EchoTests/             71 tests (behavior, config, auth, transcribers)
+Tests/EchoTests/             84 tests (behavior, config, auth, seeding, transcribers)
 scripts/install_app.sh       builds + signs + installs ~/Applications/Echo.app
+scripts/package_release.sh   builds the distributable DMG (dist/Echo-<version>.dmg)
 ```
 
 **Key architectural seam:** `DictationController` consumes a provider-agnostic
@@ -64,71 +66,29 @@ case to the factory — nothing else in the pipeline changes.
 
 ## 3. Prerequisites
 
-- macOS 13+ (developed/tested on macOS 26).
-- Swift 6.2+ (`swift --version`). Install via Xcode or the Swift toolchain.
+- macOS 13+ on Apple Silicon (developed/tested on macOS 26).
 - For the Gemini provider: the **Google Cloud SDK** (`gcloud`) — used once to
   create ADC credentials. It is **not** needed at runtime (Echo refreshes the
   token itself).
-- Optional but recommended: an **Apple Development** code-signing identity (see
-  §5) so macOS permissions survive rebuilds.
+- Building from source additionally needs a Swift 6.2+ toolchain; see
+  `AGENTS.md`.
 
 ---
 
-## 4. Build, run, test
+## 4. Building from source (developers)
 
-```bash
-swift build                 # debug build
-swift build -c release      # release build
-swift test                  # run all tests (expect: all passing)
-swift run                   # run from the package (dev)
-```
-
-`swift run` launches an unsigned/ad-hoc binary; for real use install the app
-bundle (next section) so it has a stable TCC identity.
+This guide installs the prebuilt release. For the repo toolchain — `swift build`
+/ `swift test` / `swift run`, `scripts/install_app.sh`, signing and TCC notes —
+see `AGENTS.md`.
 
 ---
 
-## 5. Install as a macOS app
+## 5. Install Echo
 
-```bash
-./scripts/install_app.sh                   # build + sign + install ~/Applications/Echo.app
-./scripts/install_app.sh --launch-at-login # also start at login
-```
-
-What the script does:
-
-1. `swift build -c release`.
-2. Assembles `~/Applications/Echo.app` (bundle id `com.echo.app`).
-3. **Signs it.** It auto-detects an `Apple Development` identity via
-   `security find-identity -v -p codesigning`. Override with
-   `ECHO_SIGNING_IDENTITY="<identity name>"`. If no identity exists it falls back
-   to ad-hoc signing with a warning.
-
-### Why signing matters (important)
-
-macOS TCC (privacy permissions) identifies the app differently per signature:
-
-| Signature | TCC keys on | Permissions survive a rebuild? |
-|---|---|---|
-| Ad-hoc (`--sign -`) | binary **cdhash** | ❌ new hash every build → re-grant every time |
-| **Certificate** | bundle id + certificate | ✅ yes |
-
-With a certificate, `install_app.sh` can be re-run after code changes and your
-Microphone/Accessibility/etc. grants persist. Verify which mode is active:
-
-```bash
-codesign -dv ~/Applications/Echo.app 2>&1 | grep -E "Signature|TeamIdentifier"
-codesign -dr - ~/Applications/Echo.app 2>&1 | tail -1   # names the cert, or shows cdhash
-```
-
-If you don't have a certificate, get a free one by signing into Xcode with an
-Apple ID (Xcode ▸ Settings ▸ Accounts ▸ Manage Certificates ▸ + ▸ Apple
-Development), then re-run the installer.
-
-### Install from a prebuilt release (friends)
-
-Maintainers produce the artifact with `scripts/package_release.sh`, which writes
-`dist/Echo-<version>.dmg` (signed, **not notarized** — see below). To install:
+The prebuilt release is the supported install path. Maintainers produce the
+artifact with `scripts/package_release.sh`, which writes
+`dist/Echo-<version>.dmg` (signed with an Apple Development certificate, **not
+notarized**). To install:
 
 1. Download the DMG from the repo's **Releases** page (the repo is private, so
    you must be a collaborator).
@@ -145,7 +105,7 @@ On first launch with no `config.json`, Echo seeds one from your shell profiles
 (§10.1), so if you already `export OPENAI_API_KEY` / `GOOGLE_CLOUD_PROJECT` in
 `~/.zshrc` you can start dictating with no manual configuration.
 
-To build the release artifact locally:
+Maintainers: to build the artifact locally:
 
 ```bash
 ./scripts/package_release.sh                 # -> dist/Echo-0.2.0.dmg (+ sha256)
@@ -411,7 +371,7 @@ copied to the clipboard instead of typed; fix permissions (§6) and relaunch.
 | `gemini auth: ADC missing` | no ADC login | `gcloud auth application-default login` |
 | `gemini auth: unsupported ADC type ...` | ADC is a service account | re-run ADC login as a user |
 | Text copies but doesn't type (`method=clipboard_only`) | Post Events not granted | §6, then relaunch |
-| Permissions lost after reinstall | ad-hoc signed build | sign with a certificate (§5) |
+| Permissions lost after reinstalling a locally-built dev copy | ad-hoc signing (cdhash-bound TCC identity) | `docs/troubleshooting-permissions.md` |
 | Hotkey/typing broke after a rebuild | TCC identity changed | `docs/troubleshooting-permissions.md` |
 
 ---

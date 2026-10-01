@@ -234,3 +234,10 @@
 
 - Bumped the release version to 0.2.0 (package_release.sh default, install_app.sh bundle version/build) on top of the provider-conditional settings UI.
 - Published `v0.2.0` with the DMG on the private repo; removed the superseded `v0.1.0` draft.
+
+### Phase: SETUP.md now leads with the release install
+
+- Replaced the clone-and-build setup flow in `docs/SETUP.md` with the release DMG install at §5 (download, drag to Applications, `xattr` de-quarantine, launch). Source-build details (`swift build`/`test`, `install_app.sh`, signing) reduced to a pointer at §4 to `AGENTS.md`.
+- §3 prerequisites trimmed to release users (macOS + Apple Silicon + `gcloud` for Gemini); repo map refreshed (ShellEnvSeed.swift, package_release.sh, 84 tests).
+- Section numbering preserved, so existing references (README §5/§10.1, release notes §9) stay valid.
+- README/AGENTS.md pointer text updated; AGENTS.md gains ShellEnvSeed + package_release.sh and an `ECHO_VERSION` note.
