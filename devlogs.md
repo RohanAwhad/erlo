@@ -188,3 +188,12 @@
 - `install_app.sh` now signs with a detected `Apple Development` identity (override via `ECHO_SIGNING_IDENTITY`) and falls back to ad-hoc with an explicit warning when no identity exists.
 - Verified the designated requirement is now `identifier "com.echo.app" and certificate leaf[subject.CN] = "Apple Development: ..."` with `TeamIdentifier=X4S29CEYYG`, i.e. stable across rebuilds rather than content-hashed. `codesign --verify` reports valid and satisfying its DR.
 - Documented the ad-hoc vs certificate trade-off, how to check which mode is active, and the two remaining re-grant cases (switching signing modes, renewing the certificate).
+
+### Phase: Documentation accuracy pass
+
+- Corrected stale claims in `AGENTS.md`, which is now tracked and is the first thing an agent reads:
+  - the main source path pointed at `Sources/superwhisper/superwhisper.swift`, deleted back in `4635e0f`;
+  - the test status claimed no `Tests/` directory while `Tests/EchoTests` holds 48 tests;
+  - the file-organization guidance still described the codebase as "largely single-file".
+- Replaced the flat source path with the actual module list.
+- Documented the signing model and the TCC failure mode in the Run section, so an agent facing a broken hotkey or missing cursor insertion reads `docs/troubleshooting-permissions.md` before assuming a code bug.

@@ -8,12 +8,21 @@
 ## Repository Lay of the Land
 - Build system: Swift Package Manager (`Package.swift`).
 - Product: executable `Echo`.
-- Main source path: `Sources/superwhisper/superwhisper.swift`.
+- Main source path: `Sources/superwhisper/` (module-per-concern, no monolith).
+  - `AppDelegate.swift` — lifecycle, effect runner, diagnostics, `@main`
+  - `AppState.swift` — root state, snapshot, pure behavior helpers
+  - `AppStore.swift` — reducer, `AppEvent`, `AppEffect`
+  - `DictationController.swift` — recorder, text output, dictation actor
+  - `HotkeyMonitor.swift` — event tap + global monitor + poll backends
+  - `Transcriber.swift` — config, OpenAI multipart client
+  - `Logging.swift`
+  - `UI/EchoWindowController.swift`, `UI/EchoMainMenu.swift`
 - Installer script: `scripts/install_app.sh`.
 - Runtime config path: `~/Library/Application Support/Echo/config.json`.
 - Diagnostics log path: `~/logs/echo_diagnostics.log`.
-- Current test status: no `Tests/` directory checked in yet.
+- Test status: `Tests/EchoTests` (48 tests) — run with `swift test`.
 - CI status: no `.github/workflows/` files checked in.
+- Permission troubleshooting: `docs/troubleshooting-permissions.md`.
 - Project history lives in `devlogs.md`; read it at session start.
 
 ## Build, Run, Lint, Test Commands
@@ -33,6 +42,12 @@
 - Run explicit executable: `swift run Echo`
 - Build and install app bundle: `./scripts/install_app.sh`
 - Install + launch at login: `./scripts/install_app.sh --launch-at-login`
+- The installer signs with a detected `Apple Development` identity (override with
+  `ECHO_SIGNING_IDENTITY`) and falls back to ad-hoc only when none exists. Ad-hoc
+  signing ties TCC permissions to the binary hash, so Microphone / Accessibility /
+  PostEvent / Input Monitoring must be re-granted after every rebuild. If a rebuild
+  breaks hotkey or cursor insertion, read `docs/troubleshooting-permissions.md`
+  before changing code — it is almost never a code bug.
 
 ### Test
 - Run all tests: `swift test`
@@ -42,7 +57,7 @@
 - Alternate single-test syntax: `swift test -s 'EchoTests.DictationControllerTests/testHandleKeyUpTranscribes'`
 - Run tests with coverage: `swift test --enable-code-coverage`
 - Print coverage JSON path: `swift test --show-codecov-path`
-- Note: these test commands are ready for when a `Tests` target is added.
+- The `EchoTests` target exists; prefer `--filter` on a suite while iterating.
 
 ### Lint / Formatting
 - No linter config exists in-repo (`.swiftlint.yml` not found).
@@ -66,8 +81,8 @@
 
 ### File Organization
 - Keep changes local; avoid spreading a small feature across many files.
-- Current codebase is largely single-file; extract only when it improves correctness or reuse.
-- If extracting, group by domain: config, audio capture, transcription, monitor, UI.
+- The codebase is already split by domain (config, audio capture, transcription, monitor, UI); extend the existing module rather than adding new ones.
+- Extract only when it improves correctness or reuse.
 
 ### Types and Contracts
 - Define function I/O contracts early (inputs, outputs, optionality).
@@ -146,7 +161,7 @@
 
 ## Agent Done Checklist
 - `swift build` passes.
-- `swift test` passes (when tests exist).
+- `swift test` passes.
 - New behavior documented in `README.md` when relevant.
 - `devlogs.md` updated for meaningful phase-level work.
 - Diff is minimal and matches conventions above.
