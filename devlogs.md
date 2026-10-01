@@ -241,3 +241,8 @@
 - §3 prerequisites trimmed to release users (macOS + Apple Silicon + `gcloud` for Gemini); repo map refreshed (ShellEnvSeed.swift, package_release.sh, 84 tests).
 - Section numbering preserved, so existing references (README §5/§10.1, release notes §9) stay valid.
 - README/AGENTS.md pointer text updated; AGENTS.md gains ShellEnvSeed + package_release.sh and an `ECHO_VERSION` note.
+
+### Phase: Release v0.2.1 (API key box width cap)
+
+- The OpenAI API key field is now a fixed 460 pt wide, centered box: a long pasted key no longer stretches the layout. Verified live in the OpenAI provider state with a real long key prefilled, with zero Auto Layout conflicts on stderr.
+- Version bumped to 0.2.1 (package_release.sh default, bundle 0.2.1/build 3); published `v0.2.1` with the DMG on the private repo.
