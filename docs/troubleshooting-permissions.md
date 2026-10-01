@@ -1,0 +1,107 @@
+# macOS Permission Troubleshooting (Echo)
+
+Echo depends on four separate TCC permissions. They are granted independently,
+they fail independently, and **re-signing the app bundle invalidates them**.
+
+## The four permissions
+
+| Diagnostics line | TCC service | What it gates | Where it is granted |
+|---|---|---|---|
+| `microphone status` | Microphone | Audio capture | Privacy & Security › Microphone |
+| `accessibility trusted` | Accessibility | AX APIs (status text only) | Privacy & Security › Accessibility |
+| `post-event access` | PostEvent | **Typing the transcript at the cursor** | App request (no dedicated pane) |
+| `listen-event access` | ListenEvent | Event tap observation | Privacy & Security › Input Monitoring |
+
+Only **Microphone** and **PostEvent** are required for the core flow.
+
+`listen-event access` is optional: without it the hotkey falls back to the 35 ms
+poll backend, which still works but confirms releases more slowly
+(~840 ms instead of ~140 ms).
+
+## Symptom: everything looks granted, but text never reaches the cursor
+
+Diagnostics reports:
+
+```
+INFO accessibility trusted=true
+INFO post-event access=false
+```
+
+and a dictation ends with:
+
+```
+Status: copied to clipboard - grant Accessibility to type automatically
+```
+
+Cause: `AXIsProcessTrusted()` turns true as soon as *any* Accessibility record
+exists for the bundle ID, but `CGPreflightPostEventAccess()` reads a **separate**
+service that is bound to the binary's **cdhash**. After a rebuild the old
+PostEvent record is orphaned, and because TCC treats it as *denied* rather than
+*not determined*, `CGRequestPostEventAccess()` silently does nothing instead of
+re-prompting.
+
+Toggling Echo off and on in the Accessibility pane does **not** fix this.
+
+## Recovery
+
+Run these in order. Step 4 is the one that is easy to miss.
+
+**1. Clear the orphaned records** (does not touch Microphone):
+
+```bash
+tccutil reset Accessibility com.echo.app
+tccutil reset PostEvent     com.echo.app
+tccutil reset ListenEvent   com.echo.app
+```
+
+**2. Quit and relaunch Echo.**
+
+**3. Click `Request Accessibility` in the app and approve the prompts.** In
+System Settings, enable **Echo** under both **Accessibility** and **Input
+Monitoring**. If a stale Echo entry is listed, remove it with **−** and re-add
+`~/Applications/Echo.app` with **+**.
+
+**4. Quit and relaunch Echo again.** `CGPreflight*Access()` results are cached
+per process at launch, so without this relaunch `post-event access` stays
+`false` regardless of what was granted.
+
+**5. Verify with `Run Diagnostics`:**
+
+```
+INFO accessibility trusted=true
+INFO post-event access=true
+INFO listen-event access=true
+```
+
+## Why rebuilding loses permissions
+
+`scripts/install_app.sh` signs the bundle ad-hoc:
+
+```bash
+codesign --force --deep --sign - --identifier com.echo.app "$APP_DIR"
+```
+
+Ad-hoc signatures carry no certificate, so TCC identifies the app by its
+**cdhash**. Any rebuild that changes the binary produces a new cdhash and
+orphans every existing grant.
+
+An *identical* rebuild is harmless: if `swift build -c release` has nothing to
+compile, the binary and its cdhash are unchanged and permissions survive.
+Permissions are only lost when source actually changed.
+
+## Known rough edge
+
+The **Request Accessibility** button only prompts when
+`AXIsProcessTrusted()` is false:
+
+```swift
+if !AXIsProcessTrusted() {
+    AXIsProcessTrustedWithOptions(options)   // skipped when already trusted
+}
+_ = CGRequestListenEventAccess()
+_ = CGRequestPostEventAccess()
+```
+
+So in exactly the situation above — Accessibility granted, but PostEvent or
+ListenEvent missing — the button appears to do nothing and no Settings window
+opens. Use the `tccutil` recovery until this is improved.

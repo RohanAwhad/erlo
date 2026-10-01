@@ -164,3 +164,13 @@
 - Clipboard-only output now surfaces an actionable status: `Status: copied to clipboard - grant Accessibility to type automatically`, instead of implying the text was inserted.
 - `pasteAtCursor` takes an injectable `canPostEvents` flag so the no-permission path is unit-testable without touching the real event stream.
 - Test coverage 39 -> 42 tests.
+
+### Phase: Permission recovery runbook
+
+- Root-caused the post-rebuild permission loss: `install_app.sh` signs the bundle ad-hoc, so TCC identifies it by cdhash and any rebuild that changes the binary orphans every grant.
+- Established that `CGPreflightPostEventAccess()` reads a **separate** TCC service from Accessibility. Once orphaned it is treated as denied rather than not-determined, so `CGRequestPostEventAccess()` silently stops re-prompting and the Accessibility pane toggle cannot revive it.
+- Recorded the working recovery order: `tccutil reset Accessibility|PostEvent|ListenEvent` -> relaunch -> Request Accessibility -> **relaunch again** -> verify. The second relaunch is required because `CGPreflight*Access()` is cached per process at launch.
+- Confirmed an identical rebuild (nothing to compile) preserves permissions, since the cdhash is unchanged.
+- Added `docs/troubleshooting-permissions.md` and linked it from the README.
+- Added `/logs/` to `.gitignore`.
+- Known rough edge, not yet fixed: the `Request Accessibility` button no-ops when Accessibility is already granted but PostEvent or ListenEvent is missing — precisely the post-rebuild state it is needed for.
