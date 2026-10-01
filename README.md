@@ -37,7 +37,7 @@ Config keys (all optional, with defaults):
 | `transcription_provider` | `openai` | `openai` or `gemini` |
 | `gemini_project` | *(none — required)* | GCP project with Vertex AI enabled; seeded from `GOOGLE_CLOUD_PROJECT` (etc.) on first launch |
 | `gemini_location` | `global` | Gemini 3.x serves only on `global` |
-| `gemini_model` | `gemini-2.5-flash` | low-latency default for dictation |
+| `gemini_model` | `gemini-3.5-flash` | default; low-latency default for dictation |
 
 ## Requirements
 

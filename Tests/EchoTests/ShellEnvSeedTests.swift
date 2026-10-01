@@ -57,6 +57,18 @@ final class ShellEnvSeedTests: XCTestCase {
         XCTAssertTrue(ShellEnvSeed.parseAssignments(in: text).isEmpty)
     }
 
+    func testAccessorsPreferHigherPriorityNames() {
+        let values = [
+            "GCLOUD_PROJECT": "secondary",
+            "GOOGLE_CLOUD_PROJECT": "primary",
+            "OPENAI_API_KEY": "k",
+        ]
+        XCTAssertEqual(ShellEnvSeed.geminiProject(in: values), "primary")
+        XCTAssertEqual(ShellEnvSeed.openAIKey(in: values), "k")
+        XCTAssertNil(ShellEnvSeed.geminiProject(in: [:]))
+        XCTAssertNil(ShellEnvSeed.openAIKey(in: [:]))
+    }
+
     // MARK: - seeding
 
     func testSeedsOpenAIOnly() {

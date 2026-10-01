@@ -32,7 +32,7 @@ struct AppConfig: Sendable {
     /// environment (see `ShellEnvSeed`) or set in `config.json`.
     static let defaultGeminiProject = ""
     static let defaultGeminiLocation = "global"
-    static let defaultGeminiModel = "gemini-2.5-flash"
+    static let defaultGeminiModel = "gemini-3.5-flash"
 
     static let configFileURL: URL = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent("Library/Application Support/Echo/config.json")
@@ -93,6 +93,23 @@ struct AppConfig: Sendable {
         return config.isReady ? config : nil
     }
 
+    /// Like `load(from:)` but not gated on readiness, so the window can
+    /// display seeded/edited values (with defaults applied) even while the
+    /// config is not runnable yet.
+    static func loadForDisplay() -> AppConfig? {
+        loadForDisplay(from: configFileURL)
+    }
+
+    static func loadForDisplay(from url: URL) -> AppConfig? {
+        guard let fileData = try? Data(contentsOf: url),
+              let persisted = try? JSONDecoder().decode(PersistedConfig.self, from: fileData)
+        else {
+            return nil
+        }
+
+        return AppConfig(persisted: persisted)
+    }
+
     /// Persists the OpenAI API key without disturbing any other field
     /// (read-modify-write). Returns false for an empty key.
     static func save(apiKey: String) -> Bool {
@@ -119,6 +136,30 @@ struct AppConfig: Sendable {
     static func save(provider: TranscriptionProvider, to url: URL) -> Bool {
         var persisted = loadPersistedOrDefault(from: url)
         persisted.provider = provider.rawValue
+        return write(persisted, to: url)
+    }
+
+    /// Persists the Gemini/Vertex settings without disturbing any other field.
+    /// Returns false for an empty project id (the provider requires one).
+    /// An emptied location or model falls back to the default rather than
+    /// persisting a blank string.
+    static func save(geminiProject: String, geminiLocation: String, geminiModel: String) -> Bool {
+        save(geminiProject: geminiProject, geminiLocation: geminiLocation, geminiModel: geminiModel, to: configFileURL)
+    }
+
+    static func save(geminiProject: String, geminiLocation: String, geminiModel: String, to url: URL) -> Bool {
+        let trimmedProject = geminiProject.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedProject.isEmpty else {
+            return false
+        }
+
+        let trimmedLocation = geminiLocation.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedModel = geminiModel.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        var persisted = loadPersistedOrDefault(from: url)
+        persisted.geminiProject = trimmedProject
+        persisted.geminiLocation = trimmedLocation.isEmpty ? nil : trimmedLocation
+        persisted.geminiModel = trimmedModel.isEmpty ? nil : trimmedModel
         return write(persisted, to: url)
     }
 

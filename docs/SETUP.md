@@ -192,6 +192,11 @@ In the app window, pick **Transcription provider: OpenAI** or **Gemini
 (Vertex)**. The choice is saved to `config.json` and persists. Switching
 rebuilds the pipeline immediately.
 
+The window shows only the selected provider's fields: the OpenAI API key box
+(and **Save API Key**) for OpenAI; the Vertex project / location / model fields
+(and **Save Gemini Settings**) for Gemini. Fields are prefilled from the
+persisted config, falling back to your shell profiles (§10.1), then defaults.
+
 ---
 
 ## 8. Provider A — OpenAI
@@ -279,12 +284,12 @@ for you), or edit `config.json` (§10). Relevant keys:
 |---|---|---|
 | `gemini_project` | *(none — required)* | your GCP project id; seeded from `GOOGLE_CLOUD_PROJECT` etc. (§10.1) or set here |
 | `gemini_location` | `global` | Gemini 3.x serves **only** on `global`; 2.5 also on `us-central1` |
-| `gemini_model` | `gemini-2.5-flash` | low-latency default good for dictation |
+| `gemini_model` | `gemini-3.5-flash` | default; good latency/quality balance for dictation |
 
 Model/latency notes (measured): `gemini-2.5-flash` ≈ 1.3s, `gemini-3.5-flash` ≈
-1.8s, `gemini-3.8-flash` ≈ 4.7s. For interactive dictation prefer a flash model.
-The request always sets `thinkingConfig.thinkingBudget = 0` (mandatory — 3.x
-latency explodes otherwise).
+1.8s (the default), `gemini-3.8-flash` ≈ 4.7s. For interactive dictation prefer
+a flash model. The request always sets `thinkingConfig.thinkingBudget = 0`
+(mandatory — 3.x latency explodes otherwise).
 
 ### 9.5 Verify your Vertex access from the shell (optional sanity check)
 
@@ -326,7 +331,7 @@ Path: `~/Library/Application Support/Echo/config.json` (plaintext JSON).
 | `openai_transcription_endpoint` | OpenAI | `https://api.openai.com/v1/audio/transcriptions` |
 | `gemini_project` | Gemini | *(none — required)* |
 | `gemini_location` | Gemini | `global` |
-| `gemini_model` | Gemini | `gemini-2.5-flash` |
+| `gemini_model` | Gemini | `gemini-3.5-flash` |
 
 Example (Gemini on your own project):
 
@@ -335,7 +340,7 @@ Example (Gemini on your own project):
   "transcription_provider": "gemini",
   "gemini_project": "my-gcp-project",
   "gemini_location": "global",
-  "gemini_model": "gemini-2.5-flash"
+  "gemini_model": "gemini-3.5-flash"
 }
 ```
 

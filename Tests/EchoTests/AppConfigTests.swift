@@ -79,6 +79,71 @@ final class AppConfigTests: XCTestCase {
         XCTAssertFalse(AppConfig.save(apiKey: "   ", to: configURL))
     }
 
+    func testSaveGeminiSettingsPreservesOtherFields() {
+        let json = #"{"transcription_provider":"gemini","openai_api_key":"key-1","openai_transcription_model":"m","gemini_location":"us-central1"}"#
+        try! json.write(to: configURL, atomically: true, encoding: .utf8)
+
+        XCTAssertTrue(AppConfig.save(
+            geminiProject: "proj-2",
+            geminiLocation: "global",
+            geminiModel: "gemini-3.8-flash",
+            to: configURL
+        ))
+
+        let reloaded = AppConfig.load(from: configURL)
+        XCTAssertEqual(reloaded?.provider, .gemini)
+        XCTAssertEqual(reloaded?.apiKey, "key-1")
+        XCTAssertEqual(reloaded?.model, "m")
+        XCTAssertEqual(reloaded?.geminiProject, "proj-2")
+        XCTAssertEqual(reloaded?.geminiLocation, "global")
+        XCTAssertEqual(reloaded?.geminiModel, "gemini-3.8-flash")
+    }
+
+    func testSaveGeminiSettingsRejectsEmptyProject() {
+        XCTAssertFalse(AppConfig.save(
+            geminiProject: "   ",
+            geminiLocation: "global",
+            geminiModel: "",
+            to: configURL
+        ))
+    }
+
+    func testSaveGeminiSettingsEmptyLocationAndModelFallBackToDefaults() {
+        let json = #"{"transcription_provider":"gemini","gemini_project":"old-project","gemini_location":"us-central1","gemini_model":"gemini-3.8-flash"}"#
+        try! json.write(to: configURL, atomically: true, encoding: .utf8)
+
+        XCTAssertTrue(AppConfig.save(
+            geminiProject: "new-project",
+            geminiLocation: "",
+            geminiModel: "",
+            to: configURL
+        ))
+
+        let reloaded = AppConfig.load(from: configURL)
+        XCTAssertEqual(reloaded?.geminiProject, "new-project")
+        XCTAssertEqual(reloaded?.geminiLocation, "global")
+        XCTAssertEqual(reloaded?.geminiModel, "gemini-3.5-flash")
+    }
+
+    func testLoadForDisplayReturnsValuesEvenWhenNotReady() {
+        // A Gemini config without a project is not runnable, but the window
+        // still needs to show the persisted/edited fields.
+        let json = #"{"transcription_provider":"gemini"}"#
+        try! json.write(to: configURL, atomically: true, encoding: .utf8)
+
+        XCTAssertNil(AppConfig.load(from: configURL))
+
+        let display = AppConfig.loadForDisplay(from: configURL)
+        XCTAssertEqual(display?.provider, .gemini)
+        XCTAssertEqual(display?.geminiProject, "")
+        XCTAssertEqual(display?.geminiLocation, "global")
+        XCTAssertEqual(display?.geminiModel, "gemini-3.5-flash")
+    }
+
+    func testLoadForDisplayIsNilWithoutConfigFile() {
+        XCTAssertNil(AppConfig.loadForDisplay(from: configURL))
+    }
+
     func testOpenAIConfigWithoutKeyIsNotReady() {
         // Legacy/empty OpenAI config must still gate monitoring (load -> nil).
         let json = #"{"transcription_provider":"openai","openai_api_key":""}"#

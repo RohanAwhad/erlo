@@ -220,3 +220,12 @@
 - Tests 71 -> 78 (ShellEnvSeed parsing/mapping/precedence/no-clobber; AppConfig readiness updated for the required project).
 - Docs: SETUP.md gains "Install from a prebuilt release (friends)" and §10.1 seeding reference; README updated.
 - Distribution: GitHub draft release `v0.1.0` on the private repo with the DMG attached (friends must be collaborators to download).
+
+### Phase: Provider-conditional settings UI + Vertex field editing
+
+- The window now shows only the selected provider's fields: OpenAI -> API key box + Save API Key; Gemini -> project/location/model + Save Gemini Settings. Both states verified live via window captures.
+- Added `AppConfig.save(geminiProject:geminiLocation:geminiModel:)`: read-modify-write, rejects an empty project, and an emptied location/model reverts to the default instead of persisting a blank.
+- Prefill chain is persisted config -> shell profile/env scan -> defaults: added `ShellEnvSeed.scanValuesAtDefaultPaths()` (+ `openAIKey`/`geminiProject` accessors) and `AppConfig.loadForDisplay(from:)` (not readiness-gated), plus an `app_prefill ...` launch log line. This also un-sticks pre-blank-default configs: the project box shows the zshrc/env project for a one-click save.
+- Saving the Gemini fields rebuilds monitoring (mirrors provider switching), so the next dictation uses the new values.
+- Default Gemini model `gemini-2.5-flash` -> `gemini-3.5-flash` (constant, UI default, docs, tests).
+- Tests 78 -> 84.

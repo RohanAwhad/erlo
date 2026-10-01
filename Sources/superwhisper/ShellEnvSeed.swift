@@ -55,20 +55,9 @@ enum ShellEnvSeed {
             return nil
         }
 
-        var values: [String: String] = [:]
-        for url in profileURLs {
-            guard let text = try? String(contentsOf: url, encoding: .utf8) else {
-                continue
-            }
-            values.merge(parseAssignments(in: text)) { _, new in new }
-        }
-
-        // An app launched from a terminal inherits the live shell's exports,
-        // which are closer than what is on disk.
-        values.merge(processEnvironment) { _, new in new }
-
-        let apiKey = firstValue(in: values, names: openAIKeyNames)
-        let project = firstValue(in: values, names: geminiProjectNames)
+        let values = scanValues(profileURLs: profileURLs, processEnvironment: processEnvironment)
+        let apiKey = openAIKey(in: values)
+        let project = geminiProject(in: values)
         guard apiKey != nil || project != nil else {
             return nil
         }
@@ -84,6 +73,39 @@ enum ShellEnvSeed {
             return nil
         }
         return persisted
+    }
+
+    /// Reads the default profile paths plus the launch environment, without
+    /// writing anything. Used to prefill the settings fields even when a
+    /// config already exists (which suppresses seeding).
+    static func scanValuesAtDefaultPaths() -> [String: String] {
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        let profileURLs = profileFileNames.map { home.appendingPathComponent($0) }
+        return scanValues(profileURLs: profileURLs, processEnvironment: ProcessInfo.processInfo.environment)
+    }
+
+    /// Parses the profiles in order (later assignments win) and merges the
+    /// launch environment over them: an app launched from a terminal inherits
+    /// the live shell's exports, which are closer than what is on disk.
+    static func scanValues(profileURLs: [URL], processEnvironment: [String: String]) -> [String: String] {
+        var values: [String: String] = [:]
+        for url in profileURLs {
+            guard let text = try? String(contentsOf: url, encoding: .utf8) else {
+                continue
+            }
+            values.merge(parseAssignments(in: text)) { _, new in new }
+        }
+
+        values.merge(processEnvironment) { _, new in new }
+        return values
+    }
+
+    static func openAIKey(in values: [String: String]) -> String? {
+        firstValue(in: values, names: openAIKeyNames)
+    }
+
+    static func geminiProject(in values: [String: String]) -> String? {
+        firstValue(in: values, names: geminiProjectNames)
     }
 
     /// Extracts literal `export NAME=value` / `NAME=value` assignments from

@@ -3,6 +3,7 @@ import AppKit
 @MainActor
 final class EchoWindowController: NSWindowController, NSWindowDelegate {
     var onSaveAPIKey: ((String) -> Void)?
+    var onSaveGeminiSettings: ((String, String, String) -> Void)?
     var onRequestMicrophone: (() -> Void)?
     var onRequestAccessibility: (() -> Void)?
     var onRefreshStatus: (() -> Void)?
@@ -12,14 +13,47 @@ final class EchoWindowController: NSWindowController, NSWindowDelegate {
 
     private let providerPopUp = NSPopUpButton(frame: .zero, pullsDown: false)
     private let apiKeyField = NSSecureTextField()
+    private let geminiProjectField = NSTextField()
+    private let geminiLocationField = NSTextField()
+    private let geminiModelField = NSTextField()
     private let permissionLabel = NSTextField(labelWithString: "Permissions: checking...")
     private let runtimeLabel = NSTextField(labelWithString: "Status: starting...")
     private let diagnosticsLabel = NSTextField(labelWithString: "Diagnostics: not run yet")
     private let editUndoManager = UndoManager()
 
+    private lazy var saveAPIKeyButton = NSButton(
+        title: "Save API Key",
+        target: self,
+        action: #selector(saveAPIKeyPressed)
+    )
+
+    private lazy var saveGeminiButton = NSButton(
+        title: "Save Gemini Settings",
+        target: self,
+        action: #selector(saveGeminiSettingsPressed)
+    )
+
+    private lazy var geminiRow: NSStackView = {
+        geminiProjectField.placeholderString = "GCP project id"
+        geminiLocationField.placeholderString = "location"
+        geminiModelField.placeholderString = "model"
+
+        let label = NSTextField(labelWithString: "Gemini (Vertex):")
+        let row = NSStackView(views: [label, geminiProjectField, geminiLocationField, geminiModelField, saveGeminiButton])
+        row.orientation = .horizontal
+        row.spacing = 10
+        row.alignment = .centerY
+        NSLayoutConstraint.activate([
+            geminiProjectField.widthAnchor.constraint(greaterThanOrEqualToConstant: 140),
+            geminiLocationField.widthAnchor.constraint(greaterThanOrEqualToConstant: 100),
+            geminiModelField.widthAnchor.constraint(greaterThanOrEqualToConstant: 130),
+        ])
+        return row
+    }()
+
     init() {
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 700, height: 430),
+            contentRect: NSRect(x: 0, y: 0, width: 700, height: 480),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered,
             defer: false
@@ -46,10 +80,17 @@ final class EchoWindowController: NSWindowController, NSWindowDelegate {
         apiKeyField.stringValue = apiKey
     }
 
+    func setGeminiSettings(project: String, location: String, model: String) {
+        geminiProjectField.stringValue = project
+        geminiLocationField.stringValue = location
+        geminiModelField.stringValue = model
+    }
+
     func setProvider(_ provider: TranscriptionProvider) {
         if let index = TranscriptionProvider.allCases.firstIndex(of: provider) {
             providerPopUp.selectItem(at: index)
         }
+        updateProviderVisibility(for: provider)
     }
 
     func update(permissionText: String, runtimeText: String) {
@@ -63,6 +104,14 @@ final class EchoWindowController: NSWindowController, NSWindowDelegate {
 
     @objc private func saveAPIKeyPressed() {
         onSaveAPIKey?(apiKeyField.stringValue)
+    }
+
+    @objc private func saveGeminiSettingsPressed() {
+        onSaveGeminiSettings?(
+            geminiProjectField.stringValue,
+            geminiLocationField.stringValue,
+            geminiModelField.stringValue
+        )
     }
 
     @objc private func requestMicrophonePressed() {
@@ -96,7 +145,17 @@ final class EchoWindowController: NSWindowController, NSWindowDelegate {
         guard providers.indices.contains(index) else {
             return
         }
+        updateProviderVisibility(for: providers[index])
         onSelectProvider?(providers[index])
+    }
+
+    /// The window shows only the selected provider's fields: the OpenAI API
+    /// key box for OpenAI, the Vertex fields for Gemini.
+    private func updateProviderVisibility(for provider: TranscriptionProvider) {
+        let isOpenAI = provider == .openai
+        apiKeyField.isHidden = !isOpenAI
+        saveAPIKeyButton.isHidden = !isOpenAI
+        geminiRow.isHidden = isOpenAI
     }
 
     private func setupUI() {
@@ -123,7 +182,6 @@ final class EchoWindowController: NSWindowController, NSWindowDelegate {
         providerRow.spacing = 10
         providerRow.alignment = .centerY
 
-        let saveButton = NSButton(title: "Save API Key", target: self, action: #selector(saveAPIKeyPressed))
         let micButton = NSButton(title: "Request Microphone", target: self, action: #selector(requestMicrophonePressed))
         let accessibilityButton = NSButton(title: "Request Accessibility", target: self, action: #selector(requestAccessibilityPressed))
         let openSettingsButton = NSButton(title: "Open Privacy Settings", target: self, action: #selector(openPrivacySettingsPressed))
@@ -131,7 +189,7 @@ final class EchoWindowController: NSWindowController, NSWindowDelegate {
         let diagnosticsButton = NSButton(title: "Run Diagnostics", target: self, action: #selector(runDiagnosticsPressed))
         let outputTestButton = NSButton(title: "Run Output Test", target: self, action: #selector(runOutputTestPressed))
 
-        let firstRow = NSStackView(views: [saveButton, refreshButton, diagnosticsButton, outputTestButton])
+        let firstRow = NSStackView(views: [saveAPIKeyButton, refreshButton, diagnosticsButton, outputTestButton])
         firstRow.orientation = .horizontal
         firstRow.spacing = 10
         firstRow.alignment = .centerY
@@ -154,6 +212,7 @@ final class EchoWindowController: NSWindowController, NSWindowDelegate {
             subtitleLabel,
             providerRow,
             apiKeyField,
+            geminiRow,
             firstRow,
             secondRow,
             permissionLabel,
@@ -171,5 +230,9 @@ final class EchoWindowController: NSWindowController, NSWindowDelegate {
             stack.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -20),
             stack.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 20),
         ])
+
+        // Default popup selection is the first item; the app delegate corrects
+        // this from the persisted config before the window is shown.
+        updateProviderVisibility(for: .openai)
     }
 }

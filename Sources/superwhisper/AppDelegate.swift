@@ -15,6 +15,9 @@ final class EchoAppDelegate: NSObject, NSApplicationDelegate {
         windowController.onSaveAPIKey = { [weak self] apiKey in
             self?.saveAPIKey(apiKey)
         }
+        windowController.onSaveGeminiSettings = { [weak self] project, location, model in
+            self?.saveGeminiSettings(project: project, location: location, model: model)
+        }
         windowController.onRequestMicrophone = { [weak self] in
             self?.dispatch(.microphonePermissionRequestTapped)
         }
@@ -40,10 +43,29 @@ final class EchoAppDelegate: NSObject, NSApplicationDelegate {
         // profiles so they can start dictating without editing JSON.
         ShellEnvSeed.seedIfConfigMissing()
 
-        if let loaded = AppConfig.load() {
-            windowController.setAPIKey(loaded.apiKey)
-            windowController.setProvider(loaded.provider)
-        }
+        // Prefill every field with persisted values -> zshrc/env scan ->
+        // defaults, so seeded/edited values show even when the config is not
+        // runnable yet or is missing a field an older version defaulted.
+        let display = AppConfig.loadForDisplay()
+        let scanned = ShellEnvSeed.scanValuesAtDefaultPaths()
+        let apiKey = display.flatMap { $0.apiKey.isEmpty ? nil : $0.apiKey }
+            ?? ShellEnvSeed.openAIKey(in: scanned)
+            ?? ""
+        let geminiProject = display.flatMap { $0.geminiProject.isEmpty ? nil : $0.geminiProject }
+            ?? ShellEnvSeed.geminiProject(in: scanned)
+            ?? ""
+
+        windowController.setAPIKey(apiKey)
+        windowController.setProvider(display?.provider ?? .openai)
+        windowController.setGeminiSettings(
+            project: geminiProject,
+            location: display?.geminiLocation ?? AppConfig.defaultGeminiLocation,
+            model: display?.geminiModel ?? AppConfig.defaultGeminiModel
+        )
+
+        EchoLogger.log(
+            "app_prefill provider=\(display?.provider.rawValue ?? "openai") openai_key=\(apiKey.isEmpty ? "none" : "set") gemini_project=\(geminiProject.isEmpty ? "none" : geminiProject)"
+        )
 
         windowController.showWindow(nil)
         NSApplication.shared.activate(ignoringOtherApps: true)
@@ -81,6 +103,20 @@ final class EchoAppDelegate: NSObject, NSApplicationDelegate {
 
         EchoLogger.log("api_key_saved")
         refreshState(runtimeOverride: "Status: API key saved")
+    }
+
+    /// Persists the Vertex fields and rebuilds the monitor so the next
+    /// dictation uses them (mirrors `selectProvider`).
+    private func saveGeminiSettings(project: String, location: String, model: String) {
+        guard AppConfig.save(geminiProject: project, geminiLocation: location, geminiModel: model) else {
+            EchoLogger.log("gemini_settings_save_failed")
+            refreshState(runtimeOverride: "Status: Gemini project id is required")
+            return
+        }
+
+        EchoLogger.log("gemini_settings_saved project=\(project) location=\(location) model=\(model)")
+        stopMonitoring()
+        refreshState(runtimeOverride: "Status: Gemini settings saved")
     }
 
     private func buildOutputTestReport(token: String) -> OutputTestReport {
