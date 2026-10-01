@@ -156,3 +156,11 @@
 - `DictationController` now reports `Status: transcription failed - <reason>` instead of the generic `Status: no transcription returned`.
 - `GlobalModifierMonitor` exposes `hasEventTap` / `hasGlobalMonitor` / `hasEventDrivenBackend`; diagnostics now report PASS only when an event-driven backend actually started, replacing the previous check that could never fail because the poll backend always starts.
 - Test coverage 34 -> 39 tests (added failure/logging and empty-transcript cases).
+
+### Phase: Honest output-path reporting
+
+- `TextPaster` now gates on `CGPreflightPostEventAccess()`. Without post-event access the synthetic keystrokes are silently dropped, so the previous code reported `method=unicode` for a paste that never happened.
+- Replaced the stringly-typed `OutputResult.method` with an `OutputMethod` enum (`unicode` / `cmdv_fallback` / `clipboard_only`) so the diagnostics values are stable and typo-proof.
+- Clipboard-only output now surfaces an actionable status: `Status: copied to clipboard - grant Accessibility to type automatically`, instead of implying the text was inserted.
+- `pasteAtCursor` takes an injectable `canPostEvents` flag so the no-permission path is unit-testable without touching the real event stream.
+- Test coverage 39 -> 42 tests.

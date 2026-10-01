@@ -78,14 +78,14 @@ final class EchoAppDelegate: NSObject, NSApplicationDelegate {
             "INFO ax_trusted=\(axTrusted)",
             "INFO post_event_access=\(postEventAccess)",
             "INFO listen_event_access=\(listenEventAccess)",
-            "INFO method=\(result.method)",
+            "INFO method=\(result.method.rawValue)",
             "INFO clipboard_matches=\(clipboardMatches)",
             "TIP if token did not appear at cursor, posting keystrokes is blocked for target app",
         ]
 
         return OutputTestReport(
             diagnosticsText: lines.joined(separator: "\n"),
-            method: result.method
+            method: result.method.rawValue
         )
     }
 

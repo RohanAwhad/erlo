@@ -44,31 +44,49 @@ final class AudioRecorder: @unchecked Sendable {
 }
 
 enum TextPaster {
+    enum OutputMethod: String, Sendable, Equatable {
+        case unicode
+        case commandV = "cmdv_fallback"
+        case clipboardOnly = "clipboard_only"
+    }
+
     struct OutputResult: Sendable {
-        let method: String
+        let method: OutputMethod
         let copiedToClipboard: Bool
     }
 
     static func pasteAtCursor(_ text: String) -> OutputResult {
+        pasteAtCursor(text, canPostEvents: CGPreflightPostEventAccess())
+    }
+
+    /// `canPostEvents` is injected so the no-permission path is testable. Without
+    /// post-event access the synthetic keystrokes below are silently dropped, so
+    /// reporting `unicode`/`cmdv_fallback` would claim a delivery that never happened.
+    static func pasteAtCursor(_ text: String, canPostEvents: Bool) -> OutputResult {
         let frontmostBundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "unknown"
         EchoLogger.log("text_output frontmost=\(frontmostBundleID)")
-        EchoLogger.log("text_output access ax=\(AXIsProcessTrusted()) post=\(CGPreflightPostEventAccess()) listen=\(CGPreflightListenEventAccess())")
+        EchoLogger.log("text_output access ax=\(AXIsProcessTrusted()) post=\(canPostEvents) listen=\(CGPreflightListenEventAccess())")
 
         let copiedToClipboard = copyToClipboard(text)
         EchoLogger.log("text_output clipboard=\(copiedToClipboard)")
 
+        guard canPostEvents else {
+            EchoLogger.log("text_output method=clipboard_only reason=post_event_access_missing")
+            return OutputResult(method: .clipboardOnly, copiedToClipboard: copiedToClipboard)
+        }
+
         if typeAtCursor(text) {
             EchoLogger.log("text_output method=unicode")
-            return OutputResult(method: "unicode", copiedToClipboard: copiedToClipboard)
+            return OutputResult(method: .unicode, copiedToClipboard: copiedToClipboard)
         }
 
         if pasteWithCommandV() {
             EchoLogger.log("text_output method=cmdv_fallback")
-            return OutputResult(method: "cmdv_fallback", copiedToClipboard: copiedToClipboard)
+            return OutputResult(method: .commandV, copiedToClipboard: copiedToClipboard)
         }
 
         EchoLogger.log("text_output method=clipboard_only")
-        return OutputResult(method: "clipboard_only", copiedToClipboard: copiedToClipboard)
+        return OutputResult(method: .clipboardOnly, copiedToClipboard: copiedToClipboard)
     }
 
     private static func copyToClipboard(_ text: String) -> Bool {
@@ -259,11 +277,14 @@ actor DictationController {
                     onStatus("Status: no transcription returned")
                 } else {
                     let result = dependencies.outputText(text)
-                    print("Output transcription with method: \(result.method)")
-                    if result.copiedToClipboard {
-                        onStatus("Status: transcription copied; output via \(result.method)")
+                    print("Output transcription with method: \(result.method.rawValue)")
+
+                    if !result.copiedToClipboard {
+                        onStatus("Status: output via \(result.method.rawValue); clipboard write failed")
+                    } else if result.method == .clipboardOnly {
+                        onStatus("Status: copied to clipboard - grant Accessibility to type automatically")
                     } else {
-                        onStatus("Status: output via \(result.method); clipboard write failed")
+                        onStatus("Status: transcription copied; output via \(result.method.rawValue)")
                     }
                 }
             case let .failure(error):

@@ -40,7 +40,7 @@ final class DictationControllerBehaviorTests: XCTestCase {
         runtime.stopURL = URL(fileURLWithPath: "/tmp/echo-valid-hold.m4a")
         runtime.byteCount = 1_024
         runtime.transcribeResult = .success(" hello world ")
-        runtime.outputResult = TextPaster.OutputResult(method: "unicode", copiedToClipboard: true)
+        runtime.outputResult = TextPaster.OutputResult(method: .unicode, copiedToClipboard: true)
         runtime.nowQueue = [
             Date(timeIntervalSince1970: 20),
             Date(timeIntervalSince1970: 20.30),
@@ -132,6 +132,38 @@ final class DictationControllerBehaviorTests: XCTestCase {
         )
     }
 
+    func testGivenClipboardOnlyOutputWhenKeyUpThenExplainAccessibilityFallback() async {
+        let runtime = DictationRuntimeBox()
+        runtime.startResult = true
+        runtime.stopURL = URL(fileURLWithPath: "/tmp/echo-clipboard-only.m4a")
+        runtime.byteCount = 3_072
+        runtime.transcribeResult = .success("hello")
+        runtime.outputResult = TextPaster.OutputResult(method: .clipboardOnly, copiedToClipboard: true)
+        runtime.nowQueue = [
+            Date(timeIntervalSince1970: 60),
+            Date(timeIntervalSince1970: 60.5),
+        ]
+
+        let statuses = StatusCollector()
+        let controller = DictationController(dependencies: runtime.dependencies) { message in
+            statuses.append(message)
+        }
+
+        await controller.handleKeyDown()
+        await controller.handleKeyUp()
+
+        XCTAssertEqual(runtime.outputTexts, ["hello"])
+        XCTAssertEqual(
+            statuses.snapshot(),
+            [
+                "Status: recording... (right option is active)",
+                "Status: transcribing... (captured 3072 bytes)",
+                "Status: copied to clipboard - grant Accessibility to type automatically",
+                "Status: ready - hold right option",
+            ]
+        )
+    }
+
     func testGivenRecordingWhenKeyDownAgainThenBusyStatus() async {
         let runtime = DictationRuntimeBox()
         runtime.startResult = true
@@ -161,7 +193,7 @@ private final class DictationRuntimeBox: @unchecked Sendable {
     var transcribeResult: Result<String, TranscriptionError> = .success("")
     var transcribeCallCount = 0
     var transcribedAudioURLs: [URL] = []
-    var outputResult = TextPaster.OutputResult(method: "unicode", copiedToClipboard: true)
+    var outputResult = TextPaster.OutputResult(method: .unicode, copiedToClipboard: true)
     var outputTexts: [String] = []
     var byteCount = 0
     var removedFiles: [URL] = []
