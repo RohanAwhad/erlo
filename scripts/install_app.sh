@@ -61,7 +61,31 @@ cat > "$APP_DIR/Contents/Info.plist" <<EOF
 </plist>
 EOF
 
-codesign --force --deep --sign - --identifier "$APP_BUNDLE_ID" "$APP_DIR"
+# Sign with a real identity when one is available.
+#
+# This matters for TCC: an ad-hoc signature has no certificate, so macOS
+# identifies the app by the binary's cdhash, which changes on every rebuild and
+# orphans the Microphone / Accessibility / PostEvent / Input Monitoring grants.
+# Signing with a certificate makes the identity stable, so permissions survive
+# rebuilds. Override with ECHO_SIGNING_IDENTITY if needed.
+SIGNING_IDENTITY="${ECHO_SIGNING_IDENTITY:-}"
+if [ -z "$SIGNING_IDENTITY" ]; then
+  SIGNING_IDENTITY="$(security find-identity -v -p codesigning 2>/dev/null \
+    | grep -m1 'Apple Development' \
+    | sed -E 's/^[^"]*"(.*)"$/\1/' || true)"
+fi
+
+if [ -n "$SIGNING_IDENTITY" ]; then
+  echo "Signing with identity: $SIGNING_IDENTITY"
+  codesign --force --deep --sign "$SIGNING_IDENTITY" --identifier "$APP_BUNDLE_ID" "$APP_DIR"
+  echo "TCC permissions will persist across rebuilds."
+else
+  echo "No code-signing identity found; falling back to ad-hoc signing."
+  echo "NOTE: ad-hoc signatures tie TCC permissions to the binary hash, so"
+  echo "      Microphone/Accessibility/PostEvent must be re-granted after every"
+  echo "      rebuild. See docs/troubleshooting-permissions.md."
+  codesign --force --deep --sign - --identifier "$APP_BUNDLE_ID" "$APP_DIR"
+fi
 
 if [ -n "${OPENAI_API_KEY:-}" ]; then
   mkdir -p "$CONFIG_DIR"

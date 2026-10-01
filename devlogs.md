@@ -181,3 +181,10 @@
 - The button now requests each permission independently, then opens that pane and reports what is still missing, instead of silently doing nothing once `AXIsProcessTrusted()` is already true.
 - Added `PermissionPane` carrying the `x-apple.systempreferences:...?Privacy_*` URLs.
 - Test coverage 42 -> 48 tests.
+
+### Phase: Stable code signing so permissions survive rebuilds
+
+- Root cause of the recurring permission loss: `install_app.sh` signed ad-hoc, and an ad-hoc signature has no certificate, so TCC identifies the app by the binary cdhash — which changes on every rebuild and orphans all four grants.
+- `install_app.sh` now signs with a detected `Apple Development` identity (override via `ECHO_SIGNING_IDENTITY`) and falls back to ad-hoc with an explicit warning when no identity exists.
+- Verified the designated requirement is now `identifier "com.echo.app" and certificate leaf[subject.CN] = "Apple Development: ..."` with `TeamIdentifier=X4S29CEYYG`, i.e. stable across rebuilds rather than content-hashed. `codesign --verify` reports valid and satisfying its DR.
+- Documented the ad-hoc vs certificate trade-off, how to check which mode is active, and the two remaining re-grant cases (switching signing modes, renewing the certificate).

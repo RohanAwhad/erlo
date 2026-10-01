@@ -73,21 +73,49 @@ INFO post-event access=true
 INFO listen-event access=true
 ```
 
-## Why rebuilding loses permissions
+## Why rebuilding loses permissions (and usually no longer should)
 
-`scripts/install_app.sh` signs the bundle ad-hoc:
+`install_app.sh` signs the bundle with a real identity when one is available, and
+falls back to ad-hoc only if there is none:
 
 ```bash
-codesign --force --deep --sign - --identifier com.echo.app "$APP_DIR"
+# auto-detected; override with ECHO_SIGNING_IDENTITY
+security find-identity -v -p codesigning
 ```
 
-Ad-hoc signatures carry no certificate, so TCC identifies the app by its
-**cdhash**. Any rebuild that changes the binary produces a new cdhash and
-orphans every existing grant.
+This matters because of how macOS identifies an app for TCC:
 
-An *identical* rebuild is harmless: if `swift build -c release` has nothing to
-compile, the binary and its cdhash are unchanged and permissions survive.
-Permissions are only lost when source actually changed.
+| Signature | Identity TCC matches on | Survives a rebuild? |
+|---|---|---|
+| Ad-hoc (`--sign -`) | binary **cdhash** | ❌ new hash every build |
+| Certificate | bundle ID + certificate | ✅ stable |
+
+With an ad-hoc signature, any rebuild that changes the binary orphans every
+grant. With a certificate the designated requirement becomes
+`identifier "com.echo.app" and certificate leaf[subject.CN] = ...`, so the
+Microphone / Accessibility / PostEvent / Input Monitoring grants persist across
+rebuilds.
+
+Check which mode is in use:
+
+```bash
+codesign -dv ~/Applications/Echo.app 2>&1 | grep -E "Signature|TeamIdentifier"
+codesign -dr - ~/Applications/Echo.app 2>&1 | tail -1
+```
+
+An ad-hoc build reports `Signature=adhoc` and a designated requirement
+containing `cdhash`. A certificate-signed build reports a `TeamIdentifier` and
+names the certificate.
+
+Two cases still cost a re-grant:
+
+- **Switching between signing modes** (ad-hoc → certificate, or back). The
+  identity itself changes, so the old records no longer match.
+- **Renewing the certificate.** The renewed certificate is a *different*
+  certificate, so grants must be re-issued once at that point.
+
+An *identical* rebuild is harmless in either mode: if `swift build -c release`
+has nothing to compile, the binary is unchanged and permissions survive.
 
 ## The `Request Accessibility` button
 
