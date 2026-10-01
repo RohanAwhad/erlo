@@ -279,18 +279,7 @@ final class EchoAppDelegate: NSObject, NSApplicationDelegate {
                     refreshState()
                 }
             case .requestAccessibilityPermission:
-                EchoLogger.log("accessibility_request trusted_before=\(AXIsProcessTrusted())")
-                if !AXIsProcessTrusted() {
-                    let options = ["AXTrustedCheckOptionPrompt": true] as CFDictionary
-                    _ = AXIsProcessTrustedWithOptions(options)
-                }
-
-                _ = CGRequestListenEventAccess()
-                _ = CGRequestPostEventAccess()
-
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.75) { [weak self] in
-                    self?.refreshState()
-                }
+                requestAccessibilityPermissions()
             case .runDiagnostics:
                 let diagnosticsLines = buildDiagnosticsReport()
                 EchoLogger.log("diagnostics_run \(diagnosticsLines.joined(separator: " | "))")
@@ -310,6 +299,56 @@ final class EchoAppDelegate: NSObject, NSApplicationDelegate {
                 }
             }
         }
+    }
+
+    /// Requests each permission independently, then opens the System Settings pane
+    /// that can actually resolve whatever is still missing.
+    ///
+    /// macOS silently ignores `CGRequest*Access()` when a TCC record is stale rather
+    /// than "not determined" — which is exactly the state after a rebuild. No prompt
+    /// appears, so a prompt-only implementation looks like a no-op precisely when the
+    /// button is needed most.
+    private func requestAccessibilityPermissions() {
+        let trustedBefore = AXIsProcessTrusted()
+        EchoLogger.log("accessibility_request trusted_before=\(trustedBefore)")
+
+        if !trustedBefore {
+            let options = ["AXTrustedCheckOptionPrompt": true] as CFDictionary
+            _ = AXIsProcessTrustedWithOptions(options)
+        }
+
+        let listenGranted = CGRequestListenEventAccess()
+        let postGranted = CGRequestPostEventAccess()
+        EchoLogger.log("accessibility_request result post=\(postGranted) listen=\(listenGranted)")
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.75) { [weak self] in
+            guard let self else {
+                return
+            }
+
+            let pane = PermissionGuidance.paneToOpen(
+                accessibilityTrusted: AXIsProcessTrusted(),
+                postEventAccess: CGPreflightPostEventAccess(),
+                listenEventAccess: CGPreflightListenEventAccess()
+            )
+
+            EchoLogger.log("accessibility_request unresolved_pane=\(pane?.rawValue ?? "none")")
+            self.refreshState(runtimeOverride: PermissionGuidance.statusMessage(for: pane))
+
+            if let pane {
+                self.openSystemSettingsPane(pane)
+            }
+        }
+    }
+
+    private func openSystemSettingsPane(_ pane: PermissionPane) {
+        guard let url = pane.settingsURL else {
+            EchoLogger.log("open_settings_failed pane=\(pane.rawValue)")
+            return
+        }
+
+        EchoLogger.log("open_settings pane=\(pane.rawValue)")
+        NSWorkspace.shared.open(url)
     }
 
     private func renderState() {

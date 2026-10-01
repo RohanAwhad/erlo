@@ -173,4 +173,11 @@
 - Confirmed an identical rebuild (nothing to compile) preserves permissions, since the cdhash is unchanged.
 - Added `docs/troubleshooting-permissions.md` and linked it from the README.
 - Added `/logs/` to `.gitignore`.
-- Known rough edge, not yet fixed: the `Request Accessibility` button no-ops when Accessibility is already granted but PostEvent or ListenEvent is missing — precisely the post-rebuild state it is needed for.
+- Known rough edge at the time: the `Request Accessibility` button no-opped when Accessibility was already granted but PostEvent or ListenEvent was missing — precisely the post-rebuild state it is needed for.
+
+### Phase: Fix the Request Accessibility button
+
+- Added pure `PermissionGuidance.paneToOpen(...)`, which resolves which System Settings pane fixes the remaining gap. Accessibility (covering PostEvent, required for typing) takes priority over Input Monitoring (release latency only).
+- The button now requests each permission independently, then opens that pane and reports what is still missing, instead of silently doing nothing once `AXIsProcessTrusted()` is already true.
+- Added `PermissionPane` carrying the `x-apple.systempreferences:...?Privacy_*` URLs.
+- Test coverage 42 -> 48 tests.

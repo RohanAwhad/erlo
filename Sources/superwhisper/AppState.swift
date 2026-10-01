@@ -185,3 +185,51 @@ enum DictationBehavior {
         return .transcribe(audioURL: audioURL, byteCount: byteCount)
     }
 }
+
+enum PermissionPane: String, Equatable {
+    case accessibility = "Privacy_Accessibility"
+    case inputMonitoring = "Privacy_ListenEvent"
+
+    var settingsURL: URL? {
+        URL(string: "x-apple.systempreferences:com.apple.preference.security?\(rawValue)")
+    }
+}
+
+enum PermissionGuidance {
+    /// Which System Settings pane the user must visit to finish granting access.
+    ///
+    /// macOS silently ignores `CGRequest*Access()` when a TCC record is stale rather
+    /// than "not determined" — the normal state after a rebuild — so no prompt ever
+    /// appears and the app has to send the user to the pane itself.
+    ///
+    /// Accessibility comes first because PostEvent (which it covers) is required for
+    /// typing at the cursor; Input Monitoring only affects hotkey release latency.
+    static func paneToOpen(
+        accessibilityTrusted: Bool,
+        postEventAccess: Bool,
+        listenEventAccess: Bool
+    ) -> PermissionPane? {
+        if !accessibilityTrusted || !postEventAccess {
+            return .accessibility
+        }
+
+        if !listenEventAccess {
+            return .inputMonitoring
+        }
+
+        return nil
+    }
+
+    static func statusMessage(for pane: PermissionPane?) -> String {
+        guard let pane else {
+            return "Status: permissions granted"
+        }
+
+        switch pane {
+        case .accessibility:
+            return "Status: post-events missing - enable Echo in Accessibility, then relaunch"
+        case .inputMonitoring:
+            return "Status: enable Echo in Input Monitoring for a faster hotkey"
+        }
+    }
+}

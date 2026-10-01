@@ -89,19 +89,17 @@ An *identical* rebuild is harmless: if `swift build -c release` has nothing to
 compile, the binary and its cdhash are unchanged and permissions survive.
 Permissions are only lost when source actually changed.
 
-## Known rough edge
+## The `Request Accessibility` button
 
-The **Request Accessibility** button only prompts when
-`AXIsProcessTrusted()` is false:
+The button requests every permission and then checks what is still missing. If
+anything is, it opens the relevant System Settings pane and says so in the status
+line:
 
-```swift
-if !AXIsProcessTrusted() {
-    AXIsProcessTrustedWithOptions(options)   // skipped when already trusted
-}
-_ = CGRequestListenEventAccess()
-_ = CGRequestPostEventAccess()
-```
+- **Accessibility** (which covers PostEvent) is resolved first, because PostEvent
+  is required for typing at the cursor.
+- **Input Monitoring** is resolved second, since it only affects hotkey release
+  latency.
 
-So in exactly the situation above — Accessibility granted, but PostEvent or
-ListenEvent missing — the button appears to do nothing and no Settings window
-opens. Use the `tccutil` recovery until this is improved.
+This indirection exists because macOS gives no feedback when a request is ignored
+for a stale record — no prompt, no error. A prompt-only implementation is
+therefore a silent no-op in exactly the post-rebuild case the button exists for.
