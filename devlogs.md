@@ -229,3 +229,8 @@
 - Saving the Gemini fields rebuilds monitoring (mirrors provider switching), so the next dictation uses the new values.
 - Default Gemini model `gemini-2.5-flash` -> `gemini-3.5-flash` (constant, UI default, docs, tests).
 - Tests 78 -> 84.
+
+### Phase: Release v0.2.0
+
+- Bumped the release version to 0.2.0 (package_release.sh default, install_app.sh bundle version/build) on top of the provider-conditional settings UI.
+- Published `v0.2.0` with the DMG on the private repo; removed the superseded `v0.1.0` draft.

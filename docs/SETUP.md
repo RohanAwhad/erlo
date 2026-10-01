@@ -148,8 +148,8 @@ On first launch with no `config.json`, Echo seeds one from your shell profiles
 To build the release artifact locally:
 
 ```bash
-./scripts/package_release.sh                 # -> dist/Echo-0.1.0.dmg (+ sha256)
-ECHO_VERSION=0.2.0 ./scripts/package_release.sh
+./scripts/package_release.sh                 # -> dist/Echo-0.2.0.dmg (+ sha256)
+ECHO_VERSION=0.3.0 ./scripts/package_release.sh
 ```
 
 ---
