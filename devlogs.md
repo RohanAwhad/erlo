@@ -246,3 +246,11 @@
 
 - The OpenAI API key field is now a fixed 460 pt wide, centered box: a long pasted key no longer stretches the layout. Verified live in the OpenAI provider state with a real long key prefilled, with zero Auto Layout conflicts on stderr.
 - Version bumped to 0.2.1 (package_release.sh default, bundle 0.2.1/build 3); published `v0.2.1` with the DMG on the private repo.
+
+### Phase: Release v0.2.2 (Request Input Monitoring button)
+
+- Added a dedicated **Request Input Monitoring** button: it calls `CGRequestListenEventAccess()`, and when macOS silently ignores the request (stale TCC record after a rebuild) it falls back to opening the Input Monitoring pane — same stale-record handling as the Accessibility button.
+- Wired through the established permission flow: new `AppEvent.inputMonitoringPermissionRequestTapped` -> `AppEffect.requestInputMonitoringPermission` (test coverage mirrors the Accessibility event test).
+- Found in the field: a friend installing from the DMG needed the Input Monitoring grant but nothing in the UI pointed at it; the old button only surfaced it indirectly via the Accessibility flow's pane priority.
+- Verified live: button renders in the permissions row, no Auto Layout conflicts. Tests 84 -> 85.
+- Version bumped to 0.2.2 (bundle 0.2.2/build 4); published `v0.2.2` with the DMG.

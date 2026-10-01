@@ -108,7 +108,7 @@ On first launch with no `config.json`, Echo seeds one from your shell profiles
 Maintainers: to build the artifact locally:
 
 ```bash
-./scripts/package_release.sh                 # -> dist/Echo-0.2.1.dmg (+ sha256)
+./scripts/package_release.sh                 # -> dist/Echo-0.2.2.dmg (+ sha256)
 ECHO_VERSION=0.3.0 ./scripts/package_release.sh
 ```
 
@@ -122,18 +122,19 @@ Echo needs up to four TCC permissions. Launch the app, then use its buttons:
 |---|---|---|
 | **Request Microphone** | Microphone | recording audio (required) |
 | **Request Accessibility** | Accessibility + Post Events | typing the transcript at the cursor (required) |
-| (System Settings ▸ Input Monitoring) | Input Monitoring | faster hotkey release (optional) |
+| **Request Input Monitoring** | Input Monitoring | smoother hotkey release (optional) |
 
 Steps:
 
 1. Click **Request Microphone** → Allow.
 2. Click **Request Accessibility** → it opens the right System Settings pane and
-   tells you what's missing. Enable **Echo** under **Accessibility** (and
-   optionally **Input Monitoring**).
-3. **Quit and relaunch Echo.** This step is easy to miss: `CGPreflight*Access()`
+   tells you what's missing. Enable **Echo** under **Accessibility**.
+3. (Optional) Click **Request Input Monitoring** → enable **Echo** under
+   **Input Monitoring** for a smoother hotkey release.
+4. **Quit and relaunch Echo.** This step is easy to miss: `CGPreflight*Access()`
    is cached per process at launch, so Post Events reads `false` until you
    restart.
-4. Click **Run Diagnostics** and confirm:
+5. Click **Run Diagnostics** and confirm:
    ```
    INFO microphone status=authorized
    INFO accessibility trusted=true
