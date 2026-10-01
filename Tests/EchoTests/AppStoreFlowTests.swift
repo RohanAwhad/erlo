@@ -147,6 +147,14 @@ final class AppStoreFlowTests: XCTestCase {
         XCTAssertEqual(effects, [.requestAccessibilityPermission])
     }
 
+    func testGivenInputMonitoringRequestEventWhenSentThenEmitPermissionEffect() {
+        let store = AppStore()
+
+        let effects = store.send(.inputMonitoringPermissionRequestTapped)
+
+        XCTAssertEqual(effects, [.requestInputMonitoringPermission])
+    }
+
     func testGivenDiagnosticsRequestedWhenSentThenEmitRunDiagnosticsEffect() {
         let store = AppStore()
 

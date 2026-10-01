@@ -24,6 +24,9 @@ final class EchoAppDelegate: NSObject, NSApplicationDelegate {
         windowController.onRequestAccessibility = { [weak self] in
             self?.dispatch(.accessibilityPermissionRequestTapped)
         }
+        windowController.onRequestInputMonitoring = { [weak self] in
+            self?.dispatch(.inputMonitoringPermissionRequestTapped)
+        }
         windowController.onRefreshStatus = { [weak self] in
             self?.refreshState()
         }
@@ -340,6 +343,8 @@ final class EchoAppDelegate: NSObject, NSApplicationDelegate {
                 }
             case .requestAccessibilityPermission:
                 requestAccessibilityPermissions()
+            case .requestInputMonitoringPermission:
+                requestInputMonitoringPermission()
             case .runDiagnostics:
                 let diagnosticsLines = buildDiagnosticsReport()
                 EchoLogger.log("diagnostics_run \(diagnosticsLines.joined(separator: " | "))")
@@ -398,6 +403,31 @@ final class EchoAppDelegate: NSObject, NSApplicationDelegate {
             if let pane {
                 self.openSystemSettingsPane(pane)
             }
+        }
+    }
+
+    /// Requests the Input Monitoring (listen event) grant, falling back to the
+    /// System Settings pane when macOS silently ignores the request (stale TCC
+    /// record rather than "not determined", the usual case after a rebuild).
+    private func requestInputMonitoringPermission() {
+        let grantedBefore = CGPreflightListenEventAccess()
+        EchoLogger.log("input_monitoring_request granted_before=\(grantedBefore)")
+
+        let granted = CGRequestListenEventAccess()
+        EchoLogger.log("input_monitoring_request result=\(granted)")
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.75) { [weak self] in
+            guard let self else {
+                return
+            }
+
+            guard !CGPreflightListenEventAccess() else {
+                self.refreshState(runtimeOverride: "Status: Input Monitoring enabled")
+                return
+            }
+
+            self.refreshState(runtimeOverride: "Status: enable Echo in Input Monitoring, then relaunch Echo")
+            self.openSystemSettingsPane(.inputMonitoring)
         }
     }
 

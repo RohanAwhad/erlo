@@ -10,6 +10,7 @@ enum AppEffect: Equatable {
     case stopMonitoring
     case requestMicrophonePermission
     case requestAccessibilityPermission
+    case requestInputMonitoringPermission
     case runDiagnostics
     case prepareOutputTest
     case executeOutputTest(token: String, delaySeconds: TimeInterval)
@@ -32,6 +33,7 @@ enum AppEvent {
     case runtimeOverrideUpdated(String?)
     case microphonePermissionRequestTapped
     case accessibilityPermissionRequestTapped
+    case inputMonitoringPermissionRequestTapped
     case diagnosticsRequested
     case diagnosticsCompleted(String)
     case outputTestRequested
@@ -92,6 +94,8 @@ enum AppReducer {
             return [.requestMicrophonePermission]
         case .accessibilityPermissionRequestTapped:
             return [.requestAccessibilityPermission]
+        case .inputMonitoringPermissionRequestTapped:
+            return [.requestInputMonitoringPermission]
         case .diagnosticsRequested:
             return [.runDiagnostics]
         case let .diagnosticsCompleted(text):

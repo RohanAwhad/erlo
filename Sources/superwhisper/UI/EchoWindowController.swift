@@ -6,6 +6,7 @@ final class EchoWindowController: NSWindowController, NSWindowDelegate {
     var onSaveGeminiSettings: ((String, String, String) -> Void)?
     var onRequestMicrophone: (() -> Void)?
     var onRequestAccessibility: (() -> Void)?
+    var onRequestInputMonitoring: (() -> Void)?
     var onRefreshStatus: (() -> Void)?
     var onRunDiagnostics: (() -> Void)?
     var onRunOutputTest: (() -> Void)?
@@ -122,6 +123,10 @@ final class EchoWindowController: NSWindowController, NSWindowDelegate {
         onRequestAccessibility?()
     }
 
+    @objc private func requestInputMonitoringPressed() {
+        onRequestInputMonitoring?()
+    }
+
     @objc private func refreshPressed() {
         onRefreshStatus?()
     }
@@ -186,6 +191,7 @@ final class EchoWindowController: NSWindowController, NSWindowDelegate {
 
         let micButton = NSButton(title: "Request Microphone", target: self, action: #selector(requestMicrophonePressed))
         let accessibilityButton = NSButton(title: "Request Accessibility", target: self, action: #selector(requestAccessibilityPressed))
+        let inputMonitoringButton = NSButton(title: "Request Input Monitoring", target: self, action: #selector(requestInputMonitoringPressed))
         let openSettingsButton = NSButton(title: "Open Privacy Settings", target: self, action: #selector(openPrivacySettingsPressed))
         let refreshButton = NSButton(title: "Refresh Status", target: self, action: #selector(refreshPressed))
         let diagnosticsButton = NSButton(title: "Run Diagnostics", target: self, action: #selector(runDiagnosticsPressed))
@@ -196,7 +202,7 @@ final class EchoWindowController: NSWindowController, NSWindowDelegate {
         firstRow.spacing = 10
         firstRow.alignment = .centerY
 
-        let secondRow = NSStackView(views: [micButton, accessibilityButton, openSettingsButton])
+        let secondRow = NSStackView(views: [micButton, accessibilityButton, inputMonitoringButton, openSettingsButton])
         secondRow.orientation = .horizontal
         secondRow.spacing = 10
         secondRow.alignment = .centerY
