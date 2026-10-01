@@ -1,0 +1,257 @@
+{
+  "schema_version": 1,
+  "id": "obs.reconcile.gemini.20261001",
+  "kind": "observed",
+  "summary": "Reconcile the Gemini-provider Change Set: the two-provider capability, Vertex transcriber, ADC auth, provider config, dropdown, low-latency default, dictation prompt, provider-attributed failures, and the config.save clobber fix are all implemented, tested, and (for Gemini) live-verified.",
+  "base_revision": 2,
+  "created_at": "2026-10-01T19:55:00Z",
+  "source": {
+    "kind": "merged_change",
+    "text": null,
+    "reference": "change.gemini_provider",
+    "repository_revision": "a3cce981dc4a7a3b40be34b35ea71f1552e3b0a3"
+  },
+  "operations": [
+    {
+      "op": "update",
+      "node_id": "cap.transcribe",
+      "changes": {
+        "observation": {
+          "status": "supported",
+          "confidence": "high",
+          "evidence": [
+            {
+              "kind": "code",
+              "reference": "Sources/superwhisper/Transcriber.swift (TranscriberFactory.makeTranscribe)",
+              "description": "Now dispatches to OpenAI or Gemini by config.provider."
+            },
+            {
+              "kind": "test",
+              "reference": "Tests/EchoTests/OpenAITranscriberTests.swift; Tests/EchoTests/GeminiTranscriberTests.swift"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "update",
+      "node_id": "int.cap.provider_choice",
+      "changes": {
+        "observation": {
+          "status": "supported",
+          "confidence": "high",
+          "evidence": [
+            {
+              "kind": "code",
+              "reference": "Sources/superwhisper/Transcriber.swift (TranscriberFactory); Sources/superwhisper/UI/EchoWindowController.swift (providerPopUp)"
+            },
+            {
+              "kind": "test",
+              "reference": "Tests/EchoTests/AppConfigTests.swift (provider persistence/round-trip)"
+            },
+            {
+              "kind": "runtime",
+              "reference": "live acceptance: gemini transcript from lightwell-devel in 1.24s; openai path unchanged"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "update",
+      "node_id": "sys.transcriber_gemini",
+      "changes": {
+        "observation": {
+          "status": "supported",
+          "confidence": "high",
+          "evidence": [
+            {
+              "kind": "code",
+              "reference": "Sources/superwhisper/GeminiTranscriber.swift (VertexGeminiTranscriber)"
+            },
+            {
+              "kind": "test",
+              "reference": "Tests/EchoTests/GeminiTranscriberTests.swift (10 tests: parse, request body, success, api/auth/transport/audio failures)"
+            },
+            {
+              "kind": "runtime",
+              "reference": "live: exact transcript via real ADC OAuth -> Vertex generateContent, 1.24s"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "update",
+      "node_id": "decision.gemini_auth",
+      "changes": {
+        "observation": {
+          "status": "supported",
+          "confidence": "high",
+          "evidence": [
+            {
+              "kind": "code",
+              "reference": "Sources/superwhisper/VertexAuth.swift (VertexTokenProvider: ADC refresh against oauth2.googleapis.com, cached, no subprocess)"
+            },
+            {
+              "kind": "test",
+              "reference": "Tests/EchoTests/VertexAuthTests.swift (refresh grant, caching, adcMissing, unsupported type, refresh failure)"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "update",
+      "node_id": "decision.provider_config",
+      "changes": {
+        "observation": {
+          "status": "supported",
+          "confidence": "high",
+          "evidence": [
+            {
+              "kind": "code",
+              "reference": "Sources/superwhisper/Transcriber.swift (AppConfig + PersistedConfig: transcription_provider, gemini_project/location/model; openai_* retained)"
+            },
+            {
+              "kind": "test",
+              "reference": "Tests/EchoTests/AppConfigTests.swift (round-trip, defaults, readiness)"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "update",
+      "node_id": "decision.provider_ui",
+      "changes": {
+        "observation": {
+          "status": "supported",
+          "confidence": "high",
+          "evidence": [
+            {
+              "kind": "code",
+              "reference": "Sources/superwhisper/UI/EchoWindowController.swift (providerPopUp, onSelectProvider, setProvider); Sources/superwhisper/AppDelegate.swift (selectProvider persists + rebuilds monitoring)"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "update",
+      "node_id": "decision.gemini_model_default",
+      "changes": {
+        "observation": {
+          "status": "supported",
+          "confidence": "high",
+          "evidence": [
+            {
+              "kind": "code",
+              "reference": "Sources/superwhisper/Transcriber.swift (AppConfig.defaultGeminiModel = gemini-2.5-flash); Sources/superwhisper/GeminiTranscriber.swift (thinkingBudget 0)"
+            },
+            {
+              "kind": "test",
+              "reference": "Tests/EchoTests/GeminiTranscriberTests.swift (testRequestBodyHasInlineAudioPromptAndThinkingBudgetZero)"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "update",
+      "node_id": "decision.dictation_prompt",
+      "changes": {
+        "observation": {
+          "status": "supported",
+          "confidence": "high",
+          "evidence": [
+            {
+              "kind": "code",
+              "reference": "Sources/superwhisper/GeminiTranscriber.swift (VertexGeminiTranscriber.prompt: single verbatim block, no paragraphs/placeholders)"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "update",
+      "node_id": "decision.failure_attribution",
+      "changes": {
+        "observation": {
+          "status": "supported",
+          "confidence": "high",
+          "evidence": [
+            {
+              "kind": "code",
+              "reference": "Sources/superwhisper/DictationController.swift (providerLabel prefix); Sources/superwhisper/Transcriber.swift + GeminiTranscriber.swift (provider= log tags)"
+            },
+            {
+              "kind": "test",
+              "reference": "Tests/EchoTests/DictationControllerBehaviorTests.swift (testGivenProviderLabelWhenTranscriptionFailsThenStatusNamesProvider)"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "update",
+      "node_id": "decision.company_data_ok",
+      "changes": {
+        "observation": {
+          "status": "supported",
+          "confidence": "medium",
+          "evidence": [
+            {
+              "kind": "code",
+              "reference": "Sources/superwhisper/Transcriber.swift (AppConfig.defaultGeminiProject = lightwell-devel)"
+            },
+            {
+              "kind": "doc",
+              "reference": "devlogs.md (Gemini provider phase); human acceptance that company Vertex is acceptable"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "update",
+      "node_id": "decision.fix_config_clobber",
+      "changes": {
+        "observation": {
+          "status": "supported",
+          "confidence": "high",
+          "evidence": [
+            {
+              "kind": "code",
+              "reference": "Sources/superwhisper/Transcriber.swift (AppConfig.save read-modify-write via loadPersistedOrDefault + write)"
+            },
+            {
+              "kind": "test",
+              "reference": "Tests/EchoTests/AppConfigTests.swift (testSaveApiKeyPreservesAllOtherFields, testSaveProviderPreservesApiKeyAndFields)"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "update",
+      "node_id": "sys.config",
+      "changes": {
+        "observation": {
+          "status": "supported",
+          "confidence": "high",
+          "evidence": [
+            {
+              "kind": "code",
+              "reference": "Sources/superwhisper/Transcriber.swift (AppConfig.save no longer clobbers; provider-aware)"
+            },
+            {
+              "kind": "test",
+              "reference": "Tests/EchoTests/AppConfigTests.swift"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

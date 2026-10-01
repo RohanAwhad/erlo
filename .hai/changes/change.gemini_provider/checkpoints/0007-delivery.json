@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "id": "checkpoint.change-gemini-provider.0007",
+  "change_id": "change.gemini_provider",
+  "sequence": 7,
+  "phase": "delivery",
+  "status": "completed",
+  "summary": "Feature delivered to main: code, tests, docs (README + devlogs), and HAI state committed and pushed.",
+  "actor": "agent",
+  "created_at": "2026-10-01T19:56:06.257101Z",
+  "previous_id": "checkpoint.change-gemini-provider.0006",
+  "repository_revision": "a3cce981dc4a7a3b40be34b35ea71f1552e3b0a3",
+  "project_revision": null,
+  "delta_ids": [],
+  "task_updates": [],
+  "artifacts": [
+    {
+      "kind": "commit",
+      "reference": "a3cce981dc4a7a3b40be34b35ea71f1552e3b0a3",
+      "description": null
+    }
+  ]
+}

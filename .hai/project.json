@@ -5,10 +5,10 @@
     "name": "Echo",
     "mode": "brownfield",
     "description": "macOS hold-to-talk dictation: hold right option, record mic, transcribe, insert text at the cursor.",
-    "revision": 2,
+    "revision": 3,
     "created_at": "2026-10-01T19:37:28.020879Z",
-    "updated_at": "2026-10-01T19:40:00Z",
-    "repository_revision": "5222ff289b7016aa232168fb483b5d72daf2e37e"
+    "updated_at": "2026-10-01T19:55:00Z",
+    "repository_revision": "a3cce981dc4a7a3b40be34b35ea71f1552e3b0a3"
   },
   "nodes": [
     {
@@ -101,8 +101,15 @@
         "evidence": [
           {
             "kind": "code",
-            "reference": "Sources/superwhisper/Transcriber.swift (OpenAITranscriber.transcribe)",
-            "description": "Single provider: OpenAI /v1/audio/transcriptions.",
+            "reference": "Sources/superwhisper/Transcriber.swift (TranscriberFactory.makeTranscribe)",
+            "description": "Now dispatches to OpenAI or Gemini by config.provider.",
+            "repository_revision": null,
+            "stance": "supports"
+          },
+          {
+            "kind": "test",
+            "reference": "Tests/EchoTests/OpenAITranscriberTests.swift; Tests/EchoTests/GeminiTranscriberTests.swift",
+            "description": null,
             "repository_revision": null,
             "stance": "supports"
           }
@@ -331,8 +338,15 @@
         "evidence": [
           {
             "kind": "code",
-            "reference": "Sources/superwhisper/Transcriber.swift (AppConfig.save)",
-            "description": "save ignores in-memory model/endpoint and writes defaults.",
+            "reference": "Sources/superwhisper/Transcriber.swift (AppConfig.save no longer clobbers; provider-aware)",
+            "description": null,
+            "repository_revision": null,
+            "stance": "supports"
+          },
+          {
+            "kind": "test",
+            "reference": "Tests/EchoTests/AppConfigTests.swift",
+            "description": null,
             "repository_revision": null,
             "stance": "supports"
           }
@@ -553,7 +567,33 @@
         ],
         "note": "Motivated by the OpenAI project having no transcription model access (403 model_not_found); the company uses Gemini via Vertex."
       },
-      "observation": null,
+      "observation": {
+        "status": "supported",
+        "confidence": "high",
+        "evidence": [
+          {
+            "kind": "code",
+            "reference": "Sources/superwhisper/Transcriber.swift (TranscriberFactory); Sources/superwhisper/UI/EchoWindowController.swift (providerPopUp)",
+            "description": null,
+            "repository_revision": null,
+            "stance": "supports"
+          },
+          {
+            "kind": "test",
+            "reference": "Tests/EchoTests/AppConfigTests.swift (provider persistence/round-trip)",
+            "description": null,
+            "repository_revision": null,
+            "stance": "supports"
+          },
+          {
+            "kind": "runtime",
+            "reference": "live acceptance: gemini transcript from lightwell-devel in 1.24s; openai path unchanged",
+            "description": null,
+            "repository_revision": null,
+            "stance": "supports"
+          }
+        ]
+      },
       "superseded_by": null
     },
     {
@@ -571,7 +611,33 @@
         ],
         "note": null
       },
-      "observation": null,
+      "observation": {
+        "status": "supported",
+        "confidence": "high",
+        "evidence": [
+          {
+            "kind": "code",
+            "reference": "Sources/superwhisper/GeminiTranscriber.swift (VertexGeminiTranscriber)",
+            "description": null,
+            "repository_revision": null,
+            "stance": "supports"
+          },
+          {
+            "kind": "test",
+            "reference": "Tests/EchoTests/GeminiTranscriberTests.swift (10 tests: parse, request body, success, api/auth/transport/audio failures)",
+            "description": null,
+            "repository_revision": null,
+            "stance": "supports"
+          },
+          {
+            "kind": "runtime",
+            "reference": "live: exact transcript via real ADC OAuth -> Vertex generateContent, 1.24s",
+            "description": null,
+            "repository_revision": null,
+            "stance": "supports"
+          }
+        ]
+      },
       "superseded_by": null
     },
     {
@@ -589,7 +655,26 @@
         ],
         "note": "Agent-recommended option explicitly accepted by the human."
       },
-      "observation": null,
+      "observation": {
+        "status": "supported",
+        "confidence": "high",
+        "evidence": [
+          {
+            "kind": "code",
+            "reference": "Sources/superwhisper/VertexAuth.swift (VertexTokenProvider: ADC refresh against oauth2.googleapis.com, cached, no subprocess)",
+            "description": null,
+            "repository_revision": null,
+            "stance": "supports"
+          },
+          {
+            "kind": "test",
+            "reference": "Tests/EchoTests/VertexAuthTests.swift (refresh grant, caching, adcMissing, unsupported type, refresh failure)",
+            "description": null,
+            "repository_revision": null,
+            "stance": "supports"
+          }
+        ]
+      },
       "superseded_by": null
     },
     {
@@ -607,7 +692,26 @@
         ],
         "note": null
       },
-      "observation": null,
+      "observation": {
+        "status": "supported",
+        "confidence": "high",
+        "evidence": [
+          {
+            "kind": "code",
+            "reference": "Sources/superwhisper/Transcriber.swift (AppConfig + PersistedConfig: transcription_provider, gemini_project/location/model; openai_* retained)",
+            "description": null,
+            "repository_revision": null,
+            "stance": "supports"
+          },
+          {
+            "kind": "test",
+            "reference": "Tests/EchoTests/AppConfigTests.swift (round-trip, defaults, readiness)",
+            "description": null,
+            "repository_revision": null,
+            "stance": "supports"
+          }
+        ]
+      },
       "superseded_by": null
     },
     {
@@ -625,7 +729,19 @@
         ],
         "note": null
       },
-      "observation": null,
+      "observation": {
+        "status": "supported",
+        "confidence": "high",
+        "evidence": [
+          {
+            "kind": "code",
+            "reference": "Sources/superwhisper/UI/EchoWindowController.swift (providerPopUp, onSelectProvider, setProvider); Sources/superwhisper/AppDelegate.swift (selectProvider persists + rebuilds monitoring)",
+            "description": null,
+            "repository_revision": null,
+            "stance": "supports"
+          }
+        ]
+      },
       "superseded_by": null
     },
     {
@@ -643,7 +759,26 @@
         ],
         "note": null
       },
-      "observation": null,
+      "observation": {
+        "status": "supported",
+        "confidence": "high",
+        "evidence": [
+          {
+            "kind": "code",
+            "reference": "Sources/superwhisper/Transcriber.swift (AppConfig.defaultGeminiModel = gemini-2.5-flash); Sources/superwhisper/GeminiTranscriber.swift (thinkingBudget 0)",
+            "description": null,
+            "repository_revision": null,
+            "stance": "supports"
+          },
+          {
+            "kind": "test",
+            "reference": "Tests/EchoTests/GeminiTranscriberTests.swift (testRequestBodyHasInlineAudioPromptAndThinkingBudgetZero)",
+            "description": null,
+            "repository_revision": null,
+            "stance": "supports"
+          }
+        ]
+      },
       "superseded_by": null
     },
     {
@@ -661,7 +796,19 @@
         ],
         "note": null
       },
-      "observation": null,
+      "observation": {
+        "status": "supported",
+        "confidence": "high",
+        "evidence": [
+          {
+            "kind": "code",
+            "reference": "Sources/superwhisper/GeminiTranscriber.swift (VertexGeminiTranscriber.prompt: single verbatim block, no paragraphs/placeholders)",
+            "description": null,
+            "repository_revision": null,
+            "stance": "supports"
+          }
+        ]
+      },
       "superseded_by": null
     },
     {
@@ -679,7 +826,26 @@
         ],
         "note": null
       },
-      "observation": null,
+      "observation": {
+        "status": "supported",
+        "confidence": "high",
+        "evidence": [
+          {
+            "kind": "code",
+            "reference": "Sources/superwhisper/DictationController.swift (providerLabel prefix); Sources/superwhisper/Transcriber.swift + GeminiTranscriber.swift (provider= log tags)",
+            "description": null,
+            "repository_revision": null,
+            "stance": "supports"
+          },
+          {
+            "kind": "test",
+            "reference": "Tests/EchoTests/DictationControllerBehaviorTests.swift (testGivenProviderLabelWhenTranscriptionFailsThenStatusNamesProvider)",
+            "description": null,
+            "repository_revision": null,
+            "stance": "supports"
+          }
+        ]
+      },
       "superseded_by": null
     },
     {
@@ -697,7 +863,26 @@
         ],
         "note": "Resolves the data-path concern raised during recon."
       },
-      "observation": null,
+      "observation": {
+        "status": "supported",
+        "confidence": "medium",
+        "evidence": [
+          {
+            "kind": "code",
+            "reference": "Sources/superwhisper/Transcriber.swift (AppConfig.defaultGeminiProject = lightwell-devel)",
+            "description": null,
+            "repository_revision": null,
+            "stance": "supports"
+          },
+          {
+            "kind": "doc",
+            "reference": "devlogs.md (Gemini provider phase); human acceptance that company Vertex is acceptable",
+            "description": null,
+            "repository_revision": null,
+            "stance": "supports"
+          }
+        ]
+      },
       "superseded_by": null
     },
     {
@@ -715,7 +900,26 @@
         ],
         "note": "Flagged by the agent as a prerequisite; accepted under 'yes to the other'."
       },
-      "observation": null,
+      "observation": {
+        "status": "supported",
+        "confidence": "high",
+        "evidence": [
+          {
+            "kind": "code",
+            "reference": "Sources/superwhisper/Transcriber.swift (AppConfig.save read-modify-write via loadPersistedOrDefault + write)",
+            "description": null,
+            "repository_revision": null,
+            "stance": "supports"
+          },
+          {
+            "kind": "test",
+            "reference": "Tests/EchoTests/AppConfigTests.swift (testSaveApiKeyPreservesAllOtherFields, testSaveProviderPreservesApiKeyAndFields)",
+            "description": null,
+            "repository_revision": null,
+            "stance": "supports"
+          }
+        ]
+      },
       "superseded_by": null
     }
   ],
@@ -825,6 +1029,7 @@
   ],
   "applied_delta_ids": [
     "obs.bootstrap.20261001",
-    "intent.gemini_provider.20261001"
+    "intent.gemini_provider.20261001",
+    "obs.reconcile.gemini.20261001"
   ]
 }

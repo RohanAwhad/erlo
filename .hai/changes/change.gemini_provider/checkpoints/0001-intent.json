@@ -11,9 +11,7 @@
   "previous_id": null,
   "repository_revision": null,
   "project_revision": 2,
-  "delta_ids": [
-    "intent.gemini_provider.20261001"
-  ],
+  "delta_ids": [],
   "task_updates": [],
   "artifacts": [
     {
