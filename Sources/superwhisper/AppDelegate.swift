@@ -324,6 +324,7 @@ struct EchoApp {
     @MainActor
     static func main() {
         NSApplication.shared.setActivationPolicy(.regular)
+        NSApplication.shared.mainMenu = EchoMainMenu.make()
         NSApplication.shared.delegate = appDelegate
         NSApplication.shared.run()
     }

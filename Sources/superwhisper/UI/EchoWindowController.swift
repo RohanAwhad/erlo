@@ -1,7 +1,7 @@
 import AppKit
 
 @MainActor
-final class EchoWindowController: NSWindowController {
+final class EchoWindowController: NSWindowController, NSWindowDelegate {
     var onSaveAPIKey: ((String) -> Void)?
     var onRequestMicrophone: (() -> Void)?
     var onRequestAccessibility: (() -> Void)?
@@ -13,6 +13,7 @@ final class EchoWindowController: NSWindowController {
     private let permissionLabel = NSTextField(labelWithString: "Permissions: checking...")
     private let runtimeLabel = NSTextField(labelWithString: "Status: starting...")
     private let diagnosticsLabel = NSTextField(labelWithString: "Diagnostics: not run yet")
+    private let editUndoManager = UndoManager()
 
     init() {
         let window = NSWindow(
@@ -24,12 +25,19 @@ final class EchoWindowController: NSWindowController {
         window.title = "Echo"
         window.center()
         super.init(window: window)
+        window.delegate = self
         setupUI()
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) {
         return nil
+    }
+
+    /// Backs the Edit menu's Undo/Redo items, which are otherwise disabled
+    /// because nothing else vends an undo manager for this window.
+    func windowWillReturnUndoManager(_ window: NSWindow) -> UndoManager? {
+        editUndoManager
     }
 
     func setAPIKey(_ apiKey: String) {

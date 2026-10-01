@@ -136,3 +136,14 @@
 
 - Expanded `Tests/EchoTests/AppStoreFlowTests.swift` to cover permission-request effects, diagnostics request/completion, and output-test request/prepare/complete event sequences.
 - Verified event-to-effect contracts plus final state expectations for diagnostics/output pathways.
+
+## 2026-10-01
+
+### Phase: Restore standard Edit menu (fix API key paste)
+
+- Root cause: the app built no `NSMenu` at all, so AppKit had no key-equivalent binding for Cmd+V. Typing worked (direct key input) but paste/copy/cut/select-all silently did nothing in the API key field; Cmd+Q was also unbound.
+- Added `Sources/superwhisper/UI/EchoMainMenu.swift` building the application menu (About/Hide/Quit) and an Edit menu (Undo/Redo/Cut/Copy/Paste/Select All) with standard key equivalents routed through the responder chain.
+- Wired it via `NSApplication.shared.mainMenu` in `EchoApp.main()`.
+- Made `EchoWindowController` the window delegate and vend an `UndoManager` so the Undo/Redo items are enabled rather than permanently greyed out.
+- Added `Tests/EchoTests/EchoMainMenuTests.swift` guarding the Edit menu bindings (paste -> Cmd+V -> `paste:` with nil target).
+- Verified with `swift build` and `swift test` (34 tests passing).
