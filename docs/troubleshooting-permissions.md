@@ -57,8 +57,9 @@ tccutil reset ListenEvent   com.echo.app
 **2. Quit and relaunch Echo.**
 
 **3. Click `Request Accessibility` in the app and approve the prompts.** In
-System Settings, enable **Echo** under both **Accessibility** and **Input
-Monitoring**. If a stale Echo entry is listed, remove it with **−** and re-add
+System Settings, enable **Echo** under **Accessibility** and under **Input
+Monitoring** (`Request Input Monitoring` jumps straight to that pane). If a
+stale Echo entry is listed, remove it with **−** and re-add
 `~/Applications/Echo.app` with **+**.
 
 **4. Quit and relaunch Echo again.** `CGPreflight*Access()` results are cached
@@ -117,17 +118,21 @@ Two cases still cost a re-grant:
 An *identical* rebuild is harmless in either mode: if `swift build -c release`
 has nothing to compile, the binary is unchanged and permissions survive.
 
-## The `Request Accessibility` button
+## The permission request buttons
 
-The button requests every permission and then checks what is still missing. If
-anything is, it opens the relevant System Settings pane and says so in the status
-line:
+`Request Accessibility` requests every permission and then checks what is still
+missing. If anything is, it opens the relevant System Settings pane and says so
+in the status line:
 
 - **Accessibility** (which covers PostEvent) is resolved first, because PostEvent
   is required for typing at the cursor.
 - **Input Monitoring** is resolved second, since it only affects hotkey release
   latency.
 
+`Request Input Monitoring` targets the ListenEvent grant directly: it calls
+`CGRequestListenEventAccess()` and, when macOS ignores the request for a stale
+record, opens the Input Monitoring pane and reports it in the status line.
+
 This indirection exists because macOS gives no feedback when a request is ignored
 for a stale record — no prompt, no error. A prompt-only implementation is
-therefore a silent no-op in exactly the post-rebuild case the button exists for.
+therefore a silent no-op in exactly the post-rebuild case the buttons exist for.

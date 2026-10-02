@@ -41,8 +41,9 @@ Config keys (all optional, with defaults):
 
 ## Requirements
 
-- macOS
-- Xcode command line tools / Swift 6+
+- macOS 13+ on Apple Silicon (release builds).
+- Swift 6.2+ toolchain only if building from source
+  ([docs/SETUP.md](docs/SETUP.md) §4).
 
 ## Install as app (Spotlight + optional auto-start)
 
@@ -89,8 +90,9 @@ swift run
 
 Use app buttons to request/check:
 
-- Microphone access
-- Accessibility/Input Monitoring (for global hotkey + auto-paste)
+- Microphone access (`Request Microphone`)
+- Accessibility (`Request Accessibility`) — typing at the cursor
+- Input Monitoring (`Request Input Monitoring`) — optional, smoother hotkey release
 - Diagnostics report (`Run Diagnostics`) for monitor/audio checks
 - Output-path probe (`Run Output Test`) for cursor insertion checks
 

@@ -51,7 +51,7 @@ Sources/superwhisper/
   ShellEnvSeed.swift         first-run config seeding from shell profiles
   UI/EchoWindowController.swift   window, provider dropdown, per-provider config fields, buttons
   UI/EchoMainMenu.swift      app + Edit menu (so Cmd+V works)
-Tests/EchoTests/             84 tests (behavior, config, auth, seeding, transcribers)
+Tests/EchoTests/             85 tests (behavior, config, auth, seeding, transcribers)
 scripts/install_app.sh       builds + signs + installs ~/Applications/Echo.app
 scripts/package_release.sh   builds the distributable DMG (dist/Echo-<version>.dmg)
 ```

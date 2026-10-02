@@ -23,7 +23,7 @@
 - Installer script: `scripts/install_app.sh`; release packaging: `scripts/package_release.sh` (`dist/Echo-<version>.dmg`).
 - Runtime config path: `~/Library/Application Support/Echo/config.json`.
 - Diagnostics log path: `~/logs/echo_diagnostics.log`.
-- Test status: `Tests/EchoTests` (84 tests) — run with `swift test`.
+- Test status: `Tests/EchoTests` (85 tests) — run with `swift test`.
 - CI status: no `.github/workflows/` files checked in.
 - Setup & orientation (install, permissions, credentials for both providers): `docs/SETUP.md`.
 - Permission troubleshooting: `docs/troubleshooting-permissions.md`.
