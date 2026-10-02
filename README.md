@@ -62,6 +62,9 @@ Notes:
 - The Services item is declared in the bundle `Info.plist`, so it appears only
   from an **installed `.app`** (`./scripts/install_app.sh` or the release DMG) —
   not from `swift run`, which has no `Info.plist`.
+- If it still does not show in the Services menu, enable it under **System
+  Settings ▸ Keyboard ▸ Keyboard Shortcuts ▸ Services ▸ Text**. The Echo window
+  has an **Open Services Settings** button that jumps to the Keyboard pane.
 
 ## Requirements
 

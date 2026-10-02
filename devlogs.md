@@ -272,3 +272,9 @@
 - Trigger is a macOS **Service** (`NSServices` added to both `scripts/package_release.sh` and `scripts/install_app.sh`; `NSApp.servicesProvider` + `NSUpdateDynamicServices` in `AppDelegate`). Reducer gains `AppEvent.speakSelectionRequested` → `AppEffect.speakSelection`; empty selection reports in the window status, never silently. Speak always uses Gemini/Vertex regardless of transcription provider (SD-2), sourced via `loadForDisplay()`; no project → actionable not-configured status.
 - Dev limitation (documented): SwiftPM `swift run` binaries have no Info.plist, so the Service registers only from an installed `.app`.
 - Tests: `SpeechServiceTests` (21), `SpeechPlaybackTests` (7), plus 2 reducer tests. Suite 85 → 115, all passing, no live network (mocked `dataLoader`/`tokenProvider`).
+
+### Phase: Open Services Settings button
+
+- Added an **Open Services Settings** button to the Echo window so a user can reach **Keyboard Shortcuts > Services** and switch on the "Speak with Echo" Service when it does not auto-appear in the right-click Services menu.
+- `EchoWindowController` gains `onOpenServicesSettings` + the button (own row, since the second row is full); `AppDelegate.openServicesSettings()` opens `x-apple.systempreferences:com.apple.Keyboard-Settings.extension` (the Keyboard pane id confirmed in `System Settings.app/Contents/Resources/Sidebar.plist` on macOS 26) and sets a status hint. macOS has no deep link to the Services sheet itself, so this lands on Keyboard and the status names the last step.
+- Mirrors the Open Privacy Settings / Input Monitoring UX; no reducer change (direct closure like `onRefreshStatus`, since enabling a Service cannot be requested programmatically). Build clean, 115 tests still pass.

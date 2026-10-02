@@ -7,6 +7,7 @@ final class EchoWindowController: NSWindowController, NSWindowDelegate {
     var onRequestMicrophone: (() -> Void)?
     var onRequestAccessibility: (() -> Void)?
     var onRequestInputMonitoring: (() -> Void)?
+    var onOpenServicesSettings: (() -> Void)?
     var onRefreshStatus: (() -> Void)?
     var onRunDiagnostics: (() -> Void)?
     var onRunOutputTest: (() -> Void)?
@@ -144,6 +145,10 @@ final class EchoWindowController: NSWindowController, NSWindowDelegate {
         NSWorkspace.shared.open(settingsURL)
     }
 
+    @objc private func openServicesSettingsPressed() {
+        onOpenServicesSettings?()
+    }
+
     @objc private func providerChanged() {
         let index = providerPopUp.indexOfSelectedItem
         let providers = TranscriptionProvider.allCases
@@ -193,6 +198,7 @@ final class EchoWindowController: NSWindowController, NSWindowDelegate {
         let accessibilityButton = NSButton(title: "Request Accessibility", target: self, action: #selector(requestAccessibilityPressed))
         let inputMonitoringButton = NSButton(title: "Request Input Monitoring", target: self, action: #selector(requestInputMonitoringPressed))
         let openSettingsButton = NSButton(title: "Open Privacy Settings", target: self, action: #selector(openPrivacySettingsPressed))
+        let servicesSettingsButton = NSButton(title: "Open Services Settings", target: self, action: #selector(openServicesSettingsPressed))
         let refreshButton = NSButton(title: "Refresh Status", target: self, action: #selector(refreshPressed))
         let diagnosticsButton = NSButton(title: "Run Diagnostics", target: self, action: #selector(runDiagnosticsPressed))
         let outputTestButton = NSButton(title: "Run Output Test", target: self, action: #selector(runOutputTestPressed))
@@ -206,6 +212,13 @@ final class EchoWindowController: NSWindowController, NSWindowDelegate {
         secondRow.orientation = .horizontal
         secondRow.spacing = 10
         secondRow.alignment = .centerY
+
+        // Speak with Echo is a macOS Service; it only shows in the right-click
+        // Services menu once enabled under Keyboard Shortcuts > Services.
+        let servicesRow = NSStackView(views: [servicesSettingsButton])
+        servicesRow.orientation = .horizontal
+        servicesRow.spacing = 10
+        servicesRow.alignment = .centerY
 
         permissionLabel.maximumNumberOfLines = 3
         permissionLabel.lineBreakMode = .byWordWrapping
@@ -223,6 +236,7 @@ final class EchoWindowController: NSWindowController, NSWindowDelegate {
             geminiRow,
             firstRow,
             secondRow,
+            servicesRow,
             permissionLabel,
             runtimeLabel,
             diagnosticsLabel,

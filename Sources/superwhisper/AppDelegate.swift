@@ -28,6 +28,9 @@ final class EchoAppDelegate: NSObject, NSApplicationDelegate {
         windowController.onRequestInputMonitoring = { [weak self] in
             self?.dispatch(.inputMonitoringPermissionRequestTapped)
         }
+        windowController.onOpenServicesSettings = { [weak self] in
+            self?.openServicesSettings()
+        }
         windowController.onRefreshStatus = { [weak self] in
             self?.refreshState()
         }
@@ -486,6 +489,20 @@ final class EchoAppDelegate: NSObject, NSApplicationDelegate {
 
         EchoLogger.log("open_settings pane=\(pane.rawValue)")
         NSWorkspace.shared.open(url)
+    }
+
+    /// Opens Keyboard settings so the user can switch on the "Speak with Echo"
+    /// Service under Keyboard Shortcuts > Services. macOS exposes no deep link to
+    /// that specific sheet, so this lands on the Keyboard pane and the status
+    /// line names the final step.
+    private func openServicesSettings() {
+        guard let url = URL(string: "x-apple.systempreferences:com.apple.Keyboard-Settings.extension") else {
+            return
+        }
+
+        EchoLogger.log("open_settings pane=keyboard_services")
+        NSWorkspace.shared.open(url)
+        refreshState(runtimeOverride: "Status: turn on Speak with Echo in Keyboard Shortcuts > Services")
     }
 
     private func renderState() {
