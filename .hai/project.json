@@ -5,10 +5,10 @@
     "name": "Echo",
     "mode": "brownfield",
     "description": "macOS hold-to-talk dictation: hold right option, record mic, transcribe, insert text at the cursor.",
-    "revision": 3,
+    "revision": 4,
     "created_at": "2026-10-01T19:37:28.020879Z",
-    "updated_at": "2026-10-01T19:55:00Z",
-    "repository_revision": "a3cce981dc4a7a3b40be34b35ea71f1552e3b0a3"
+    "updated_at": "2026-10-02T15:27:35Z",
+    "repository_revision": "5420addd48686cef0cf1ebe3c251746aedca91fd"
   },
   "nodes": [
     {
@@ -154,8 +154,15 @@
         "evidence": [
           {
             "kind": "code",
-            "reference": "Sources/superwhisper/Transcriber.swift (AppConfig.load/save, PersistedConfig)",
-            "description": null,
+            "reference": "Sources/superwhisper/Transcriber.swift:188-224",
+            "description": "PersistedConfig now also holds the Gemini project/location/model alongside the API key, model and endpoint.",
+            "repository_revision": null,
+            "stance": "supports"
+          },
+          {
+            "kind": "code",
+            "reference": "Sources/superwhisper/ShellEnvSeed.swift:25-78",
+            "description": "Seeds the file from the shell environment when it does not exist yet.",
             "repository_revision": null,
             "stance": "supports"
           }
@@ -333,20 +340,20 @@
       "resolution": "coarse",
       "intent": null,
       "observation": {
-        "status": "supported",
+        "status": "partial",
         "confidence": "high",
         "evidence": [
           {
             "kind": "code",
-            "reference": "Sources/superwhisper/Transcriber.swift (AppConfig.save no longer clobbers; provider-aware)",
-            "description": null,
+            "reference": "Sources/superwhisper/Transcriber.swift:99-166",
+            "description": "Current behavior: loadForDisplay plus save(apiKey:)/save(provider:)/save(geminiProject:...) all go through loadPersistedOrDefault + write, so saves cannot drop sibling fields.",
             "repository_revision": null,
-            "stance": "supports"
+            "stance": "contradicts"
           },
           {
-            "kind": "test",
-            "reference": "Tests/EchoTests/AppConfigTests.swift",
-            "description": null,
+            "kind": "code",
+            "reference": "Sources/superwhisper/Transcriber.swift:188-224",
+            "description": "PersistedConfig carries provider, openai_* and gemini_project/location/model.",
             "repository_revision": null,
             "stance": "supports"
           }
@@ -368,7 +375,14 @@
         "evidence": [
           {
             "kind": "code",
-            "reference": "Sources/superwhisper/UI/EchoWindowController.swift; Sources/superwhisper/UI/EchoMainMenu.swift",
+            "reference": "Sources/superwhisper/UI/EchoWindowController.swift:15-56,110-120,159-163,183-194",
+            "description": "providerPopUp, the lazy geminiRow (project/location/model + Save Gemini Settings), updateProviderVisibility toggling isHidden, and the three permission buttons.",
+            "repository_revision": null,
+            "stance": "supports"
+          },
+          {
+            "kind": "code",
+            "reference": "Sources/superwhisper/UI/EchoMainMenu.swift",
             "description": null,
             "repository_revision": null,
             "stance": "supports"
@@ -391,15 +405,15 @@
         "evidence": [
           {
             "kind": "code",
-            "reference": "scripts/install_app.sh",
-            "description": null,
+            "reference": "scripts/install_app.sh:73-87",
+            "description": "Builds, signs and installs ~/Applications/Echo.app, with an optional launch-at-login agent.",
             "repository_revision": null,
             "stance": "supports"
           },
           {
-            "kind": "doc",
-            "reference": "docs/troubleshooting-permissions.md",
-            "description": null,
+            "kind": "code",
+            "reference": "scripts/package_release.sh:16-99",
+            "description": "Separate path that produces the distributable DMG for a tagged version.",
             "repository_revision": null,
             "stance": "supports"
           }
@@ -735,8 +749,15 @@
         "evidence": [
           {
             "kind": "code",
-            "reference": "Sources/superwhisper/UI/EchoWindowController.swift (providerPopUp, onSelectProvider, setProvider); Sources/superwhisper/AppDelegate.swift (selectProvider persists + rebuilds monitoring)",
-            "description": null,
+            "reference": "Sources/superwhisper/UI/EchoWindowController.swift:15,159-163",
+            "description": "The dropdown is still the explicit selector; updateProviderVisibility then hides the API key box for Gemini and the Gemini row for OpenAI.",
+            "repository_revision": null,
+            "stance": "supports"
+          },
+          {
+            "kind": "code",
+            "reference": "Sources/superwhisper/UI/EchoWindowController.swift:110-120,146-157; Sources/superwhisper/AppDelegate.swift:113-120",
+            "description": "saveGeminiSettingsPressed -> AppDelegate.saveGeminiSettings, which persists and rebuilds the monitoring pipeline.",
             "repository_revision": null,
             "stance": "supports"
           }
@@ -760,20 +781,20 @@
         "note": null
       },
       "observation": {
-        "status": "supported",
+        "status": "partial",
         "confidence": "high",
         "evidence": [
           {
             "kind": "code",
-            "reference": "Sources/superwhisper/Transcriber.swift (AppConfig.defaultGeminiModel = gemini-2.5-flash); Sources/superwhisper/GeminiTranscriber.swift (thinkingBudget 0)",
-            "description": null,
+            "reference": "Sources/superwhisper/Transcriber.swift:35",
+            "description": "defaultGeminiModel is now gemini-3.5-flash; the gemini-2.5-flash value described by this node is no longer the default.",
             "repository_revision": null,
-            "stance": "supports"
+            "stance": "contradicts"
           },
           {
-            "kind": "test",
-            "reference": "Tests/EchoTests/GeminiTranscriberTests.swift (testRequestBodyHasInlineAudioPromptAndThinkingBudgetZero)",
-            "description": null,
+            "kind": "code",
+            "reference": "Sources/superwhisper/GeminiTranscriber.swift:134-138",
+            "description": "Requests still pin temperature 0, maxOutputTokens 65536 and thinkingConfig.thinkingBudget 0.",
             "repository_revision": null,
             "stance": "supports"
           }
@@ -864,20 +885,20 @@
         "note": "Resolves the data-path concern raised during recon."
       },
       "observation": {
-        "status": "supported",
-        "confidence": "medium",
+        "status": "partial",
+        "confidence": "high",
         "evidence": [
           {
             "kind": "code",
-            "reference": "Sources/superwhisper/Transcriber.swift (AppConfig.defaultGeminiProject = lightwell-devel)",
-            "description": null,
+            "reference": "Sources/superwhisper/Transcriber.swift:30-33",
+            "description": "The baked-in company project default is gone: defaultGeminiProject is an empty string, with a comment that a hardcoded project would send another user's audio there. The project now comes from the shell scan or config.json.",
             "repository_revision": null,
-            "stance": "supports"
+            "stance": "contradicts"
           },
           {
-            "kind": "doc",
-            "reference": "devlogs.md (Gemini provider phase); human acceptance that company Vertex is acceptable",
-            "description": null,
+            "kind": "code",
+            "reference": "Sources/superwhisper/Transcriber.swift:72-79",
+            "description": "Gemini readiness requires a non-empty geminiProject.",
             "repository_revision": null,
             "stance": "supports"
           }
@@ -914,6 +935,401 @@
           {
             "kind": "test",
             "reference": "Tests/EchoTests/AppConfigTests.swift (testSaveApiKeyPreservesAllOtherFields, testSaveProviderPreservesApiKeyAndFields)",
+            "description": null,
+            "repository_revision": null,
+            "stance": "supports"
+          }
+        ]
+      },
+      "superseded_by": null
+    },
+    {
+      "id": "outcome.distribution",
+      "kind": "outcome",
+      "label": "Echo installs and runs for someone without a toolchain",
+      "description": "A signed release artifact installs into Applications and starts dictating; the recipient needs no Swift toolchain, only credentials and the macOS permission grants.",
+      "parent_id": null,
+      "resolution": "coarse",
+      "intent": null,
+      "observation": {
+        "status": "supported",
+        "confidence": "high",
+        "evidence": [
+          {
+            "kind": "code",
+            "reference": "scripts/package_release.sh:1-20,99-115",
+            "description": "Builds the arm64 release, signs it, and wraps it in dist/Echo-<version>.dmg; the header and closing output document the one-time quarantine clear.",
+            "repository_revision": null,
+            "stance": "supports"
+          },
+          {
+            "kind": "doc",
+            "reference": "docs/SETUP.md:86 (## 5. Install Echo)",
+            "description": "The supported install path is the release DMG, not a source build.",
+            "repository_revision": null,
+            "stance": "supports"
+          }
+        ]
+      },
+      "superseded_by": null
+    },
+    {
+      "id": "cap.release_package",
+      "kind": "capability",
+      "label": "Build, sign and package a DMG",
+      "description": "Produce a drag-to-Applications disk image for a tagged version, with a published checksum.",
+      "parent_id": "outcome.distribution",
+      "resolution": "coarse",
+      "intent": null,
+      "observation": {
+        "status": "supported",
+        "confidence": "high",
+        "evidence": [
+          {
+            "kind": "code",
+            "reference": "scripts/package_release.sh:16,28,75-91,97-108",
+            "description": "ECHO_VERSION (default 0.2.2) drives the bundle version; swift build -c release --arch arm64; codesign with the detected or ECHO_SIGNING_IDENTITY certificate; codesign --verify --deep --strict; hdiutil image with an /Applications symlink; sha256 printed.",
+            "repository_revision": null,
+            "stance": "supports"
+          }
+        ]
+      },
+      "superseded_by": null
+    },
+    {
+      "id": "sys.release_packager",
+      "kind": "system",
+      "label": "package_release.sh release packager",
+      "description": "Shell pipeline that turns the source tree into a distributable DMG. It signs but does not notarize, so a downloaded copy carries the quarantine attribute until the installer clears it once.",
+      "parent_id": null,
+      "resolution": "coarse",
+      "intent": null,
+      "observation": {
+        "status": "supported",
+        "confidence": "high",
+        "evidence": [
+          {
+            "kind": "code",
+            "reference": "scripts/package_release.sh:6-8,84,91,99,112-114",
+            "description": "Header comment states the build is signed but NOT notarized and gives the xattr recovery; no notarytool invocation exists anywhere in scripts/.",
+            "repository_revision": null,
+            "stance": "supports"
+          },
+          {
+            "kind": "command",
+            "reference": "gh release view v0.2.2 --json isDraft,isPrerelease,assets",
+            "description": "Recorded in the session log: v0.2.0, v0.2.1 and v0.2.2 are published non-draft releases with the DMG attached.",
+            "repository_revision": null,
+            "stance": "supports"
+          }
+        ]
+      },
+      "superseded_by": null
+    },
+    {
+      "id": "cap.first_run_seed",
+      "kind": "capability",
+      "label": "Seed credentials from the shell environment on first run",
+      "description": "When config.json does not exist yet, derive an initial config from the user's shell profiles and launch environment, so an already-exported OPENAI_API_KEY or GOOGLE_CLOUD_PROJECT works with no manual setup.",
+      "parent_id": "cap.config",
+      "resolution": "focused",
+      "intent": null,
+      "observation": {
+        "status": "supported",
+        "confidence": "high",
+        "evidence": [
+          {
+            "kind": "code",
+            "reference": "Sources/superwhisper/ShellEnvSeed.swift:25-37,49-78",
+            "description": "seedIfConfigMissing() reads the three profile files plus ProcessInfo.environment, maps the recognised names, and writes through the same atomic config path.",
+            "repository_revision": null,
+            "stance": "supports"
+          },
+          {
+            "kind": "code",
+            "reference": "Sources/superwhisper/AppDelegate.swift:47",
+            "description": "Called during launch, before the window is prefilled.",
+            "repository_revision": null,
+            "stance": "supports"
+          },
+          {
+            "kind": "test",
+            "reference": "Tests/EchoTests/ShellEnvSeedTests.swift",
+            "description": "Parsing, name mapping, profile precedence, and the no-clobber rule.",
+            "repository_revision": null,
+            "stance": "supports"
+          },
+          {
+            "kind": "doc",
+            "reference": "docs/SETUP.md:312 (### 10.1 First-run seeding)",
+            "description": null,
+            "repository_revision": null,
+            "stance": "supports"
+          }
+        ]
+      },
+      "superseded_by": null
+    },
+    {
+      "id": "sys.shell_env_seed",
+      "kind": "system",
+      "label": "ShellEnvSeed profile scanner",
+      "description": "Scans ~/.zshenv, ~/.zprofile and ~/.zshrc for literal export assignments and maps them onto config fields: OPENAI_API_KEY; GOOGLE_CLOUD_PROJECT / GCLOUD_PROJECT / CLOUDSDK_CORE_PROJECT; GOOGLE_VERTEX_LOCATION / VERTEX_LOCATION / GOOGLE_CLOUD_LOCATION. Command substitution is never evaluated.",
+      "parent_id": null,
+      "resolution": "focused",
+      "intent": null,
+      "observation": {
+        "status": "supported",
+        "confidence": "high",
+        "evidence": [
+          {
+            "kind": "code",
+            "reference": "Sources/superwhisper/ShellEnvSeed.swift:15-20,90-116",
+            "description": "profileFileNames, the three name lists, scanValues, and parseAssignments (literal assignments only).",
+            "repository_revision": null,
+            "stance": "supports"
+          },
+          {
+            "kind": "test",
+            "reference": "Tests/EchoTests/ShellEnvSeedTests.swift",
+            "description": null,
+            "repository_revision": null,
+            "stance": "supports"
+          }
+        ]
+      },
+      "superseded_by": null
+    },
+    {
+      "id": "cap.permission_requests",
+      "kind": "capability",
+      "label": "Request each macOS permission from the app",
+      "description": "The window can ask for Microphone, Accessibility and Input Monitoring, and opens the matching System Settings pane when macOS silently ignores a request.",
+      "parent_id": "outcome.dictation",
+      "resolution": "focused",
+      "intent": null,
+      "observation": {
+        "status": "supported",
+        "confidence": "high",
+        "evidence": [
+          {
+            "kind": "code",
+            "reference": "Sources/superwhisper/UI/EchoWindowController.swift:192-194",
+            "description": "Request Microphone / Request Accessibility / Request Input Monitoring buttons.",
+            "repository_revision": null,
+            "stance": "supports"
+          },
+          {
+            "kind": "code",
+            "reference": "Sources/superwhisper/AppDelegate.swift:376,412-430",
+            "description": "requestAccessibilityPermissions and requestInputMonitoringPermission (CGRequestListenEventAccess with a System Settings fallback).",
+            "repository_revision": null,
+            "stance": "supports"
+          },
+          {
+            "kind": "code",
+            "reference": "Sources/superwhisper/AppState.swift:190-191,217-235",
+            "description": "PermissionPane cases Privacy_Accessibility and Privacy_ListenEvent plus the guidance text.",
+            "repository_revision": null,
+            "stance": "supports"
+          },
+          {
+            "kind": "test",
+            "reference": "Tests/EchoTests/AppStoreFlowTests.swift (input monitoring event emits the permission effect); Tests/EchoTests/PermissionGuidanceTests.swift",
+            "description": null,
+            "repository_revision": null,
+            "stance": "supports"
+          },
+          {
+            "kind": "doc",
+            "reference": "docs/troubleshooting-permissions.md:1-20",
+            "description": null,
+            "repository_revision": null,
+            "stance": "supports"
+          }
+        ]
+      },
+      "superseded_by": null
+    },
+    {
+      "id": "constraint.tcc_relaunch",
+      "kind": "constraint",
+      "label": "Granted permissions take effect only after a relaunch",
+      "description": "macOS caches TCC state per process, so a fresh grant only applies once Echo is quit and reopened; the window reports which grant is still missing and asks for the relaunch.",
+      "parent_id": null,
+      "resolution": "focused",
+      "intent": null,
+      "observation": {
+        "status": "supported",
+        "confidence": "high",
+        "evidence": [
+          {
+            "kind": "code",
+            "reference": "Sources/superwhisper/AppDelegate.swift:412-430",
+            "description": "After a request the status line instructs the user to enable Echo and relaunch.",
+            "repository_revision": null,
+            "stance": "supports"
+          },
+          {
+            "kind": "doc",
+            "reference": "docs/troubleshooting-permissions.md:45-90",
+            "description": "Recovery steps and the per-process caching explanation.",
+            "repository_revision": null,
+            "stance": "supports"
+          }
+        ]
+      },
+      "superseded_by": null
+    },
+    {
+      "id": "decision.cert_signing",
+      "kind": "decision",
+      "label": "Certificate signing keeps TCC grants stable",
+      "description": "Both installers prefer a detected Apple Development certificate over ad-hoc signing, so permissions key on bundle id + certificate and survive rebuilds instead of being bound to the binary hash.",
+      "parent_id": null,
+      "resolution": "focused",
+      "intent": null,
+      "observation": {
+        "status": "supported",
+        "confidence": "high",
+        "evidence": [
+          {
+            "kind": "code",
+            "reference": "scripts/install_app.sh:73-87; scripts/package_release.sh:75-91",
+            "description": "security find-identity lookup for 'Apple Development', ECHO_SIGNING_IDENTITY override, ad-hoc only as a warning fallback.",
+            "repository_revision": null,
+            "stance": "supports"
+          },
+          {
+            "kind": "doc",
+            "reference": "docs/troubleshooting-permissions.md:77 (Why rebuilding loses permissions)",
+            "description": null,
+            "repository_revision": null,
+            "stance": "supports"
+          }
+        ]
+      },
+      "superseded_by": null
+    },
+    {
+      "id": "decision.seed_precedence",
+      "kind": "decision",
+      "label": "Shell seeding order and no-clobber rule",
+      "description": "Profiles are read in the order ~/.zshenv, ~/.zprofile, ~/.zshrc with later assignments winning, only literal export assignments count, and an existing config.json is never overwritten.",
+      "parent_id": null,
+      "resolution": "focused",
+      "intent": null,
+      "observation": {
+        "status": "supported",
+        "confidence": "high",
+        "evidence": [
+          {
+            "kind": "code",
+            "reference": "Sources/superwhisper/ShellEnvSeed.swift:15,25-37,90-100,114-140",
+            "description": null,
+            "repository_revision": null,
+            "stance": "supports"
+          },
+          {
+            "kind": "test",
+            "reference": "Tests/EchoTests/ShellEnvSeedTests.swift (later profile wins; existing config untouched)",
+            "description": null,
+            "repository_revision": null,
+            "stance": "supports"
+          }
+        ]
+      },
+      "superseded_by": null
+    },
+    {
+      "id": "decision.no_notarization",
+      "kind": "decision",
+      "label": "Release is signed but not notarized",
+      "description": "The distributed DMG is signed with an Apple Development certificate and not notarized, which is why installation includes clearing the quarantine attribute once (or System Settings > Open Anyway).",
+      "parent_id": null,
+      "resolution": "focused",
+      "intent": null,
+      "observation": {
+        "status": "supported",
+        "confidence": "high",
+        "evidence": [
+          {
+            "kind": "code",
+            "reference": "scripts/package_release.sh:6-8,84-91,112-114",
+            "description": null,
+            "repository_revision": null,
+            "stance": "supports"
+          },
+          {
+            "kind": "doc",
+            "reference": "docs/SETUP.md:86-100; README.md (Prebuilt release section)",
+            "description": null,
+            "repository_revision": null,
+            "stance": "supports"
+          }
+        ]
+      },
+      "superseded_by": null
+    },
+    {
+      "id": "decision.gemini_default_model",
+      "kind": "decision",
+      "label": "Gemini model default (gemini-3.5-flash)",
+      "description": "The Gemini model defaults to gemini-3.5-flash, is editable in the window and config, and every request pins thinkingBudget 0 so 3.x does not spend latency thinking.",
+      "parent_id": "decision.gemini_model_default",
+      "resolution": "detailed",
+      "intent": null,
+      "observation": {
+        "status": "supported",
+        "confidence": "high",
+        "evidence": [
+          {
+            "kind": "code",
+            "reference": "Sources/superwhisper/Transcriber.swift:35,55",
+            "description": null,
+            "repository_revision": null,
+            "stance": "supports"
+          },
+          {
+            "kind": "code",
+            "reference": "Sources/superwhisper/UI/EchoWindowController.swift:37-56",
+            "description": "The Gemini row exposes the model field next to Save Gemini Settings.",
+            "repository_revision": null,
+            "stance": "supports"
+          },
+          {
+            "kind": "code",
+            "reference": "Sources/superwhisper/GeminiTranscriber.swift:134-138",
+            "description": null,
+            "repository_revision": null,
+            "stance": "supports"
+          }
+        ]
+      },
+      "superseded_by": null
+    },
+    {
+      "id": "decision.provider_conditional_fields",
+      "kind": "decision",
+      "label": "Only the selected provider's fields are shown",
+      "description": "Selecting OpenAI shows the API key box (capped width) and Save API Key; selecting Gemini shows the Vertex project/location/model row and Save Gemini Settings, with the other provider's controls hidden.",
+      "parent_id": "decision.provider_ui",
+      "resolution": "detailed",
+      "intent": null,
+      "observation": {
+        "status": "supported",
+        "confidence": "high",
+        "evidence": [
+          {
+            "kind": "code",
+            "reference": "Sources/superwhisper/UI/EchoWindowController.swift:159-163,180",
+            "description": null,
+            "repository_revision": null,
+            "stance": "supports"
+          },
+          {
+            "kind": "test",
+            "reference": "Tests/EchoTests/AppBehaviorTests.swift; Tests/EchoTests/AppConfigTests.swift (Gemini save round-trip and defaults)",
             "description": null,
             "repository_revision": null,
             "stance": "supports"
@@ -1025,11 +1441,54 @@
       "source": "decision.failure_attribution",
       "kind": "constrains",
       "target": "sys.dictation_controller"
+    },
+    {
+      "id": "rel.obs.packager_impl_release",
+      "source": "sys.release_packager",
+      "kind": "implements",
+      "target": "cap.release_package"
+    },
+    {
+      "id": "rel.obs.seed_impl_first_run",
+      "source": "sys.shell_env_seed",
+      "kind": "implements",
+      "target": "cap.first_run_seed"
+    },
+    {
+      "id": "rel.obs.ui_impl_permissions",
+      "source": "sys.ui",
+      "kind": "implements",
+      "target": "cap.permission_requests"
+    },
+    {
+      "id": "rel.obs.cert_signing_constrains_installer",
+      "source": "decision.cert_signing",
+      "kind": "constrains",
+      "target": "sys.installer"
+    },
+    {
+      "id": "rel.obs.unnotarized_constrains_packager",
+      "source": "decision.no_notarization",
+      "kind": "constrains",
+      "target": "sys.release_packager"
+    },
+    {
+      "id": "rel.obs.seed_precedence_constrains_seed",
+      "source": "decision.seed_precedence",
+      "kind": "constrains",
+      "target": "sys.shell_env_seed"
+    },
+    {
+      "id": "rel.obs.relaunch_constrains_permissions",
+      "source": "constraint.tcc_relaunch",
+      "kind": "constrains",
+      "target": "cap.permission_requests"
     }
   ],
   "applied_delta_ids": [
     "obs.bootstrap.20261001",
     "intent.gemini_provider.20261001",
-    "obs.reconcile.gemini.20261001"
+    "obs.reconcile.gemini.20261001",
+    "obs.refresh.head.20261002"
   ]
 }

@@ -254,3 +254,11 @@
 - Found in the field: a friend installing from the DMG needed the Input Monitoring grant but nothing in the UI pointed at it; the old button only surfaced it indirectly via the Accessibility flow's pane priority.
 - Verified live: button renders in the permissions row, no Auto Layout conflicts. Tests 84 -> 85.
 - Version bumped to 0.2.2 (bundle 0.2.2/build 4); published `v0.2.2` with the DMG.
+
+### Phase: Intent checkpoint + Project IR refresh
+
+- Captured the project's human intent in `.hai/state.yaml` (the checkpoint-intent format): 8 intents, 28 decisions, 6 instructions, 33 evidence records, all quotes verified verbatim against the session log. INT-001..INT-005 (two providers, release distribution, credential setup, permission buttons, docs) are `completed`; INT-006 ("Speak with Echo": selection -> executive summary -> audio) is `active` and unimplemented.
+- The checkpoint viewer/scripts now live in `.hai/` (`npm run dev` for the dashboard, `npm run validate-state` / `verify-quotes` for checks). `scripts/fetch-dsh-session.ts` reads DSH session logs, since `fetch-session.ts` expects an opencode database.
+- Refreshed the Project IR at HEAD as `obs.refresh.head.20261002` (r3 -> r4, 32 -> 44 nodes): added the release packager + un-notarized DMG path, first-run shell seeding, provider-conditional window fields, the three permission request buttons, the TCC relaunch constraint, and the certificate-signing / seed-precedence / no-notarization decisions.
+- Corrected three nodes whose observations no longer held: the baked-in company Gemini default (removed), the `gemini-2.5-flash` model default (now `gemini-3.5-flash`), and the `config.save` clobber wording (fixed). Observed deltas may only patch an observation facet, so the current behavior is stated by refined child nodes (`decision.gemini_default_model`, `decision.provider_conditional_fields`).
+- Open question carried in the intent doc: what a spoken summary should do for very short selections, where "one third of the original" is not a useful instruction.
