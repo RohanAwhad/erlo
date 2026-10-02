@@ -13,7 +13,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 APP_NAME="Echo"
 APP_BUNDLE_ID="com.echo.app"
-VERSION="${ECHO_VERSION:-0.2.2}"
+VERSION="${ECHO_VERSION:-0.3.0}"
 DIST_DIR="$ROOT_DIR/dist"
 APP_DIR="$DIST_DIR/${APP_NAME}.app"
 STAGING_DIR="$DIST_DIR/dmg-staging"

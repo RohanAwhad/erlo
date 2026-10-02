@@ -278,3 +278,11 @@
 - Added an **Open Services Settings** button to the Echo window so a user can reach **Keyboard Shortcuts > Services** and switch on the "Speak with Echo" Service when it does not auto-appear in the right-click Services menu.
 - `EchoWindowController` gains `onOpenServicesSettings` + the button (own row, since the second row is full); `AppDelegate.openServicesSettings()` opens `x-apple.systempreferences:com.apple.Keyboard-Settings.extension` (the Keyboard pane id confirmed in `System Settings.app/Contents/Resources/Sidebar.plist` on macOS 26) and sets a status hint. macOS has no deep link to the Services sheet itself, so this lands on Keyboard and the status names the last step.
 - Mirrors the Open Privacy Settings / Input Monitoring UX; no reducer change (direct closure like `onRefreshStatus`, since enabling a Service cannot be requested programmatically). Build clean, 115 tests still pass.
+
+### Phase: INT-006 completed + v0.3.0
+
+- Marked INT-006 (Speak with Echo) `completed` in `.hai/state.yaml` (now 8/8 intents complete). Completion rests on live acceptance verified on this machine: the real `SpeechPipeline` ran against Vertex (`redhat-ai-analysis`) — `gemini-3.5-flash` summary (~1/3 on a 2404-char input) → `gemini-3.8-flash-tts` → a valid 24 kHz WAV that played — plus the installed app with the `speakSelection` Service registered in the pbs cache. The physical right-click Services trigger is the user's to exercise.
+- Moved the INT-006 spec from the repo root to `docs/speak-with-echo-spec.md`.
+- Bumped release version 0.2.2 -> 0.3.0 (`scripts/package_release.sh` default; `scripts/install_app.sh` bundle 0.3.0/build 5). Speak with Echo is the headline 0.3.0 feature.
+
+Remaining: observed-refresh the HAI Project IR (`project.json`) to record the speech systems now on main.

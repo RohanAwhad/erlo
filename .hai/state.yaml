@@ -405,7 +405,7 @@ human_approved:
 
     - id: INT-006
       scope: project
-      lifecycle: active
+      lifecycle: completed
       statement: >-
         Speak with Echo reads a text selection aloud as an executive summary.
       evidence: [H30, H31]
