@@ -208,6 +208,23 @@ final class AppStoreFlowTests: XCTestCase {
         XCTAssertEqual(store.state.runtimeText, "Status: output test ran (unicode)")
     }
 
+    func testGivenNonEmptySelectionWhenSpeakRequestedThenEmitSpeakEffect() {
+        let store = AppStore()
+
+        let effects = store.send(.speakSelectionRequested("  Summarize this passage.  "))
+
+        XCTAssertEqual(effects, [.speakSelection(text: "Summarize this passage.")])
+    }
+
+    func testGivenEmptySelectionWhenSpeakRequestedThenNoEffectAndStatusShown() {
+        let store = seededReadyStore()
+
+        let effects = store.send(.speakSelectionRequested("   \n "))
+
+        XCTAssertEqual(effects, [])
+        XCTAssertEqual(store.state.runtimeText, "Status: nothing selected to speak")
+    }
+
     private func seededReadyStore() -> AppStore {
         let store = AppStore()
         _ = store.send(

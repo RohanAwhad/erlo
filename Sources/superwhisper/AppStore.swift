@@ -14,6 +14,7 @@ enum AppEffect: Equatable {
     case runDiagnostics
     case prepareOutputTest
     case executeOutputTest(token: String, delaySeconds: TimeInterval)
+    case speakSelection(text: String)
 }
 
 enum AppEvent {
@@ -40,6 +41,7 @@ enum AppEvent {
     case outputTestPrepared(token: String, delaySeconds: TimeInterval)
     case outputTestCompleted(OutputTestReport)
     case diagnosticsUpdated(String)
+    case speakSelectionRequested(String)
 }
 
 enum AppReducer {
@@ -118,6 +120,16 @@ enum AppReducer {
         case let .diagnosticsUpdated(text):
             state.diagnosticsText = text
             return []
+        case let .speakSelectionRequested(text):
+            // Empty selection is a no-op trigger: report in the window status,
+            // never silently (R9), and emit no effect.
+            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty else {
+                state.runtimeOverride = "Status: nothing selected to speak"
+                updateDerivedTexts(state: &state)
+                return []
+            }
+            return [.speakSelection(text: trimmed)]
         }
     }
 

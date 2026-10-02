@@ -30,8 +30,16 @@ Two transcription providers, chosen from a dropdown in the app window:
 - **Gemini (Vertex AI)** — uses your Google Application Default Credentials
   (ADC); no API key is stored in Echo.
 
+It also has **Speak with Echo**: select text in any app, right-click
+**Services ▸ Speak with Echo**, and Echo speaks a short executive summary of it
+(`gemini-3.5-flash` summary → `gemini-3.8-flash-tts`), with a floating
+back-10s / play-pause / forward-10s / close panel. It always uses Gemini on
+Vertex, so a `gemini_project` must be configured; the Services item appears only
+from an installed `.app` (not `swift run`). See `README.md` for the walkthrough.
+
 Zero third-party SwiftPM dependencies; everything (HTTP, multipart, OAuth
-refresh, hotkey capture, text injection) is hand-rolled on Foundation/AppKit.
+refresh, hotkey capture, text injection, speech playback) is hand-rolled on
+Foundation/AppKit/AVFoundation/MediaPlayer.
 
 ---
 
@@ -47,11 +55,14 @@ Sources/superwhisper/
   Transcriber.swift          AppConfig/PersistedConfig, OpenAITranscriber, TranscriberFactory
   GeminiTranscriber.swift    VertexGeminiTranscriber (Vertex generateContent)
   VertexAuth.swift           VertexTokenProvider (ADC OAuth token minting + cache)
+  SpeechService.swift        Speak-with-Echo backend: summarize + synthesize + pipeline
+  SpeechPlayback.swift       SpeechPlayer (AVAudioPlayer wrapper, ±10s seek)
   Logging.swift              EchoLogger -> ~/logs/echo_diagnostics.log
   ShellEnvSeed.swift         first-run config seeding from shell profiles
   UI/EchoWindowController.swift   window, provider dropdown, per-provider config fields, buttons
   UI/EchoMainMenu.swift      app + Edit menu (so Cmd+V works)
-Tests/EchoTests/             85 tests (behavior, config, auth, seeding, transcribers)
+  UI/SpeechHudController.swift    non-activating playback panel + media controls
+Tests/EchoTests/             115 tests (behavior, config, auth, seeding, transcribers, speech)
 scripts/install_app.sh       builds + signs + installs ~/Applications/Echo.app
 scripts/package_release.sh   builds the distributable DMG (dist/Echo-<version>.dmg)
 ```

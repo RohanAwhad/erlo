@@ -9,6 +9,7 @@ final class EchoAppDelegate: NSObject, NSApplicationDelegate {
     private var controller: DictationController?
     private var windowController: EchoWindowController?
     private let store = AppStore()
+    private lazy var speechHud = SpeechHudController()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let windowController = EchoWindowController()
@@ -73,6 +74,12 @@ final class EchoAppDelegate: NSObject, NSApplicationDelegate {
         windowController.showWindow(nil)
         NSApplication.shared.activate(ignoringOtherApps: true)
 
+        // Register the "Speak with Echo" Services provider. The NSServices
+        // declaration lives in the bundle Info.plist (see scripts/), so the menu
+        // item appears only from an installed .app, not from `swift run`.
+        NSApplication.shared.servicesProvider = self
+        NSUpdateDynamicServices()
+
         EchoLogger.log("echo launch; log_path=\(EchoLogger.logFileURL.path)")
         dispatch(.diagnosticsUpdated("Diagnostics log: \(EchoLogger.logFileURL.path)"))
 
@@ -120,6 +127,44 @@ final class EchoAppDelegate: NSObject, NSApplicationDelegate {
         EchoLogger.log("gemini_settings_saved project=\(project) location=\(location) model=\(model)")
         stopMonitoring()
         refreshState(runtimeOverride: "Status: Gemini settings saved")
+    }
+
+    /// Services entry point ("Speak with Echo"): macOS hands us the current
+    /// selection on the pasteboard. Routes the text through the store like any
+    /// other event; the empty case is reported, never silent (R9).
+    @objc func speakSelection(
+        _ pasteboard: NSPasteboard,
+        userData: String?,
+        error: AutoreleasingUnsafeMutablePointer<NSString>?
+    ) {
+        let text = pasteboard.string(forType: .string) ?? ""
+        EchoLogger.log("speak_service_invoked chars=\(text.count)")
+        dispatch(.speakSelectionRequested(text))
+    }
+
+    /// Summarizes then synthesizes the selection in the background, surfacing
+    /// progress and any failure in the playback panel. Uses `loadForDisplay()`
+    /// so Speak works even when the selected transcription provider is OpenAI;
+    /// a missing Gemini project is reported as not-configured (R9, SD-2).
+    private func runSpeak(text: String) {
+        speechHud.showStatus("Summarizing…")
+        let config = AppConfig.loadForDisplay() ?? AppConfig()
+        let speak = SpeechFactory.makeSpeak(config: config)
+
+        Task { @MainActor [weak self] in
+            let result = await speak(text)
+            guard let self else {
+                return
+            }
+            switch result {
+            case let .success(url):
+                EchoLogger.log("speak_present file=\(url.lastPathComponent)")
+                self.speechHud.present(audioURL: url)
+            case let .failure(error):
+                EchoLogger.log("speak_failed reason=\(error.shortReason)")
+                self.speechHud.showStatus("Couldn't speak: \(error.shortReason)")
+            }
+        }
     }
 
     private func buildOutputTestReport(token: String) -> OutputTestReport {
@@ -362,6 +407,8 @@ final class EchoAppDelegate: NSObject, NSApplicationDelegate {
                     let report = self.buildOutputTestReport(token: token)
                     self.dispatch(.outputTestCompleted(report))
                 }
+            case let .speakSelection(text):
+                runSpeak(text: text)
             }
         }
     }

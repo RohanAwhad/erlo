@@ -12,6 +12,8 @@ Minimal macOS hold-to-talk transcription tool in Swift:
 - Two transcription providers, chosen from a dropdown in the app:
   - **OpenAI** — uses an API key entered in the UI (`NSSecureTextField`).
   - **Gemini (Vertex AI)** — uses your `gcloud` Application Default Credentials; no key needed.
+- **Speak with Echo** — select text in any app, right-click **Services ▸ Speak with
+  Echo**, and Echo reads it back as a short spoken executive summary.
 - Diagnostics button runs environment checks and writes logs to `~/logs/echo_diagnostics.log`.
 
 ## Transcription providers
@@ -38,6 +40,28 @@ Config keys (all optional, with defaults):
 | `gemini_project` | *(none — required)* | GCP project with Vertex AI enabled; seeded from `GOOGLE_CLOUD_PROJECT` (etc.) on first launch |
 | `gemini_location` | `global` | Gemini 3.x serves only on `global` |
 | `gemini_model` | `gemini-3.5-flash` | default; low-latency default for dictation |
+
+## Speak with Echo (text-to-speech)
+
+Select text in any app that offers macOS Services, then right-click
+**Services ▸ Speak with Echo** (also under the app-menu Services submenu). Echo:
+
+1. summarizes the selection with `gemini-3.5-flash` on Vertex — an **executive
+   summary** (the gist, ~⅓ length), not a verbatim reading;
+2. synthesizes that summary to speech with `gemini-3.8-flash-tts`;
+3. plays it in a small floating panel that does not steal focus, with four
+   controls — **back 10s / play-pause / forward 10s / close** (Esc also closes),
+   mirrored onto the system media keys.
+
+Notes:
+- Speak always uses **Gemini on Vertex** regardless of the transcription provider,
+  so it needs a `gemini_project` configured (same ADC credentials as dictation).
+  Without one, the panel says so instead of failing silently.
+- This release plays **audio only**; showing the summary text is deferred. One
+  fixed default voice, no picker.
+- The Services item is declared in the bundle `Info.plist`, so it appears only
+  from an **installed `.app`** (`./scripts/install_app.sh` or the release DMG) —
+  not from `swift run`, which has no `Info.plist`.
 
 ## Requirements
 
