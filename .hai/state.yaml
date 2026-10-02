@@ -1,0 +1,644 @@
+schema_version: "0.1"
+
+project:
+  id: echo
+  root: /Users/rawhad/1_Projects/personal_projects/superwhisper
+
+snapshot:
+  source_session: session-df0b3461-77e2-4b9f-8452-b00d8d443372
+  captured_through: b8b5078b-e8a2-4689-8a23-9f12dc9afefc
+  semantics: current_state_at_capture
+  superseded_entries: omitted
+  historical_source: git
+
+evidence:
+  H1:
+    actor: human
+    type: direct_instruction
+    source_ref: 0a05db16-6053-461a-af1f-8a59b3769fca
+    quote: |-
+      i can type in the openai api key box, but i cannot paste
+
+  H2:
+    actor: human
+    type: direct_instruction
+    source_ref: ed8b8517-b4a2-4a68-b3a8-9c6cdb00b946
+    quote: |-
+      its working now. can you commit and push this
+
+  H3:
+    actor: human
+    type: explicit_selection
+    source_ref: seq-682
+    selections:
+      reinstall: "Reinstall now"
+
+  H4:
+    actor: human
+    type: direct_instruction
+    source_ref: 32e50be9-3770-4e47-afa2-dfd3716ea7f5
+    quote: |-
+      everything worked. commit and push. log this troubleshooting somewhere, and commit and push that too
+
+  H5:
+    actor: human
+    type: direct_instruction
+    source_ref: ecbffd14-fdf1-42a0-83ed-255a6b1ac8d8
+    quote: |-
+      if the request accessibility button is still broken fix that and push too
+
+  H6:
+    actor: human
+    type: direct_instruction
+    source_ref: 5b39c845-a645-4731-9130-f4ea81fa5324
+    quote: |-
+      install it.
+
+  H7:
+    actor: human
+    type: direct_instruction
+    source_ref: 1044348a-9d1a-4f23-9a89-2fcbf16083ae
+    quote: |-
+      perfect. now take a look at gemini transcriber at ~/1_Projects/personal_projects/gemini transcriber or something. 
+
+      we want to have 2 options openai transcription or gemini transcription. my company uses gemini vertex, so we should be able to use that. so read it, and tell me what you understand, and if you get my intended outcome. dont code, just recon, and understand
+
+  A1:
+    actor: agent
+    type: proposal
+    source_ref: seq-1134
+    summary: |-
+      Recon of the Gemini-on-Vertex transcription path (from the separate `gemini transcriber`
+      script) plus the plan for adding it to Echo, ending in five recommendations: (1) read the ADC JSON
+      and refresh the OAuth token in Swift instead of shelling out to `gcloud`; (2) extend the flat config
+      with `transcription_provider` plus `gemini_project` / `gemini_location` / `gemini_model`, after
+      first fixing `AppConfig.save(apiKey:)` to be a read-modify-write instead of clobbering sibling
+      fields; (3) select the provider explicitly rather than auto-detecting ADC; (4) default to a
+      low-latency Gemini model (`gemini-2.5-flash` was recommended) with
+      `thinkingConfig.thinkingBudget: 0`; (5) use a terse verbatim dictation prompt instead of the
+      batch-file prompt. It also reported that the script's host template
+      `{LOCATION}-aiplatform.googleapis.com` 404s for its own default `LOCATION=global`, and flagged the
+      company-data path of sending dictation audio to a Red Hat-owned project.
+
+  H8:
+    actor: human
+    type: explicit_selection
+    source_ref: 19dec4eb-c38d-4ba7-bd70-c854fc782341
+    quote: |-
+      /hai-checkpoint-intent go with the provided recommendations. Company data is fine, because it is company model. and yes to the other
+    proposal_ref: A1
+
+  H9:
+    actor: human
+    type: direct_instruction
+    source_ref: 03337797-77eb-4e87-8a88-2e6451ab39e4
+    quote: |-
+      i want you to create a md so that later i can point my coding agent to the md and it will understand the repo, and how to install the app on a macos and get gemini creds and vertex creds, etc.
+
+  H10:
+    actor: human
+    type: direct_instruction
+    source_ref: f73f77f3-a001-4a35-9645-70ef3074583a
+    quote: |-
+      can you send a slack message dm to mihir with a prompt for its claude for the claude to install this app from github
+
+  H11:
+    actor: human
+    type: direct_instruction
+    source_ref: 52c75ca1-3d1d-41d1-9c8e-675ed897cfba
+    quote: |-
+      perfect. can you now send the message to mihir
+
+  H12:
+    actor: human
+    type: explicit_selection
+    source_ref: seq-1847
+    selections:
+      repo_access: "Add Mihir as a collaborator (need his GitHub username)"
+
+  H13:
+    actor: human
+    type: direct_instruction
+    source_ref: b224fc16-ccc0-4c10-afa3-8382a831d7f1
+    quote: |-
+      i added mihir as viweer https://github.com/RohanAwhad/superwhisper-clone/invitations
+
+  H14:
+    actor: human
+    type: direct_instruction
+    source_ref: 640b999d-6381-4187-beb6-cdf69187ec33
+    quote: |-
+      okay couple of things. first i want to ship a release/ build of the app, so that my friends can download and start using the app with their gemini vertex creds/openai api key
+
+  H15:
+    actor: human
+    type: explicit_selection
+    source_ref: seq-1918
+    quote: |-
+      i like the idea of edit json, but when we start for the first time, and when there is no json present, can we pull from their ~/.zshrc file?
+    selections:
+      signing: "Free / un-notarized (Recommended)"
+      channel: "GitHub Releases — keep private"
+      arch: "Apple Silicon only (arm64)"
+
+  H16:
+    actor: human
+    type: explicit_selection
+    source_ref: seq-1943
+    selections:
+      proceed: "Go — all of it, draft release (Recommended)"
+
+  H17:
+    actor: human
+    type: direct_instruction
+    source_ref: d69db05d-eca1-4d68-87ee-caf0864d7f16
+    quote: |-
+      just like how we have openai api key text box, can we have gemini vertex text boxes for its main fields?
+
+  H18:
+    actor: human
+    type: direct_instruction
+    source_ref: db5641a5-8967-4078-80af-189f7e93d79d
+    quote: |-
+      default filled in with the already seeded by zshrc or our scans
+
+  H19:
+    actor: human
+    type: direct_instruction
+    source_ref: 231f01ab-5ed7-4b8d-9c3c-c2655710a71e
+    quote: |-
+      why isn't gcp project id filled? and the default model should be gemini 3.5 flash
+
+  H20:
+    actor: human
+    type: direct_instruction
+    source_ref: 1cdf4336-f335-481d-bc52-710b85d99bc6
+    quote: |-
+      when openai is selected, it should show openai api key text box, when gemini is selected it should show gemini configs
+
+  H21:
+    actor: human
+    type: direct_instruction
+    source_ref: 3cca5836-937a-42f4-b92c-d6ab24f48199
+    quote: |-
+      bump the version, commit and push and then build and push the new artifact as a new release
+
+  H22:
+    actor: human
+    type: direct_instruction
+    source_ref: d2f010df-0209-45e6-865f-ebf1783631b7
+    quote: |-
+      then update the setup md to now use this artifact for installing, and the earlier of clone and then setup instructions you can get rid of
+
+  H23:
+    actor: human
+    type: direct_instruction
+    source_ref: e8f83871-8fe0-4c9f-b831-39370beed22f
+    quote: |-
+      also the openai api key text box is too big, can you cap its size, it can paste long stuff, but that should not increase the text box length. do this, test it, and then bump the version, commit and push, build the new artifact and ship the new release too
+
+  H24:
+    actor: human
+    type: direct_instruction
+    source_ref: 3554b823-2a59-4b80-beee-8d30322dbd88
+    quote: |-
+      now i am in person with mihir, how should i ask him to install?
+
+  H25:
+    actor: human
+    type: direct_instruction
+    source_ref: 67083ba7-5786-416f-b1b0-3f6eb724d4fa
+    quote: |-
+      i had to manually tell them to request input monitoring permissions. can we have button that requests that too!?
+
+  H26:
+    actor: human
+    type: direct_instruction
+    source_ref: 4ba93a7b-9759-4ae8-8be2-60a4f90a19b8
+    quote: |-
+      give me a new claude code prompt now.
+
+  H27:
+    actor: human
+    type: direct_instruction
+    source_ref: 940765d8-4915-4887-ad62-eae6c0c5e15b
+    quote: |-
+      can you update my echo app
+
+  H28:
+    actor: human
+    type: direct_instruction
+    source_ref: b61c7c64-b99d-4c77-b15a-6418d6c31e3a
+    quote: |-
+      good. is everything up to date? is the agents.md and readme upto date?
+
+  H29:
+    actor: human
+    type: direct_instruction
+    source_ref: 2c555cbb-db9d-481d-a8e4-decfe681067d
+    quote: |-
+      commit and push
+
+  H30:
+    actor: human
+    type: direct_instruction
+    source_ref: 8794cc1b-6a06-41ba-b7b1-f9ae4ce7b8e6
+    quote: |-
+      Okay. So, one of the other features that I do want to build into this is uh speech to text. Sorry, we already built speech to text. My bad. I meant text to speech. So, uh I could be anywhere on any other window and then highlight uh or like select a bunch of text and that I want to be read out loud. So, I can drag and highlight text, right click on it, and there should be an option with uh Speak with Echo uh which on clicking will take the text, uh put it through let's say one of the OpenAI models or the Gemini 3.5 Flash. We can start with Gemini 3.5 Flash. Uh convert the text into speech and I don't want it to do a literal transcription. I want to do something more like a uh executive summary type transcription. So, maybe you can add that in the prompt as well. And then play that audio. Uh and then while playing that audio, I also want to have uh pause, uh go back 10 seconds, go back uh go ahead 10 seconds kind of and like escape or like a close uh button. So, these three things So, these four things as a like a playing media control mechanism so that I can control the uh speaking or like transcription. Sorry. Text to speech service to do that.
+
+      First tell me if you understood what I want to do. Uh once you have understood uh list it down again in a bullet point. Uh and then we can talk through brainstorm through about it. And uh yeah.
+
+  H31:
+    actor: human
+    type: explicit_selection
+    source_ref: 90b5872f-a47b-46d8-9e2d-48a5d49e9a16
+    quote: |-
+      - summary lengt: "⅓ of the original"
+      - Show the summary as text in the HUD : we can keep it for next release. for this just have the audio
+      - default voice should be fine
+      - Services-only for v1
+
+      /hai-checkpoint-intent
+    selections:
+      summary_length: "one third of the original"
+      summary_text_in_hud: "deferred to a later release; audio only in this one"
+      voice: "default voice"
+      trigger: "Services only for v1"
+
+  H32:
+    actor: human
+    type: direct_instruction
+    source_ref: b8b5078b-e8a2-4689-8a23-9f12dc9afefc
+    quote: |-
+      I can uh say the first five and then test complete
+
+human_approved:
+  intents:
+    - id: INT-001
+      scope: project
+      lifecycle: completed
+      statement: >-
+        Echo transcribes dictation through either OpenAI or Gemini on Vertex AI, chosen by the user.
+      evidence: [H7, H8, H32]
+      decisions:
+        - id: DEC-001
+          statement: >-
+            Keep both providers as interchangeable backends behind the existing transcribe seam.
+          evidence: [A1, H7, H8]
+        - id: DEC-002
+          statement: >-
+            Authenticate Gemini on Vertex by reading the ADC file and refreshing the OAuth token
+            in-process, with no gcloud subprocess.
+          evidence: [A1, H8]
+        - id: DEC-003
+          statement: >-
+            Persist the provider choice in config.json and let the user select it explicitly in the app window.
+          evidence: [A1, H8]
+        - id: DEC-004
+          statement: >-
+            Use a terse verbatim dictation prompt, not the batch-file prompt.
+          evidence: [A1, H8]
+
+    - id: INT-002
+      scope: project
+      lifecycle: completed
+      statement: >-
+        Echo ships as a download-and-run release that people without a Swift toolchain can install.
+      evidence: [H14, H15, H16, H32]
+      decisions:
+        - id: DEC-005
+          statement: >-
+            Distribute a signed but not notarized build; the installer clears the quarantine
+            attribute once (or uses System Settings > Open Anyway).
+          evidence: [H15]
+        - id: DEC-006
+          statement: >-
+            Publish the artifact on GitHub Releases of the private repository, so downloaders must
+            be collaborators.
+          evidence: [H15]
+        - id: DEC-007
+          statement: Build for Apple Silicon only.
+          evidence: [H15]
+        - id: DEC-008
+          statement: >-
+            Ship each accepted change as a version bump plus a freshly built release artifact.
+          evidence: [H21, H23]
+        - id: DEC-009
+          statement: >-
+            Lead the setup documentation with the release artifact install instead of clone-and-build.
+          evidence: [H22]
+
+    - id: INT-003
+      scope: project
+      lifecycle: completed
+      statement: >-
+        Users configure Echo's credentials without hand-editing JSON.
+      evidence: [H15, H17, H18, H32]
+      decisions:
+        - id: DEC-010
+          statement: The OpenAI API key field accepts a pasted key.
+          evidence: [H1]
+        - id: DEC-011
+          statement: >-
+            When no config.json exists, seed one from the user's shell profiles and launch
+            environment before showing the window.
+          evidence: [H15]
+        - id: DEC-012
+          statement: >-
+            Expose Vertex project, location and model fields in the window for the Gemini provider.
+          evidence: [H17]
+        - id: DEC-013
+          statement: >-
+            Prefill those fields from the persisted config, then the shell scan, then defaults.
+          evidence: [H18]
+        - id: DEC-014
+          statement: Default the Gemini model to gemini-3.5-flash.
+          evidence: [H19]
+        - id: DEC-015
+          statement: >-
+            Show only the selected provider's fields: the OpenAI key box, or the Gemini row.
+          evidence: [H20]
+        - id: DEC-016
+          statement: >-
+            Saving one provider's settings must not clobber the other provider's stored values.
+          evidence: [A1, H8]
+        - id: DEC-017
+          statement: >-
+            The API key field has a fixed width, so pasting a long key does not stretch the window.
+          evidence: [H23]
+
+    - id: INT-004
+      scope: project
+      lifecycle: completed
+      statement: >-
+        Every macOS permission Echo needs can be requested from the app window.
+      evidence: [H5, H25, H32]
+      decisions:
+        - id: DEC-018
+          statement: >-
+            Provide a Request Input Monitoring button next to the Microphone and Accessibility ones.
+          evidence: [H25]
+        - id: DEC-019
+          statement: >-
+            Keep the Request Accessibility button working: open the right pane, then prompt for a relaunch.
+          evidence: [H5]
+
+    - id: INT-005
+      scope: project
+      lifecycle: completed
+      statement: Echo is documented for both coding agents and its users.
+      evidence: [H4, H9, H28, H32]
+      decisions:
+        - id: DEC-020
+          statement: >-
+            docs/SETUP.md is the single document to hand a coding agent: repo map, install, and
+            credentials for both providers.
+          evidence: [H9]
+        - id: DEC-021
+          statement: >-
+            Record macOS permission troubleshooting in the repository.
+          evidence: [H4]
+        - id: DEC-022
+          statement: >-
+            Keep AGENTS.md and README in sync with the shipped version.
+          evidence: [H28]
+
+    - id: INT-006
+      scope: project
+      lifecycle: active
+      statement: >-
+        Speak with Echo reads a text selection aloud as an executive summary.
+      evidence: [H30, H31]
+      decisions:
+        - id: DEC-023
+          statement: >-
+            Other apps reach it through a macOS Services menu item on the selection; v1 has no
+            hotkey trigger.
+          evidence: [H30, H31]
+        - id: DEC-024
+          statement: >-
+            Speak an executive summary of roughly one third of the original text, not a verbatim
+            reading.
+          evidence: [H30, H31]
+        - id: DEC-025
+          statement: Start with Gemini, using gemini-3.5-flash for the summary step.
+          evidence: [H30]
+        - id: DEC-026
+          statement: 'Playback offers pause/resume, back 10 seconds, forward 10 seconds, and close.'
+          evidence: [H30]
+        - id: DEC-027
+          statement: >-
+            Play audio only in this release; showing the summary text in the controls is deferred to
+            a later one.
+          evidence: [H31]
+        - id: DEC-028
+          statement: Use the default voice, with no voice picker in this release.
+          evidence: [H31]
+
+    - id: INT-007
+      scope: session_workflow
+      lifecycle: completed
+      statement: Land, verify, and publish each change made in this session.
+      evidence: [H2, H3, H4, H6, H27, H29]
+      instructions:
+        - id: INS-001
+          statement: Commit and push every accepted change.
+          evidence: [H2, H4, H29]
+        - id: INS-002
+          statement: Rebuild and reinstall the local app bundle to verify fixes live.
+          evidence: [H3, H6, H27]
+
+    - id: INT-008
+      scope: session_workflow
+      lifecycle: completed
+      statement: Get Mihir running Echo from a released build.
+      evidence: [H10, H11, H12, H13, H24, H26]
+      instructions:
+        - id: INS-003
+          statement: Send him the install instructions as a Slack DM.
+          evidence: [H10, H11]
+        - id: INS-004
+          statement: Grant him access as a repository collaborator.
+          evidence: [H12, H13]
+        - id: INS-005
+          statement: Walk him through the install by hand when he is in person.
+          evidence: [H24]
+        - id: INS-006
+          statement: Hand him a coding-agent prompt that performs the install for him.
+          evidence: [H26]
+
+agent_context:
+  research:
+    - id: RES-001
+      intent_ids: [INT-001]
+      statement: >-
+        The transcription path is already backend-agnostic: the controller depends on a
+        (URL) async -> Result<String, TranscriptionError> closure, so a second provider is one
+        more transcriber plus a switch where the closure is built.
+      basis: code_inspection
+      source_ref: seq-1134
+    - id: RES-002
+      intent_ids: [INT-001]
+      statement: >-
+        On Vertex the host must be aiplatform.googleapis.com for locations/global; the
+        {location}-aiplatform.googleapis.com form returns 404 for global.
+      basis: live_api_probe
+      source_ref: seq-1119
+    - id: RES-003
+      intent_ids: [INT-001, INT-003]
+      statement: >-
+        AppConfig.save(apiKey:) rewrote the model and endpoint to hardcoded defaults on every
+        save, silently dropping sibling fields; it is now a read-modify-write.
+      basis: code_inspection
+      source_ref: seq-1134
+    - id: RES-004
+      intent_ids: [INT-004]
+      statement: >-
+        macOS caches TCC decisions per process, so a fresh grant only takes effect after a
+        relaunch, and the AXIsProcessTrustedWithOptions / CGRequest* calls can prompt but never grant.
+      basis: code_inspection_and_platform_evidence
+      source_ref: seq-967
+    - id: RES-005
+      intent_ids: [INT-002, INT-004]
+      statement: >-
+        Signing with a certificate keys TCC to the bundle id plus certificate, so permissions
+        survive rebuilds; ad-hoc signing keys on the binary hash and forces a re-grant each time.
+      basis: code_and_docs_inspection
+      source_ref: seq-1012
+    - id: RES-006
+      intent_ids: [INT-006]
+      statement: >-
+        Verified live against the project: Vertex serves gemini-3.8-flash-tts and
+        gemini-3.8-flash-lite-tts on locations/global and both return a complete audio/wav part
+        inline, while gemini-3.5-flash-tts and gemini-3.1-flash-tts do not exist there. The older
+        preview TTS models are also available but return raw audio/L16 24 kHz PCM, which needs a
+        WAV header. gemini-3.5-flash still answers text on the same endpoint, so only the
+        synthesis step needs a second model.
+      basis: live_api_probe
+      source_ref: seq-3123
+    - id: RES-007
+      intent_ids: [INT-006]
+      statement: >-
+        macOS offers other apps only a Services entry (NSServices in Info.plist plus
+        NSApp.servicesProvider) in the context menu, one submenu deep; a top-level item would
+        need an app extension. The four requested controls map onto MPRemoteCommandCenter
+        commands, with a non-activating panel for the visible buttons.
+      basis: platform_documentation_and_code_inspection
+      source_ref: seq-2822
+    - id: RES-008
+      intent_ids: [INT-006]
+      statement: >-
+        The speech feature can reuse the existing credentials and seams: the summarizer calls
+        Vertex through the current token provider and AppConfig, and synthesis is dispatched by
+        provider the way TranscriberFactory already does.
+      basis: code_inspection
+      source_ref: seq-2822
+    - id: RES-009
+      intent_ids: [INT-008]
+      statement: >-
+        A coding agent can automate everything about the install except the permission clicks:
+        download, de-quarantine, config writing, launch and log verification are all scriptable,
+        while TCC consent must come from the human in System Settings.
+      basis: platform_evidence_and_code_inspection
+      source_ref: seq-2559
+    - id: RES-010
+      intent_ids: [INT-002]
+      statement: >-
+        The release artifact is produced by scripts/package_release.sh, which builds arm64 release,
+        assembles the bundle, signs it with an Apple Development identity (or ECHO_SIGNING_IDENTITY),
+        verifies it, and writes dist/Echo-<version>.dmg plus its sha256.
+      basis: code_inspection
+      source_ref: seq-2435
+
+  assumptions:
+    - id: ASM-001
+      intent_ids: [INT-006]
+      statement: >-
+        A summary of about one third of the original stays inside one synthesis request and one
+        audio file, so the ten-second controls can seek within a single track.
+      status: agent_derived
+      consequence: >-
+        If it does not, synthesis has to be chunked and seeking has to cross chunk boundaries.
+    - id: ASM-002
+      intent_ids: [INT-006]
+      statement: >-
+        A Services item is visible in the apps the user actually selects text in, and the app is
+        running when the item is chosen.
+      status: unverified
+      consequence: >-
+        An app that hides Services leaves no trigger in this release, since the hotkey fallback is
+        out of scope.
+    - id: ASM-003
+      intent_ids: [INT-003]
+      statement: >-
+        A new user may have neither OPENAI_API_KEY nor Google ADC credentials, in which case
+        first-run seeding has nothing to seed.
+      status: unverified
+      consequence: >-
+        They must fill the in-app fields or run gcloud auth application-default login before Echo
+        can transcribe.
+    - id: ASM-004
+      intent_ids: [INT-006]
+      statement: >-
+        Synthesis uses gemini-3.8-flash-tts with the default voice, because it returns a finished
+        WAV file and the user said the default voice is fine.
+      status: agent_derived
+      consequence: >-
+        Switching to a preview TTS model would add PCM-to-WAV wrapping; a voice picker is a later
+        release.
+    - id: ASM-005
+      intent_ids: [INT-006]
+      statement: >-
+        Closing the playback controls stops playback but keeps the generated audio for the
+        session, so the summary can be replayed or resumed.
+      status: agent_derived
+      consequence: >-
+        If the audio should be discarded instead, that is a small change in the player's stop path.
+
+  observations:
+    - id: OBS-001
+      intent_ids: [INT-002]
+      statement: >-
+        Releases v0.2.0, v0.2.1 and v0.2.2 are published on the private repository with v0.2.2
+        marked Latest (sha256 ee35a1b8...e4001504), after the v0.1.0 draft was replaced.
+      source_ref: seq-2663
+    - id: OBS-002
+      intent_ids: [INT-002, INT-003]
+      statement: >-
+        The local ~/Applications/Echo.app was replaced with the signed 0.2.2 build under the same
+        team identifier, so its Microphone, Accessibility and PostEvent grants survived, and its
+        config.json carries provider gemini with project redhat-ai-analysis.
+      source_ref: seq-2705
+    - id: OBS-003
+      intent_ids: [INT-005]
+      statement: >-
+        Commit 9f6d59d synced AGENTS.md, README, SETUP.md and the permission troubleshooting doc
+        with the 0.2.2 app; the working tree is clean and main matches origin/main.
+      source_ref: seq-2760
+    - id: OBS-004
+      intent_ids: [INT-003]
+      statement: >-
+        The prefill chain works end to end: the Gemini project box shows redhat-ai-analysis taken
+        from the shell profile scan, and the window hides the API key box while Gemini is selected.
+      source_ref: seq-2328
+
+  unapproved_actions:
+    - id: ACT-001
+      intent_ids: [INT-002, INT-003]
+      statement: >-
+        The baked-in company Gemini project default was removed and gemini_project made required
+        without a direct instruction to change that default; it was done as a distribution-safety
+        measure while implementing first-run seeding.
+      source_ref: seq-2114
+    - id: ACT-002
+      intent_ids: [INT-002]
+      statement: >-
+        The draft v0.1.0 release and its DMG were deleted when v0.2.0 was published, which the
+        user had not asked for.
+      source_ref: seq-2420
+
+open_questions:
+  - >-
+    What a spoken summary should do for very short selections, where one third of the original is
+    not enough text to summarize.
+
