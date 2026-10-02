@@ -265,7 +265,7 @@
 
 ### Phase: Speak with Echo (INT-006) — text selection → spoken executive summary
 
-- New feature: select text in any app, right-click **Services ▸ Speak with Echo**, and Echo reads back a short executive summary. Implemented via the hai-implement-intent pipeline (spec PASS → M1/M2/M3 builds) on branch `hai/INT-006-speak-with-echo-claude`.
+- New feature: select text in any app, right-click **Services ▸ Speak with Echo**, and Echo reads back a short executive summary. Implemented via the hai-implement-intent pipeline (spec writer/reviewer PASS → M1/M2/M3 builder/reviewer PASS).
 - Two Vertex `generateContent` calls, reusing the dictation ADC/token + project/location: `gemini-3.5-flash` summarizes (~1/3 length, gist not verbatim, one-sentence floor for short input — resolves the open question), then `gemini-3.8-flash-tts` returns a complete inline `audio/wav`. The 2.5 preview TTS models (raw PCM) are deliberately avoided. The summary model is pinned and does NOT follow the user-editable `gemini_model` (DEC-025).
 - `SpeechService.swift`: `SpeakError`, `VertexSummarizer`, `VertexSpeechSynthesizer`, `SpeechPipeline` (summarize→synthesize→temp .wav), `SpeechFactory.makeSpeak` — mirrors `VertexGeminiTranscriber`/`TranscriberFactory` (config + DI inits, typed `Result`, pure request-body/extraction helpers).
 - `SpeechPlayback.swift` + `UI/SpeechHudController.swift`: `AVAudioPlayer` wrapper with pure `clampedTime` seek math; non-activating floating `NSPanel` with four controls (back 10s / play-pause / forward 10s / close), Esc-to-close, mirrored onto `MPRemoteCommandCenter` + Now Playing. Audio only, no summary text (DEC-027); default voice, no picker (DEC-028); closing keeps the WAV for the session (ASM-005).

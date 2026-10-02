@@ -185,6 +185,9 @@ reads `pasteboard.string(forType: .string)` and dispatches
   provider selection (DEC-025 "start with Gemini"); it reuses the configured
   `gemini_project`/`gemini_location` and ADC. No project configured → `R9`
   not-configured status.
-- **SD-3** `gemini-3.8-flash-tts` + the model's default voice (ASM-004); synthesis
-  does not set `voiceName` unless a non-nil voice is supplied, so "default voice"
-  needs no hardcoded id.
+- **SD-3** `gemini-3.8-flash-tts` + a single fixed default prebuilt voice
+  (`Kore`), no picker (DEC-028). A named voice verified to return `audio/wav` is
+  used in preference to omitting `speechConfig` (whose default-voice behavior was
+  not verified), so the feature reliably produces audio. `requestBody` still
+  omits `speechConfig` when the voice is `nil`, keeping that path open and tested
+  for future flexibility.
