@@ -1,7 +1,12 @@
 # Spec — INT-006 "Speak with Echo"
 
-**Version:** 1.7.0
+**Version:** 1.8.0
 **Changelog:**
+
+> **Namespace note (`R9-10`).** `F-nn` in this changelog denotes a **round-1 review finding**
+> (`F-01`…`F-19`); `F-nn` in §5 and in the flow cross-references (e.g. `F-05` in §10.1) denotes one of
+> the five **flows**. The two namespaces are kept distinct here and neither is renumbered.
+
 - 1.0.0 — initial canonical spec for INT-006 (first SPEC_WRITER round).
 - 1.1.0 — verification-layer revision after SPEC_REVIEWER round 1 (FAIL, no `HUMAN_ESCALATION`). Fixed the
   impossible checklist ordering (M-7/M-8 contents swapped, `G-10` re-anchored after M-8); replaced the
@@ -154,9 +159,50 @@
   assertable `SpeakPanelConfiguration` with a new offline row (`R8-5`), the privacy row covers the injected
   log recorder as well as statuses (`R8-6`), the foreign-player guard appears in the residual table
   (`R8-11`), and M-6's whole step — setup included — runs in the `set -e` subshell (`R8-12`).
-  `R7-8` was an informational note with **no action required** (51 §10.1 rows is at the top of what a
+  `R7-8` was an informational note with **no action required** (52 §10.1 rows is at the top of what a
   reviewer can hold; `G-3`'s arithmetic depends on the exact count and its floor already tolerates one
-  legitimate merge) — recorded here so its status is knowable from the artifacts rather than absent.
+  legitimate merge) — recorded here so its status is knowable from the artifacts rather than absent; the
+  count is 52 as of this entry, not the 51 that was true at round 7 (`R9-8`).
+  `R8-7` was the same kind of informational note and is recorded here the way `R7-8` is: 52 §10.1 rows
+  (51 at round 7, plus the `R8-5` panel-configuration row) is at the top of what a reviewer can hold,
+  and `G-3`'s floor `N - S - 85 >= 51` already tolerates the single legitimate merge (`R9-2`).
+- 1.8.0 — round 9 (`PASS`, no `HUMAN_ESCALATION`) delta, with this run's two human answers folded in. The
+  one substantive fix is the Launch Services residue assertion (`R9-1`): `G-10`/`M-8` compared the count
+  of matching probe service ids against **zero**, which is unsatisfiable once a matching record's bundle
+  no longer exists on disk — the round-9 reviewer measured `lsregister -u <path>` failing `-10814` for a
+  deleted bundle with the record surviving `pbs -update` (my own probes on macOS 26.7 unregistered a
+  dangling record successfully in three shapes and saw `-10814` only for a path with no record at all, so
+  the purge step below is retained for the environment where `-u` cannot remove a dangling record, while
+  the baseline-delta assertion is what makes the gate satisfiable in both). `M-1` now records that count
+  as a **baseline field** (`probe_service_ids=`), and `G-10`/`M-8` assert the **baseline delta** — the
+  count must not have increased — with a documented purge step (recreate a bundle at the record's own
+  path, `lsregister -f`, then `-u`) and an explicit rule that records present in the `M-1` baseline,
+  including any belonging to another process, are baseline rather than this run's residue and must be
+  left alone (`R9-1`). `R-002`'s no-trigger scope gains an executable assertion: `G-9` also scans the two
+  new source files for `MPRemoteCommandCenter`/`addGlobalMonitorForEvents`/`CGEventTap`/
+  `AXIsProcessTrusted`, mirrored in §2.2 and §10.1 (`R9-4`). `R-019` now says exactly one **failure**
+  line, because the mandated status route itself appends a `runtime_override=Status: …` line through the
+  pre-existing renderer (`AppDelegate.swift:217-238`) — a literal "exactly one diagnostic line" could not
+  be met by the mandated wiring (`R9-5`). `G-8`'s `assisted by` alternative is qualified to
+  `assisted by (an? )?(ai|llm|claude|gpt|copilot)`, so "assisted by hand" no longer false-reds the
+  hygiene gate while the real attribution forms still match (measured) (`R9-3`); `G-11`'s `message:` grep
+  is line-anchored like M-5's (`R9-6`); §6 records both caller shapes for the `R8-1` out-parameter —
+  `var err: NSString! = nil` compiles and then traps deterministically (`Exited with unexpected signal
+  code 5`, "Unexpectedly found nil while implicitly unwrapping") while `var err: NSString?` + `&err` does
+  not compile against the non-optional pointee, and the optional pointee removes the trap (measured)
+  (`R9-7`); the v1.7.0 entry now records `R8-7` and its restated `R7-8` paragraph says 52 rows, with the
+  missing blank line restored (`R9-2`, `R9-8`); `SpeakPanelConfiguration` is listed in §3.1's UI row and
+  §3.3's "only type that touches AppKit" claim is reconciled to "the UI file is the only place AppKit is
+  touched" (`R9-9`); and a one-line namespace note distinguishes the round-1 review findings
+  `F-01`…`F-19` from §5's flows `F-01`…`F-05` without renumbering either (`R9-10`). Two run-level human
+  answers are folded in: live Vertex calls are **authorised for this run** (billed to the project in the
+  live config, no cap), so `M-7` and `G-LIVE` are executed — still gated behind `ECHO_LIVE_SPEAK=1` and
+  still outside the default gate set — and every log-derived claim is scoped to this run's window or
+  markers, because pre-existing `speak_*` lines written by an unrelated process are not evidence for this
+  run and must not be allowed to satisfy any assertion. One editorial correction inside a sentence this
+  delta already rewrites: the §11 preamble listed `SERVICE_TOOL` among the shared shell variables, but no
+  block ever defines it — the setup block defines `PBS`, and the preamble now names that.
+
 ## Workspace identity
 
 ```yaml
@@ -276,7 +322,9 @@ and the agent-owned part is visible at a glance instead of hidden inside a trace
   selected plain text. The provider object MUST be registered as `NSApp.servicesProvider` at launch.
 - **R-002 (DEC-023).** No hotkey, no media-key command handler, and no global event tap may trigger
   or control this feature in v1, and the feature MUST NOT require any TCC permission that the user
-  has not already granted for dictation.
+  has not already granted for dictation. **Asserted by:** §12 `G-9`'s forbidden-symbol scan over the
+  two new source files — `MPRemoteCommandCenter`, `addGlobalMonitorForEvents`, `CGEventTap` and
+  `AXIsProcessTrusted` MUST NOT appear in either file (`R9-4`).
 - **R-003 (INT-006, DEC-023).** The selection MUST be read from the pasteboard handed to the service
   handler, synchronously, before the handler returns. Invoking the feature MUST NOT require Echo to
   be frontmost, MUST NOT require the user to switch applications, and MUST NOT depend on which
@@ -357,10 +405,14 @@ and the agent-owned part is visible at a glance instead of hidden inside a trace
   the status stays actionable.
 - **R-019 (INT-006, DEC-023).** Failures MUST NOT be silent, and this requirement states exactly what
   each failure class gets rather than an absolute the Services mechanism cannot meet:
-  - **Every** failure (pre-flight and post-return) MUST write exactly one diagnostic line to
+  - **Every** failure (pre-flight and post-return) MUST write exactly one **failure** diagnostic line to
     `~/logs/echo_diagnostics.log` and MUST update Echo's existing status line, both written by the
-    coordinator and by nothing else (the handler writes neither). **These two are the guaranteed
-    user-visible channels for every failure class.**
+    coordinator and by nothing else (the handler writes neither; stage-transition lines are separate and
+    §10.1 counts failure lines only). **These two are the guaranteed
+    user-visible channels for every failure class.** The status update renders through the pre-existing
+    status path, which appends its own `runtime_override=Status: …` line (`AppDelegate.swift:217-238`);
+    that renderer line is pre-existing, is not a failure line, and is not counted by this requirement
+    (`R9-5`).
   - **Pre-flight rejections only** (R-013/R-014/R-015/R-020) MUST *additionally* set the service
     handler's `error` out-parameter to a non-nil string. That is the documented contract for a failed
     service, and it is cheap, but it MUST NOT be relied on as a user-visible channel: Apple's Services
@@ -393,7 +445,7 @@ One feature, one vertical slice. No new module, layer, factory, or protocol hier
 | File | Contents | Why separate |
 |---|---|---|
 | `Sources/superwhisper/SpeakWithEcho.swift` | `SpeakWithEchoError`, `SpeakPlaybackStart`, `SpeakWithEchoService`, `SpeakRequest`, `SpeakWithEchoSelection`, `SpeakWithEchoPreflight`, `SpeakWithEchoPrompt`, `SpeakWithEchoEndpoints`, `VertexTextSummarizer`, `VertexSpeechSynthesizer`, `SpeakWithEchoDependencies`, `@MainActor SpeakWithEchoCoordinator`, plus the AppKit-free playback seam `SpeakAudioPlaying` (one protocol, with `extension AVAudioPlayer: SpeakAudioPlaying {}`; its requirement signatures must match `AVAudioPlayer`'s, see §6), `SpeakPlaybackPosition`, `@MainActor SpeakPlaybackController` and `SpeakControlsLayout` | Keeps the feature's network/validation seam in one non-AppKit file, mirroring how `GeminiTranscriber.swift` holds a provider seam. The playback seam lives here too so the seek/pause/resume/close logic is unit-testable without a window server |
-| `Sources/superwhisper/UI/SpeakControlsPanel.swift` | `SpeakControlsPanel` (`NSPanel` subclass), `@MainActor SpeakAudioPresenter` (builds the `AVAudioPlayer` and the panel, owns the `AVAudioPlayerDelegate` hook, routes the four buttons into `SpeakPlaybackController`) | AppKit/AVFoundation code belongs with the existing `UI/` files |
+| `Sources/superwhisper/UI/SpeakControlsPanel.swift` | `SpeakControlsPanel` (`NSPanel` subclass), `SpeakPanelConfiguration` (the panel's pinned AppKit configuration — `R8-5`), `@MainActor SpeakAudioPresenter` (builds the `AVAudioPlayer` and the panel, owns the `AVAudioPlayerDelegate` hook, routes the four buttons into `SpeakPlaybackController`) | AppKit/AVFoundation code belongs with the existing `UI/` files; §6's sketch spans both new source files, and the config struct lives here with the panel it configures (`R9-9`) |
 | `Tests/EchoTests/SpeakWithEchoTests.swift` | Default-suite, fully offline tests | Injection idiom mirrors `GeminiTranscriberTests`/`VertexAuthTests` |
 | `Tests/EchoTests/SpeakWithEchoLiveTests.swift` | Env-gated live tests, skipped by default | Keeps the paid-network tests physically separate from the offline suite |
 
@@ -430,7 +482,10 @@ into a shared helper, because that would touch a working, tested path for no beh
 Implementation note (non-normative): the `SpeakAudioPlaying` protocol is a *one-protocol, one-line*
 seam (`extension AVAudioPlayer: SpeakAudioPlaying {}`), not a hierarchy — it exists so the four
 control behaviours and the end-of-track path can be tested offline with a fake player instead of a
-window server. `SpeakAudioPresenter` remains the only type that touches AppKit.
+window server. AppKit stays in `UI/SpeakControlsPanel.swift`: the `SpeakAudioPresenter`, the
+`SpeakControlsPanel` it configures and the `SpeakPanelConfiguration` it reads; `SpeakWithEcho.swift`
+is AppKit-free (its only platform import is AVFoundation, for the one-line `AVAudioPlayer`
+conformance) (`R9-9`).
 
 ### 3.4 Boundaries
 
@@ -616,7 +671,9 @@ existing diagnostics log — that is the only write the feature performs.
 
 - Two Vertex AI `generateContent` calls per invocation, billed to the project in the user's config
   (the price of `DEC-025`/`INT-006`; disclosed here, not separately approved).
-- One status-line update per stage; one diagnostic log line per stage transition and per failure.
+- One status-line update per stage; one diagnostic log line per stage transition and per failure (the
+  pre-existing status renderer appends its own `runtime_override=Status: …` line for the status update —
+  that renderer line is not a failure line, `R-019`).
 - Audio output through the default output device.
 - No clipboard write, no keystroke synthesis, no TCC prompt, no config write.
 
@@ -979,17 +1036,31 @@ final class EchoAppDelegate: NSObject, NSApplicationDelegate {
 
 **Why the out-parameter is optional (`R8-1`).** A service out-parameter *is* `NSString **`: the caller
 hands in a variable that starts `nil`, and the handler may set it. `AutoreleasingUnsafeMutablePointer<NSString>`
-(non-optional) asserts a non-nil initial pointee the contract never guarantees, and the round-8 reviewer
-measured a deterministic `SIGSEGV` in XCTest's `XCTMemoryChecker` when a runtime-constructed message is
-written through it. My own probe on this machine could not reproduce that crash — seven message
-constructions (`as NSString`, `NSString(string:)`, `NSString(format:)`, `.copy()`, a helper return, the
-general pasteboard, and an out-of-scope message) plus the original two delegate shapes all ran to
-`Executed 1 test, with 0 failures` — so the signature is chosen on the *correctness* argument rather than
-on a reproduced crash: the optional form is the exact translation of `NSString **`, it has the same ObjC
-ABI and the same `speakWithEcho:userData:error:` selector (verified `responds(to:)` true for both), and it
-cannot assume a pointee the caller is not required to provide. Verified with the optional form:
-`var err: NSString?` + `&err` compiles, the empty-selection row reads back `nothing selected`, and the
-oversize row reads back the interpolated `selection too long (11 characters; limit 10)`.
+(non-optional) asserts a non-nil initial pointee the contract never guarantees. Measured on this machine
+under `swiftc -swift-version 6` against the **non-optional** pointee, both caller shapes a test can write
+are unusable:
+
+- `var err: NSString! = nil` + `&err` **compiles** and then traps deterministically as soon as the handler
+  writes through the pointer: `Fatal error: Unexpectedly found nil while implicitly unwrapping an
+  Optional value`, `Trace/BPT trap: 5`, process exit 133 — i.e. `Exited with unexpected signal code 5`,
+  the round-9 reviewer's measurement, reproduced here.
+- `var err: NSString?` + `&err` **does not compile** — `cannot convert value of type
+  'AutoreleasingUnsafeMutablePointer<NSString?>' to expected argument type
+  'AutoreleasingUnsafeMutablePointer<NSString>'` — so §10.1's mandated `var err: NSString?` + `&err`
+  idiom cannot be written against that signature at all.
+
+The round-8 reviewer additionally measured a deterministic `SIGSEGV` in XCTest's `XCTMemoryChecker` when
+a runtime-constructed message is written through the non-optional pointee; my own seven-message probe
+(`as NSString`, `NSString(string:)`, `NSString(format:)`, `.copy()`, a helper return, the general
+pasteboard, an out-of-scope message, plus the original two delegate shapes) did not hit *that* crash, so
+the reproduced defect is the caller shape above (`R9-7`). The **optional pointee removes the trap**: it is
+the exact translation of `NSString **`, it has the same ObjC ABI and the same
+`speakWithEcho:userData:error:` selector (verified `responds(to:)` true for both pointee types), it cannot
+assume a pointee the caller is not required to provide, and both the `var err: NSString?` and
+`var err: NSString!` callers compile and run against it. Verified with the optional form:
+`var err: NSString?` + `&err` compiles and reads back `handler message`; the empty-selection row reads
+back `nothing selected`; and the oversize row reads back the interpolated
+`selection too long (11 characters; limit 10)`.
 
 Note on language mode (both verified by compiling under `swiftc 6.2.3 -swift-version 6`, the mode this
 package builds in): the `@discardableResult func play() -> Bool` requirement is required for the
@@ -1124,6 +1195,13 @@ appends are absorbed by `G-10`'s filtered `log_lines=` comparison (which is why 
 from the isolation diff), and `G-3`'s pass criteria are the XCTest summary/exit code, so those printed
 provider errors neither fail nor flatter the gate.
 
+**Log-derived claims are scoped to this run.** Any claim read out of `~/logs/echo_diagnostics.log` is
+scoped to this run's own window or to this run's own markers (capture the line count or a marker line
+before the step and read only what was appended after it); pre-existing `speak_*` lines written by an
+unrelated process are **not** evidence for this run and cannot be allowed to satisfy any assertion.
+That is also why `G-10` filters the `log_lines=` field out of the isolation diff entirely: a line count is
+a disclosure, never evidence of this feature's behaviour.
+
 ### 10.1 Default suite — `Tests/EchoTests/SpeakWithEchoTests.swift`
 
 | Test | Covers | Assertions |
@@ -1192,12 +1270,15 @@ suite, and no gate pretends otherwise:
 | `R-010`'s "frontmost application unchanged" | Needs a real window server and a second application | Manual M-7 step 6 (warm case); `UC-18`/`N-13` for the cold case |
 | The `audioPlayerDidFinishPlaying` foreign-player guard (`guard player === self.player`, `R6-6`) | Needs a real delegate callback delivered for a player that is no longer current, i.e. a window server and two players | Residual manual: M-7 step 5 covers the single-player end-of-track path, and the guard is a one-line identity check whose absence would show up as a second dismissal (`R8-11`) |
 | `ASM-S1`'s substantive claim (what the model returns for short input) | Needs a paid model call | Env-gated `ECHO_LIVE_SPEAK_SHORT=1` (§10.2) plus the in-product observation in M-7 step 8 |
+| `R-002`'s no-trigger scope (no hotkey, no media-key command handler, no global event tap, no TCC permission beyond dictation's) | A negative source claim has no runtime observable inside an offline XCTest process; the executable form is a scan of the shipped sources | §12 `G-9`'s forbidden-symbol scan over the two new source files — `MPRemoteCommandCenter`, `addGlobalMonitorForEvents`, `CGEventTap`, `AXIsProcessTrusted` (`R9-4`) |
 
 ### 10.2 Env-gated live tests — `Tests/EchoTests/SpeakWithEchoLiveTests.swift`
 
 Skipped by default via `try XCTSkipUnless(ProcessInfo.processInfo.environment["ECHO_LIVE_SPEAK"] == "1")`.
-These make **paid** Vertex calls and require explicit human authorisation (see §11 M-7); they must
-never run as part of the default gate.
+These make **paid** Vertex calls, billed to the project in the live config. **Human authorisation for this
+run was granted** (explicit yes, no cap), so §11 M-7 and `G-LIVE` are executed in this run — but the gate
+is unchanged: the tests still run only when `ECHO_LIVE_SPEAK=1` is set explicitly, and they are still
+outside the default gate set, so they must never run as part of `swift test` or of `G-1`…`G-11`.
 
 | Test | Gate | Assertions |
 |---|---|---|
@@ -1219,10 +1300,12 @@ values.
 ## 11. Manual verification checklist
 
 Run everything from `worktree_root`. **All M-blocks share one shell session** (they define and reuse
-`SCRATCH`, `SCRATCH_B`, `LSR`, `EVID`, `SERVICE_TOOL` — see the setup block below); if a session is lost,
+`SCRATCH`, `SCRATCH_B`, `LSR`, `PBS`, `EVID` — see the setup block below); if a session is lost,
 re-run the setup block first. Steps **M-1…M-6 make no Vertex call at all**; **M-7 is the only step that
-spends money** (two paid Vertex calls per invocation) and it runs only with the human's explicit
-go-ahead; **M-8 is cleanup and isolation re-check and is the last step** — it deletes the scratch install,
+spends money** (two paid Vertex calls per invocation), and its Vertex calls are **authorised for this
+run** (explicit human yes; billed to the project in the live config, with no cap), so M-7 and `G-LIVE`
+are executed — the step is still written so a re-run without authorisation can skip it, and M-8 runs
+either way; **M-8 is cleanup and isolation re-check and is the last step** — it deletes the scratch install,
 bundle, probe and release artifacts created by M-2/M-3/M-5/M-6/M-7 (plus the live test's audition WAV), so
 running it earlier invalidates them.
 
@@ -1243,7 +1326,14 @@ PBS=/System/Library/CoreServices/pbs                    # documented debug tool;
 ```
 
 **M-1 Pre-flight isolation evidence.** Capture it to a file, because `G-10` diffs this capture against
-the post-`M-8` one (the changing log-line count is isolated on its own line so it can be filtered):
+the post-`M-8` one (the changing log-line count is isolated on its own line so it can be filtered, and the
+`probe_service_ids=` field is a **baseline** measured as a delta — `R9-1` — not an invariant to be
+diffed). M-1 is the first step of the checklist phase, so this is the Launch Services baseline taken
+**before any bundle of this run is registered**, and `G-10`/M-8 measure their residue against it. If
+`$EVID/m1-isolation.txt` already exists from an earlier revision without the `probe_service_ids=` field,
+re-run this block **before** M-5/M-6/M-7 register anything and keep the new capture as the baseline: a
+capture taken after this run has registered a bundle is not a baseline, and re-baselining over this run's
+own residue would make the delta assertion vacuous.
 
 ```bash
 {
@@ -1251,6 +1341,13 @@ the post-`M-8` one (the changing log-line count is isolated on its own line so i
   echo "app_identity=$(codesign -dv "$HOME/Applications/Echo.app" 2>&1 | grep -E 'Identifier|TeamIdentifier' | tr '\n' ' ')"
   echo "app_plist_hash=$(shasum -a 256 "$HOME/Applications/Echo.app/Contents/Info.plist")"
   echo "app_registered_path=$("$LSR" -dump 2>/dev/null | grep -c "path: *$HOME/Applications/Echo.app")"
+  # R9-1 baseline: how many Launch Services service records already match this run's probe services
+  # BEFORE anything is registered. A record can outlive its bundle and cannot always be removed
+  # (measured: `lsregister -u` on a deleted bundle fails `-10814` on some systems and the record survives
+  # `pbs -update`), so residue is asserted as a delta against this number, never against zero. Whatever
+  # this baseline counts — including a record belonging to another process — is baseline, not this run's
+  # residue, and must be left alone.
+  echo "probe_service_ids=$("$LSR" -dump 2>/dev/null | grep -c -E 'service id:.*(Speak with Echo|Echo Services Probe)')"
   echo "log_lines=$(wc -l < "$HOME/logs/echo_diagnostics.log" | tr -d ' ')"
 } | tee "$EVID/m1-isolation.txt"
 ```
@@ -1523,9 +1620,15 @@ pkill -f "$SCRATCH_B/ProbeProvider.app/Contents/MacOS" || true
 rm -rf "$SCRATCH_B/ProbeProvider.app" "$SCRATCH_B/provider.swift" "$SCRATCH_B/caller.swift" "$SCRATCH_B/provider.log"
 ```
 
-**M-7 Human-visible acceptance walkthrough — the only paid step; requires explicit human authorisation
-for Vertex calls** (two calls per invocation, billed to the project named in the live config). Skip this
-entire step if authorisation has not been given; M-8 still runs.
+**M-7 Human-visible acceptance walkthrough — the only paid step.** Two Vertex calls per invocation, billed
+to the project named in the live config. **Human authorisation for this run was granted in advance**
+(explicit yes; no cap), so this step and `G-LIVE` are executed in this run; the step stays written so a
+re-run without authorisation can skip it, and M-8 runs either way.
+
+**Log scoping for every observation in this step.** Any line read out of
+`~/logs/echo_diagnostics.log` is scoped to this run's own window — capture `wc -l` (or a marker line)
+before the invocation and read only what was appended after it. Pre-existing `speak_*` lines written by an
+unrelated process are not evidence for this run and cannot satisfy step 4's busy-line expectation.
 
 0. **Preconditions and priming.** The scratch bundle deliberately keeps `CFBundleName == NSPortName ==
    Echo` (`R5-12`), so it shares a port name with the human's install: confirm the human's app is **not
@@ -1550,7 +1653,9 @@ entire step if authorisation has not been given; M-8 still runs.
    (a) While the first invocation is still summarizing/generating (a few seconds — the panel has not
    appeared yet), invoke the Service again from the same selection. (b) Then, **while the audio is
    audibly playing**, invoke it a third time. In both windows expect **no second panel**, no interruption
-   of the audio already playing, a busy line in Echo's diagnostics log and on its status line, and
+   of the audio already playing, a busy line **appended to Echo's diagnostics log during this run's window
+   (count the lines before the invocation and read only the new ones — see the log-scoping rule above)**
+   and the same busy text on Echo's status line, and
    (optionally) the rejection text on the process console — the `error` pointer is console-logged,
    **not** alerted, so do not wait for a dialog (`R-019`, `SD-012`; measured). Window (b) is what
    `R-020`'s busy lifetime exists for (`R5-1`); record both observations.
@@ -1577,8 +1682,8 @@ entire step if authorisation has not been given; M-8 still runs.
    `SD-007` (not a new mode).
 9. Sign-off: the summary is intelligible and faithful at ~⅓ length; the voice is acceptable; the four
    controls are the only controls. Record the project/location/model ids and the call durations (never
-   tokens or credential values). With authorisation, optionally run the live test class (§10.2) and
-   audition the WAV it prints.
+   tokens or credential values). Run the live test class (§10.2) — authorised for this run — and audition
+   the WAV it prints.
 
 **M-8 Cleanup and isolation re-check — the last step; `G-10` is evaluated here.**
 
@@ -1591,10 +1696,64 @@ entire step if authorisation has not been given; M-8 still runs.
   rm -f "${TMPDIR:-/tmp}"/echo-speak-live-*.wav        # the live test's audition artifact (R6-13)
   rm -rf "$PWD/.build/hai-speak-scratch" dist/Echo.app dist/dmg-staging "dist/Echo-0.0.0-speakscratch.dmg"
   # positive residue assertions: cleanup that cannot fail is not cleanup
-  test "$("$LSR" -dump | grep -c -E 'service id:.*(Speak with Echo|Echo Services Probe)')" -eq 0
+  # R9-1: Launch Services residue is a DELTA against the M-1 baseline, not zero. A matching record can
+  # outlive its bundle and `lsregister -u` cannot always remove it (measured: `-10814` on some systems,
+  # with the record surviving `pbs -update`), and a record that was already there at M-1 — whoever it
+  # belongs to — is baseline, not this run's residue, and must be left alone.
+  BASE=$(sed -nE 's/^probe_service_ids=([0-9]+)$/\1/p' "$EVID/m1-isolation.txt")
+  test -n "$BASE"
+  CUR=$("$LSR" -dump | grep -c -E 'service id:.*(Speak with Echo|Echo Services Probe)' || true)
+  echo "probe_service_ids: baseline=$BASE after_cleanup=$CUR"
+  test "$CUR" -le "$BASE"
   test -z "$(ls "${TMPDIR:-/tmp}"/echo-speak-live-*.wav 2>/dev/null || true)"
   test ! -e "$PWD/.build/hai-speak-scratch"
   test ! -e dist/Echo.app
+)
+```
+
+**If `test "$CUR" -le "$BASE"` fails** (the count *increased*), this run left a Launch Services record
+behind: run the documented purge step below, then re-run M-8's block (it is idempotent) and only then
+re-capture the snapshot — `G-10` asserts the same delta and would otherwise be red for the same reason.
+The purge exists because a record whose bundle is gone cannot always be unregistered directly (measured:
+`lsregister -u <path>` → `failed to scan …: -10814` on some systems, the record surviving `pbs -update`),
+so a bundle has to be recreated at the path Launch Services recorded before `-u` can remove the record.
+It is scoped to the paths this run itself registers — measured: a `service id:` record in
+`lsregister -dump` carries no `path:` line of its own (the path lives on the separate bundle record), so
+the two paths this run registers under its own scratch root are used directly instead of being parsed out
+of the dump; a matching record whose path is **not** under this
+run's scratch root is not this run's residue, is left alone, and is recorded and escalated instead.
+
+```bash
+( set -e
+  PAT='service id:.*(Speak with Echo|Echo Services Probe)'
+  BASE=$(sed -nE 's/^probe_service_ids=([0-9]+)$/\1/p' "$EVID/m1-isolation.txt")
+  test -n "$BASE"
+  # every bundle this run registers lives under its own scratch root, so those are the only paths this
+  # purge may touch
+  for B in "$SCRATCH_B/EchoSpeakScratch.app" "$SCRATCH_B/ProbeProvider.app"; do
+    if [ -e "$B" ]; then
+      "$LSR" -u "$B" || true                       # still on disk: the normal unregister
+    else
+      # recreate a minimal bundle at the recorded path, re-register it, then unregister the path
+      mkdir -p "$B/Contents/MacOS"
+      printf '%s\n' \
+        '<?xml version="1.0" encoding="UTF-8"?>' \
+        '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">' \
+        '<plist version="1.0"><dict>' \
+        '  <key>CFBundleExecutable</key><string>PurgeOnly</string>' \
+        '  <key>CFBundleIdentifier</key><string>com.echo.app.speakpurge</string>' \
+        '  <key>CFBundlePackageType</key><string>APPL</string>' \
+        '</dict></plist>' > "$B/Contents/Info.plist"
+      printf 'int main(void){return 0;}\n' > "$SCRATCH_B/purge.c"
+      cc -o "$B/Contents/MacOS/PurgeOnly" "$SCRATCH_B/purge.c"
+      "$LSR" -f "$B"
+      "$LSR" -u "$B"
+      rm -rf "$B"
+    fi
+  done
+  CUR=$("$LSR" -dump | grep -c -E "$PAT" || true)
+  echo "probe_service_ids: baseline=$BASE after_purge=$CUR"
+  test "$CUR" -le "$BASE"     # still failing ⇒ the residue is not this run's: stop and escalate
 )
 ```
 
@@ -1605,16 +1764,22 @@ Then **re-capture the isolation evidence** in the same format, so `G-10` can dif
   echo "app_identity=$(codesign -dv "$HOME/Applications/Echo.app" 2>&1 | grep -E 'Identifier|TeamIdentifier' | tr '\n' ' ')"
   echo "app_plist_hash=$(shasum -a 256 "$HOME/Applications/Echo.app/Contents/Info.plist")"
   echo "app_registered_path=$("$LSR" -dump 2>/dev/null | grep -c "path: *$HOME/Applications/Echo.app")"
+  echo "probe_service_ids=$("$LSR" -dump 2>/dev/null | grep -c -E 'service id:.*(Speak with Echo|Echo Services Probe)')"
   echo "log_lines=$(wc -l < "$HOME/logs/echo_diagnostics.log" | tr -d ' ')"
 } | tee "$EVID/m8-isolation.txt"
 ```
 
 Then repeat M-1 and confirm: `config.json` hash **byte-identical**, `codesign -dv` identifier/team and
-the installed app's `Info.plist` hash **unchanged**, and the new
+the installed app's `Info.plist` hash **unchanged**, the Launch Services probe-service-id count **not
+increased** over the M-1 baseline (equality is the expected case; whatever the baseline counted — a
+record belonging to another process included — is baseline and stays), and the new
 `~/logs/echo_diagnostics.log` lines are only the expected ones (a scratch bundle appends to the
-human's live log — that append is the evidence the flow ran, and it is disclosed, not hidden; M-7 was
-skipped entirely if authorisation was not given, in which case no new lines should be attributable to a
-Vertex call). Evidence transcripts for this run go under `logs/hai-build-loop/` in the worktree, not
+human's live log — that append is the evidence the flow ran, and it is disclosed, not hidden). Log lines
+are read **in this run's window** (the log-scoping rule in M-7 and §10.1): lines written by an unrelated
+process are not evidence for this run and cannot substitute for this run's own markers. M-7 **was**
+executed in this run (authorisation was granted), so lines attributable to its Vertex calls are expected;
+for a re-run that skips M-7, no new lines should be attributable to a Vertex call. Evidence transcripts
+for this run go under `logs/hai-build-loop/` in the worktree, not
 into the human's log.
 
 ---
@@ -1622,9 +1787,11 @@ into the human's log.
 ## 12. Done gates
 
 Objective, ordered, executable from `worktree_root`. G-1…G-11 are the default gate set. G-LIVE is separate
-and requires explicit human authorisation. Gates never touch `~/Applications/Echo.app`,
-`~/Library/Application Support/Echo/config.json`, the M-2 bundle, or any `source_root` path.
-`EVID=logs/hai-build-loop` (gitignored) holds the captured evidence; create it first:
+and outside that set: human authorisation for this run's live Vertex calls **was granted** (explicit yes,
+no cap, billed to the project in the live config), so G-LIVE is executed in this run — it stays reachable
+only by setting `ECHO_LIVE_SPEAK=1` explicitly, and nothing in G-1…G-11 sets it. Gates never touch
+`~/Applications/Echo.app`, `~/Library/Application Support/Echo/config.json`, the M-2 bundle, or any
+`source_root` path. `EVID=logs/hai-build-loop` (gitignored) holds the captured evidence; create it first:
 `mkdir -p "$EVID"`.
 
 **Every block below is self-checking, and that is a requirement of the block, not a style note.** A bare
@@ -1651,7 +1818,7 @@ this spec was executed against a bad input and shown to fail.
 3. Gates that read those artifacts — **before M-8**: **G-6, G-7** (M-2's plist, M-3's `dist/Echo.app`) and
    **G-11** (M-5/M-6 evidence).
 4. Hygiene gate on the final tree: **G-8**.
-5. Gated live steps, only with authorisation: **M-7**, then **G-LIVE**.
+5. Live steps, **authorised for this run** (still gated behind `ECHO_LIVE_SPEAK=1`): **M-7**, then **G-LIVE**.
 6. Cleanup, last: **M-8** — then **G-10** (it re-reads the M-1 hashes after M-8).
 
 1. **G-1 Branch and base** (self-checking like every other block — `R8-3`; two bare commands would let a
@@ -1806,10 +1973,13 @@ this spec was executed against a bad input and shown to fail.
      git diff --stat -- .                                  # must list every new + modified file
      # attribution-specific forms only: a bare `generated by` false-positives on legitimate prose such as
      # R-001's "the Info.plist generated by scripts/install_app.sh" (R6-3), so the pattern requires an
-     # agent/assistant as the actor. Verified: the benign wording does not match, while
-     # `Co-authored-by: Claude`, `generated by Claude Code`, `AI-generated`, `assisted by an LLM` and
-     # `generated by gpt-5` all do.
-     ATTR=$(git diff -- . ':(exclude)spec.md' ':(exclude).hai' | grep -nEi 'co-authored-by:|generated by (claude|gpt|ai|copilot|an? (ai|llm))|ai-generated|assisted by' || true)
+     # agent/assistant as the actor — and the `assisted by` alternative is qualified the same way (R9-3),
+     # because a bare `assisted by` matched honest prose such as "assisted by hand". Verified:
+     # `Co-authored-by: Claude`, `generated by Claude Code`, `AI-generated`, `assisted by an LLM`,
+     # `assisted by Claude`, `assisted by gpt-4` and `assisted by copilot` all match, while
+     # "assisted by hand", "assisted by a human", "generated by scripts/install_app.sh" and
+     # "generated by hand" do not.
+     ATTR=$(git diff -- . ':(exclude)spec.md' ':(exclude).hai' | grep -nEi 'co-authored-by:|generated by (claude|gpt|ai|copilot|an? (ai|llm))|ai-generated|assisted by (an? )?(ai|llm|claude|gpt|copilot)' || true)
      SECRET=$(git diff -- . ':(exclude)spec.md' ':(exclude).hai' | grep -nE 'AIza[0-9A-Za-z_-]{35}|ya29\.[0-9A-Za-z_-]+|BEGIN [A-Z ]*PRIVATE KEY|"client_secret"[[:space:]]*:[[:space:]]*"[A-Za-z0-9_-]{20,}"' || true)
      git reset -q -- .                                     # always runs, before any assertion can abort
      test -z "$ATTR"                                       # positive form: empty is the good case
@@ -1840,7 +2010,8 @@ this spec was executed against a bad input and shown to fail.
    their status instead of aborting, and always execute `git reset -q -- .` afterwards — a leftover
    intent-to-add entry would make G-3's `git diff --name-only HEAD -- Tests/EchoTests` list the new test
    files. Gates are run in order, and G-8 ends with the reset.
-9. **G-9 The feature writes nothing** (`N-9`, `N-12`, `SD-004`, `SD-009`):
+9. **G-9 The feature writes nothing and adds no trigger path** (`N-9`, `N-12`, `SD-004`, `SD-009`,
+   and `R-002`'s no-hotkey/no-media-key/no-event-tap/no-new-TCC scope — `R9-4`):
    ```bash
    ( set -e
      test -f Sources/superwhisper/SpeakWithEcho.swift
@@ -1848,41 +2019,69 @@ this spec was executed against a bad input and shown to fail.
      FORBIDDEN=$(grep -nE 'AppConfig\.save|createFile|write\(to:|FileManager\.default\.removeItem' \
        Sources/superwhisper/SpeakWithEcho.swift Sources/superwhisper/UI/SpeakControlsPanel.swift || true)
      test -z "$FORBIDDEN"
+     # R-002 / R9-4: no hotkey, media-key handler, global event tap, or new TCC gate may appear in the two
+     # new files. This is the only executable form of that negative scope claim: a scope violation
+     # introduced here would otherwise pass every other gate.
+     TRIGGER=$(grep -nE 'MPRemoteCommandCenter|addGlobalMonitorForEvents|CGEventTap|AXIsProcessTrusted' \
+       Sources/superwhisper/SpeakWithEcho.swift Sources/superwhisper/UI/SpeakControlsPanel.swift || true)
+     test -z "$TRIGGER"
    )
    ```
-   The two `test -f` guards keep a missing file from passing the scan by accident, and the positive
-   `test -z` form is what makes the "writes nothing" claim able to fail.
+   The two `test -f` guards keep a missing file from passing either scan by accident, and the positive
+   `test -z` forms are what make the "writes nothing" and "adds no trigger" claims able to fail. `R-002`
+   is a negative claim about scope, so its executable form is this source scan rather than a runtime
+   assertion (mirrored in §2.2 and §10.1's residual table).
 10. **G-10 Isolation evidence — evaluated after M-8, the last checklist step.** Executable, not by-eye:
-    it diffs the two captured snapshots (with the legitimately changing log-line count filtered out) and
-    asserts the Launch Services state. Measured on this machine: the human's bundle is still registered
-    at its own path (`path: /Users/<user>/Applications/Echo.app`), and no probe service id remains.
+    it diffs the two captured snapshots (with the legitimately changing log-line count and the
+    baseline-relative `probe_service_ids=` field filtered out) and asserts the Launch Services state as a
+    **delta against the M-1 baseline**, never against zero (`R9-1`). Measured on this machine: the human's
+    bundle is still registered at its own path (`path: /Users/<user>/Applications/Echo.app`), and the
+    matching-probe-service-id count is unchanged from the baseline.
     ```bash
     ( set -e
       EVID=logs/hai-build-loop; mkdir -p "$EVID"
       test -f "$EVID/m1-isolation.txt"
       test -f "$EVID/m8-isolation.txt"
-      diff <(grep -v '^log_lines=' "$EVID/m1-isolation.txt") <(grep -v '^log_lines=' "$EVID/m8-isolation.txt")
+      # log_lines= grows legitimately; probe_service_ids= is a baseline whose *delta* is asserted below,
+      # so neither is part of the "nothing else changed" diff (R9-1)
+      diff <(grep -vE '^(log_lines|probe_service_ids)=' "$EVID/m1-isolation.txt") \
+           <(grep -vE '^(log_lines|probe_service_ids)=' "$EVID/m8-isolation.txt")
       grep -qE '^config_hash=[0-9a-f]{64}  ' "$EVID/m8-isolation.txt"   # shape, not just a present key (R6-7)
       grep -qE '^app_plist_hash=[0-9a-f]{64}  ' "$EVID/m8-isolation.txt"
       grep -qE '^app_identity=.*Identifier=' "$EVID/m8-isolation.txt"
       grep -qE '^app_registered_path=[1-9]' "$EVID/m8-isolation.txt"    # still registered at its own path
       test "$(grep -c 'log_lines=' "$EVID/m8-isolation.txt")" -eq 1    # only the log grew, on one line
+      # R9-1: the baseline field must exist in both snapshots and the count must not have INCREASED.
+      # Zero is not the assertion: a matching record can predate this run (or outlive its bundle), and
+      # such a record — whoever it belongs to — is baseline, not this run's residue.
+      test "$(grep -cE '^probe_service_ids=[0-9]+$' "$EVID/m1-isolation.txt")" -eq 1
+      test "$(grep -cE '^probe_service_ids=[0-9]+$' "$EVID/m8-isolation.txt")" -eq 1
+      BASE=$(sed -nE 's/^probe_service_ids=([0-9]+)$/\1/p' "$EVID/m1-isolation.txt")
+      AFTER=$(sed -nE 's/^probe_service_ids=([0-9]+)$/\1/p' "$EVID/m8-isolation.txt")
+      test -n "$BASE"
+      test -n "$AFTER"
       LSR=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
-      test "$("$LSR" -dump | grep -c -E 'service id:.*(Speak with Echo|Echo Services Probe)')" -eq 0
+      LIVE=$("$LSR" -dump | grep -c -E 'service id:.*(Speak with Echo|Echo Services Probe)' || true)
+      echo "probe_service_ids: baseline=$BASE snapshot=$AFTER live=$LIVE"
+      test "$AFTER" -le "$BASE"
+      test "$LIVE" -le "$BASE"
       test "$("$LSR" -dump | grep -c "path: *$HOME/Applications/Echo.app")" -ge 1
     )
     ```
     Together those assertions are the executable form of "the human's install was never touched": its
     config hash, signature identity, `Info.plist` hash and registered path are identical before and
-    after, the only permitted difference is the appended diagnostics line count, and no scratch service
-    registration survives.
+    after, the only permitted difference is the appended diagnostics line count, and no **new** scratch
+    service registration survives. The `log_lines=` field is filtered out and is not evidence for
+    anything: it is a disclosure, and any log-derived claim is read in this run's own window (§10.1,
+    M-7) — pre-existing `speak_*` lines from an unrelated process can neither satisfy nor fail this
+    gate.
 11. **G-11 Services contract observed, not assumed** (M-5 + M-6 evidence, plus the handler tests):
     ```bash
     ( set -e
       EVID=logs/hai-build-loop; mkdir -p "$EVID"
       test -f "$EVID/m5-lsregister.txt"
       test -f "$EVID/m6-delivery.txt"
-      grep -qE 'message: +speakWithEcho' "$EVID/m5-lsregister.txt"
+      grep -qE 'message: +speakWithEcho[[:space:]]*$' "$EVID/m5-lsregister.txt"   # line-anchored (R9-6), as M-5's own greps are
       grep -qE 'send types:.*public\.utf8-plain-text' "$EVID/m5-lsregister.txt"
       grep -q 'probe_caller_delivered=true' "$EVID/m6-delivery.txt"
       grep -qE 'probe_provider_received length=[0-9]+' "$EVID/m6-delivery.txt"
@@ -1905,17 +2104,18 @@ this spec was executed against a bad input and shown to fail.
     `--filter` exits 0 and prints `Executed 0 tests, with 0 failures` (measured). This covers `R-001`'s
     registration inside the app and the plist/delivery contract outside it, plus `R-019`'s error
     out-parameter and the measured fact that it is console-logged rather than alerted. The live
-    walkthrough's M-7 step 4 adds the real-app observation of that channel when authorisation is given.
-12. **G-LIVE (opt-in, not part of the default gate set; requires explicit human authorisation for paid
-    Vertex calls).** Positive counts, so a renamed live class cannot let the paid gate "pass" without
-    running anything (`R8-9`):
+    walkthrough's M-7 step 4 adds the real-app observation of that channel; M-7 was executed in this run
+    (authorisation was granted), so that observation is part of this run's evidence.
+12. **G-LIVE (opt-in, outside the default gate set; human authorisation for this run's paid Vertex calls
+    was granted — the gate still runs only when `ECHO_LIVE_SPEAK=1` is set explicitly).** Positive counts,
+    so a renamed live class cannot let the paid gate "pass" without running anything (`R8-9`):
     ```bash
     ( set -e
       EVID=logs/hai-build-loop; mkdir -p "$EVID"
       # without the gate: the three live tests must be present and skipped, not silently absent
       swift test --filter 'EchoTests.SpeakWithEchoLiveTests' 2>&1 | tee "$EVID/glive-ungated.log" >/dev/null
       test "$(grep -cE "Test Case '.*' skipped" "$EVID/glive-ungated.log")" -eq 3
-      # with authorisation: three executed live tests, zero failures
+      # with this run's authorisation and the gate set explicitly: three executed live tests, zero failures
       ECHO_LIVE_SPEAK=1 swift test --filter 'EchoTests.SpeakWithEchoLiveTests' 2>&1 | tee "$EVID/glive.log" >/dev/null
       test "${PIPESTATUS[0]}" -eq 0
       LIVE=$(grep -oE 'Executed [0-9]+ tests?, with( [0-9]+ tests skipped and)? [0-9]+ failures' "$EVID/glive.log" | tail -1); echo "$LIVE"
