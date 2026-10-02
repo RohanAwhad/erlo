@@ -30,6 +30,12 @@ Two transcription providers, chosen from a dropdown in the app window:
 - **Gemini (Vertex AI)** — uses your Google Application Default Credentials
   (ADC); no API key is stored in Echo.
 
+Echo also reads a selection aloud: select text in another app and choose
+**Services ▸ Speak with Echo** to hear an executive summary of it (raw
+selection in, audio out, nothing on screen). Both the summary and the speech go
+through Gemini on Vertex AI, so this trigger needs `gemini_project` plus ADC —
+it does not use the OpenAI key and adds no new macOS permission.
+
 Zero third-party SwiftPM dependencies; everything (HTTP, multipart, OAuth
 refresh, hotkey capture, text injection) is hand-rolled on Foundation/AppKit.
 
@@ -49,9 +55,11 @@ Sources/superwhisper/
   VertexAuth.swift           VertexTokenProvider (ADC OAuth token minting + cache)
   Logging.swift              EchoLogger -> ~/logs/echo_diagnostics.log
   ShellEnvSeed.swift         first-run config seeding from shell profiles
+  SpeakWithEcho.swift        Services feature: pre-flight, Vertex summary + TTS clients, playback seam, coordinator
+  UI/SpeakControlsPanel.swift     Speak with Echo controls panel + presenter (non-activating, floating)
   UI/EchoWindowController.swift   window, provider dropdown, per-provider config fields, buttons
   UI/EchoMainMenu.swift      app + Edit menu (so Cmd+V works)
-Tests/EchoTests/             85 tests (behavior, config, auth, seeding, transcribers)
+Tests/EchoTests/             141 tests (behavior, config, auth, seeding, transcribers, speak-with-echo)
 scripts/install_app.sh       builds + signs + installs ~/Applications/Echo.app
 scripts/package_release.sh   builds the distributable DMG (dist/Echo-<version>.dmg)
 ```

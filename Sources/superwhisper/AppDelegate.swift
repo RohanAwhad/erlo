@@ -10,6 +10,32 @@ final class EchoAppDelegate: NSObject, NSApplicationDelegate {
     private var windowController: EchoWindowController?
     private let store = AppStore()
 
+    private let speakPresenter: SpeakAudioPresenter
+
+    /// The live wiring installs this delegate's existing runtime-override path as the
+    /// coordinator's status line, so every stage and every failure updates Echo's status
+    /// without the handler writing either channel itself.
+    private lazy var speakCoordinator = SpeakWithEchoCoordinator(
+        presenter: speakPresenter,
+        onStatus: { [weak self] status in
+            self?.refreshState(runtimeOverride: status)
+        }
+    )
+
+    /// Production wiring: one presenter and one coordinator for the process.
+    override init() {
+        self.speakPresenter = SpeakAudioPresenter()
+        super.init()
+    }
+
+    /// Test-only seam (internal, not public API): lets a test inject a coordinator built
+    /// on stub dependencies, so "pre-flight rejected ⇒ nothing started" is observable.
+    init(speakCoordinator: SpeakWithEchoCoordinator, presenter: SpeakAudioPresenter) {
+        self.speakPresenter = presenter
+        super.init()
+        self.speakCoordinator = speakCoordinator
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         let windowController = EchoWindowController()
         windowController.onSaveAPIKey = { [weak self] apiKey in
@@ -76,7 +102,37 @@ final class EchoAppDelegate: NSObject, NSApplicationDelegate {
         EchoLogger.log("echo launch; log_path=\(EchoLogger.logFileURL.path)")
         dispatch(.diagnosticsUpdated("Diagnostics log: \(EchoLogger.logFileURL.path)"))
 
+        registerServicesProvider()
+
         refreshState()
+    }
+
+    /// Publishes this process as the provider for the `NSServices` entry declared in the
+    /// Info.plist. Separate from `applicationDidFinishLaunching` so a test can drive it
+    /// directly.
+    func registerServicesProvider() {
+        NSApp.servicesProvider = self
+    }
+
+    /// The macOS Services entry point (`NSServices.NSMessage` = `speakWithEcho`). The
+    /// pasteboard is read synchronously, before returning, and the selection is handed
+    /// straight to the coordinator — which owns the whole pre-flight and has already
+    /// written the single log line and the single status for a rejection by the time it
+    /// returns `.failure`. Apple console-logs a service's `error` out-parameter rather
+    /// than alerting it, so it is set here and not relied on as a visible channel.
+    @objc func speakWithEcho(
+        _ pboard: NSPasteboard,
+        userData: String,
+        error: AutoreleasingUnsafeMutablePointer<NSString?>
+    ) {
+        let selection = pboard.string(forType: .string) ?? ""
+
+        switch speakCoordinator.start(selection: selection) {
+        case .success:
+            return
+        case let .failure(failure):
+            error.pointee = failure.shortReason as NSString
+        }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {

@@ -13,6 +13,8 @@ Minimal macOS hold-to-talk transcription tool in Swift:
   - **OpenAI** — uses an API key entered in the UI (`NSSecureTextField`).
   - **Gemini (Vertex AI)** — uses your `gcloud` Application Default Credentials; no key needed.
 - Diagnostics button runs environment checks and writes logs to `~/logs/echo_diagnostics.log`.
+- **Speak with Echo**: select text in another app and choose `Services ▸ Speak with Echo`
+  to hear an executive summary of that selection (audio only).
 
 ## Transcription providers
 
@@ -44,6 +46,23 @@ Config keys (all optional, with defaults):
 - macOS 13+ on Apple Silicon (release builds).
 - Swift 6.2+ toolchain only if building from source
   ([docs/SETUP.md](docs/SETUP.md) §4).
+
+## Speak with Echo (macOS Services)
+
+Select text anywhere, then `Services ▸ Speak with Echo` (right-click the selection, or the
+app menu). Echo speaks an executive summary of roughly one third of the selection through
+the default output device.
+
+- Needs the **Gemini/Vertex** path: a non-empty `gemini_project` plus Application Default
+  Credentials (see above). It does not use the OpenAI key, and it adds no new macOS
+  permission — the trigger is the Services item, not a hotkey.
+- The floating panel offers **Pause/Resume**, **Back 10s**, **Forward 10s** and **Close**.
+  It stays usable while another app is frontmost, and clicking it does not activate Echo.
+- Audio only: no transcript, no summary text on screen, one fixed voice and no voice picker.
+- Rejections — nothing selected, a selection over 100 000 characters, no `gemini_project`,
+  or a run already in progress — are reported on Echo's status line and in
+  `~/logs/echo_diagnostics.log`. There is no dialog: macOS console-logs the Services error
+  string rather than alerting it.
 
 ## Install as app (Spotlight + optional auto-start)
 

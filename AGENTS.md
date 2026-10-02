@@ -19,11 +19,13 @@
   - `VertexAuth.swift` — `VertexTokenProvider` (ADC OAuth token minting + cache)
   - `ShellEnvSeed.swift` — first-run config seeding from shell profiles
   - `Logging.swift`
+  - `SpeakWithEcho.swift` — "Speak with Echo": selection validation/pre-flight, the Vertex summary + TTS clients, the AppKit-free playback seam (`SpeakPlaybackController`, `SpeakControlsLayout`) and `SpeakWithEchoCoordinator`
+  - `UI/SpeakControlsPanel.swift` — `SpeakControlsPanel`, `SpeakPanelConfiguration`, `SpeakAudioPresenter` (the four controls' panel)
   - `UI/EchoWindowController.swift`, `UI/EchoMainMenu.swift`
 - Installer script: `scripts/install_app.sh`; release packaging: `scripts/package_release.sh` (`dist/Echo-<version>.dmg`).
 - Runtime config path: `~/Library/Application Support/Echo/config.json`.
 - Diagnostics log path: `~/logs/echo_diagnostics.log`.
-- Test status: `Tests/EchoTests` (85 tests) — run with `swift test`.
+- Test status: `Tests/EchoTests` (141 tests: 85 pre-existing + 53 offline Speak with Echo + 3 `ECHO_LIVE_SPEAK=1`-gated live cases that are skipped by default) — run with `swift test`.
 - CI status: no `.github/workflows/` files checked in.
 - Setup & orientation (install, permissions, credentials for both providers): `docs/SETUP.md`.
 - Permission troubleshooting: `docs/troubleshooting-permissions.md`.

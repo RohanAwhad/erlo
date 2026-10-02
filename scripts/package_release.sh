@@ -66,6 +66,25 @@ cat > "$APP_DIR/Contents/Info.plist" <<EOF
   <string>13.0</string>
   <key>NSMicrophoneUsageDescription</key>
   <string>Echo needs microphone access for hold-to-talk transcription.</string>
+  <key>NSServices</key>
+  <array>
+    <dict>
+      <key>NSMenuItem</key>
+      <dict>
+        <key>default</key>
+        <string>Speak with Echo</string>
+      </dict>
+      <key>NSMessage</key>
+      <string>speakWithEcho</string>
+      <key>NSPortName</key>
+      <string>${APP_NAME}</string>
+      <key>NSSendTypes</key>
+      <array>
+        <string>NSStringPboardType</string>
+        <string>public.utf8-plain-text</string>
+      </array>
+    </dict>
+  </array>
 </dict>
 </plist>
 EOF
