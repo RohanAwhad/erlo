@@ -1,0 +1,79 @@
+name: Echo
+
+options:
+  bundleIdPrefix: com.rohanawhad.echo
+  deploymentTarget:
+    iOS: "26.0"
+  createIntermediateGroups: true
+  generateEmptyDirectories: false
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    DEVELOPMENT_TEAM: X4S29CEYYG
+    CODE_SIGN_STYLE: Automatic
+
+targets:
+  Echo:
+    type: application
+    platform: iOS
+    sources:
+      - path: Echo
+    info:
+      path: Echo/Info.plist
+      properties:
+        CFBundleDisplayName: Echo
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        NSMicrophoneUsageDescription: Echo records audio to transcribe your speech.
+        UIBackgroundModes:
+          - audio
+        CFBundleURLTypes:
+          - CFBundleURLName: com.rohanawhad.echo
+            CFBundleURLSchemes:
+              - echo
+    entitlements:
+      path: Echo/Echo.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.rohanawhad.echo
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.rohanawhad.echo
+        TARGETED_DEVICE_FAMILY: "1"
+        CURRENT_PROJECT_VERSION: "1"
+        MARKETING_VERSION: "0.1.0"
+    dependencies:
+      - target: EchoKeyboard
+        embed: true
+        codeSign: true
+
+  EchoKeyboard:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: EchoKeyboard
+    info:
+      path: EchoKeyboard/Info.plist
+      properties:
+        CFBundleDisplayName: Echo
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.keyboard-service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).KeyboardViewController
+          NSExtensionAttributes:
+            IsASCIICapable: true
+            PrefersRightToLeft: false
+            PrimaryLanguage: en-US
+            RequestsOpenAccess: true
+    entitlements:
+      path: EchoKeyboard/EchoKeyboard.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.rohanawhad.echo
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.rohanawhad.echo.keyboard
+        TARGETED_DEVICE_FAMILY: "1"
+        CURRENT_PROJECT_VERSION: "1"
+        MARKETING_VERSION: "0.1.0"

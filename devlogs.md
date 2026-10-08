@@ -286,3 +286,50 @@
 - Bumped release version 0.2.2 -> 0.3.0 (`scripts/package_release.sh` default; `scripts/install_app.sh` bundle 0.3.0/build 5). Speak with Echo is the headline 0.3.0 feature.
 
 Remaining: observed-refresh the HAI Project IR (`project.json`) to record the speech systems now on main.
+
+### Phase: iPhone port — Phase 0 spike (keyboard mic), design A ruled out
+
+- Goal: Echo on iPhone, transcription only (no Speak with Echo), cloud engine (OpenAI `gpt-4o-mini-transcribe`), transcript inserted into whatever text field has focus. Two candidate designs: **A** = the keyboard extension records, transcribes and inserts (one tap); **B** = the containing app records and the keyboard only inserts.
+- **Result: design A is impossible. A keyboard extension can never capture microphone audio.** Apple's [Configuring open access for a custom keyboard](https://developer.apple.com/documentation/uikit/configuring-open-access-for-a-custom-keyboard) lists "No access to microphone and speaker" among the restrictions in force *without* open access, and states that enabling `RequestsOpenAccess` gives the keyboard "all the capabilities in the preceding list" plus an additional set (Location Services, Contacts, **shared container**, server-side keystroke processing, iCloud) — the mic restriction carries forward. Full Access does not unlock it.
+- Measured, three runs, two session categories, on the real device:
+  - **v1** (`.record`/`.measurement`) reported `GATE PASS: 57,356 bytes` — a **false pass**. `xcrun devicectl device copy from` pulled the file off the phone: `audio bytes: 12`, duration `0.021769 sec`, `max_volume: -91.0 dB` (digital silence). The 57,344-byte offset is *reserved container space* — `AVAudioRecorder` preallocates the mdat, so file size reports success even for zero captured audio. **File size is not a valid pass metric.**
+  - **v2** (`.record`, with `isMeteringEnabled` + `currentTime`): `record(): false`, `recorded: 0.00s`.
+  - **v3** (`.playAndRecord`/`.defaultToSpeaker`/`.allowBluetooth`): identical failure.
+- Working iOS scaffold, kept as the base for design B: `ios/project.yml` (XcodeGen 2.46.0) generating `Echo` (app) + `EchoKeyboard` (extension, `com.apple.keyboard-service`, `RequestsOpenAccess: true`), bundle IDs `com.rohanawhad.echo` / `com.rohanawhad.echo.keyboard`, team `X4S29CEYYG` (free Personal Team), deployment target iOS 26.0, device iPhone 13 Pro (`iPhone14,2`) on iOS 26.7.1.
+- Gotchas worth not rediscovering:
+  - `com.echo.app.ios` failed to register — bundle IDs are global; a team-scoped prefix is required.
+  - Free Personal Team needs the dev cert trusted on device: Settings → General → VPN & Device Management → Developer App.
+  - A keyboard extension cannot present a permission prompt, so the containing app must hold any grant first.
+  - Pulling extension/app data off a device without Xcode: `xcrun devicectl device copy from --device <udid> --domain-type appDataContainer --domain-identifier <bundle-id> --source tmp --destination <local-dir>`.
+  - `UIInputViewController.hasFullAccess` reports the Full Access toggle from inside the keyboard.
+- Design B is bounded by the same doc: the extension still cannot record, but **the app and keyboard can share a container** under Full Access, and `textDocumentProxy.insertText` is unaffected. Recording therefore belongs in the containing app, and the keyboard's only job is insertion.
+
+Remaining: pick design B's trigger surface and transcript channel (shared container vs pasteboard) and gate the background-recording question; observed-refresh the HAI Project IR to record the speech systems now on main.
+
+### Phase: iPhone port — Phase 0b spike (App Group + background recording)
+
+- **App Groups DO provision on a free Personal Team.** `ios/project.yml` carries `com.apple.security.application-groups = group.com.rohanawhad.echo` on both targets and builds/signs without complaint (team `X4S29CEYYG`); `codesign -d --entitlements` confirms the key in both the app and the `.appex`. At runtime `FileManager.containerURL(forSecurityApplicationGroupIdentifier:)` returns a real container in both processes. **The app→keyboard channel works, and needs no pasteboard and no paste prompt.**
+- **A background-launched app cannot start microphone capture.** `StartRecordingIntent` (`openAppWhenRun = false`, `UIBackgroundModes: [audio]`) fires correctly from a Shortcut, but the breadcrumb file records the failure precisely:
+  ```
+  state: background
+  group: OK
+  bgTask: started
+  session FAIL: Session activation failed
+  record(): false / recorded: 0.00s / peak: -160.0 dB
+  ```
+  The intent ran, background execution time was granted (`beginBackgroundTask` returned valid), the shared container was reachable — and `AVAudioSession.setActive(true)` was still refused. The `audio` background mode permits *continuing* an already-started recording, not *beginning* one. Read off the device with `xcrun devicectl device copy from --domain-type appGroupDataContainer --domain-identifier group.com.rohanawhad.echo --source last-recording.txt --destination <file>` (note: `--destination` must be a file, not a directory).
+- Getting the intent to compile under Swift 6 needed computed rather than stored statics (`static var title: LocalizedStringResource { … }`); stored `static var` on an `AppIntent` trips "not concurrency-safe … nonisolated global shared mutable state".
+- Net: of the three candidate capture sites, **two are closed** (keyboard extension, background launch) and only a **foreground app** can start capture. Intents, the shared container and insertion all work, so the remaining design question is purely the recording round trip.
+
+### Phase: iPhone port — how the commercial apps do it (research)
+
+- Read the vendors' own docs rather than guessing. **Both market leaders use the architecture the spikes arrived at**: keyboard = trigger + insertion, containing app = the only place capture starts.
+  - **Wispr Flow** ([iOS 26.4 page](https://docs.wisprflow.ai/articles/6269634092-adapting-to-ios-26-4), [keyboard setup](https://docs.wisprflow.ai/articles/7453988911-Set-up-the-Flow-keyboard-on-iPhone)): "in other apps, **the keyboard opens Flow to record**"; "After you tap Start Flow, **Flow brings you back to where you were … with recording already running**"; fallback is "Swipe right across the bottom edge". "Dictation requires both keyboard Full Access and microphone permission."
+  - **Superwhisper** ([iOS 26.4 page](https://superwhisper.com/docs/common-issues/ios-26-keyboard-changes)): "Superwhisper **used to return you to your app** after you started dictation. That behavior is no longer available." They cite FB22247647 for a `hostApplicationBundleID` bug.
+- **A keyboard extension CAN open the containing app.** A device log captured from a commercial app ([write-up](https://dev.to/nr666_dev/an-ios-keyboard-extension-cannot-learn-the-host-apps-bundle-id-the-containing-app-can-4o9a), Sep 2026, iOS 26.5.2) shows their URL: `typeless://main/home?action=onStartVoiceRecording&hostAppBundleId=com.getupnote.ios`. So `extensionContext.open(url)` works from a keyboard — the claim that it is blocked is wrong or stale. This is public API and needs no entitlement beyond Full Access.
+- **The auto-return is the fragile part, and it is all private API.** The host app's bundle ID does *not* exist in the keyboard extension (eight routes documented as dead ends: `_UIViewServiceViewControllerOperator._hostBundleID` → `NSNull`, `_hostAuditToken` → nil, `proc_pidpath` → `EPERM`, …). It *is* reachable from the containing app via KVO on `_UIRemoteKeyboards.currentState._sourceBundleIdentifier`, or slowly via `OSLogStore`. Both vendors ship a manual fallback, so a manual return is the honest v1.
+- Chosen flow for Echo: keyboard **● dictate** → `extensionContext.open("echo://record")` → app activates the session in the foreground → user taps the `◀ App` breadcrumb to return → talk → keyboard **✓ stop** drops a `stop-request.txt` in the App Group (stopping needs no mic, so the sandbox allows it) → app stops, transcribes in the background, writes `transcript.txt` → keyboard **insert**.
+- Implementation: `CFBundleURLTypes` (`echo`) in the app's Info.plist via `project.yml`; `RecordingService.handle(_:)` + `consumeStopRequest()` polled from the metering loop; the keyboard's four keys. `onOpenURL` is a **View** modifier, not a `Scene` one, and a cold launch can deliver the URL *after* `onAppear`, so `ContentView` also watches `pendingAutoStart` rather than only `scenePhase`.
+- Key handling confirmed live: the baked key validates against OpenAI (HTTP 200, 141 models) and is gitignored before it existed; `git check-ignore ios/Echo/Secrets.swift` passes.
+
+Remaining: verify the keyboard-trigger flow on device; observed-refresh the HAI Project IR to record the speech systems now on main.
