@@ -5,8 +5,8 @@
 > permissions, and credentials for both OpenAI and Gemini/Vertex.
 >
 > **Installing or removing Echo on someone else's Mac?** Hand them
-> [INSTALL.md](INSTALL.md) or [UNINSTALL.md](UNINSTALL.md) — each starts with a
-> 3-line prompt for their agent and then the full runbook.
+> [INSTALL.md](INSTALL.md) or [UNINSTALL.md](UNINSTALL.md) — agent-facing runbooks
+> with the exact commands, credential rules and permission walkthrough.
 
 Minimal macOS hold-to-talk transcription tool in Swift:
 

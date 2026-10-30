@@ -10,20 +10,6 @@ with an Apple Development certificate but **not notarized**.
 
 ---
 
-## Paste this into the agent
-
-```text
-Install or update Echo from the private GitHub repo RohanAwhad/superwhisper-clone on this Mac; the build to install is v0.4.0.rc.1 (swap the tag if I named another one), and if gh auth or the collaborator invite fails, stop and tell me.
-Ask me which provider (OpenAI key or Gemini/Vertex ADC) before touching config.json, merge into any existing config instead of clobbering it, and walk me through the Microphone, Accessibility and Input Monitoring grants one at a time.
-Fetch and follow INSTALL.md from that repo (`gh api repos/RohanAwhad/superwhisper-clone/contents/INSTALL.md --jq .content | base64 -d`), then verify dictation and report the installed version, the configured provider, and the ~/logs/echo_diagnostics.log evidence line.
-```
-
-The repo is **private**: the machine needs `gh` logged in as a collaborator. If the
-repo or release can't be reached, stop and ask the user to accept the invite or run
-`gh auth login`.
-
----
-
 ## Runbook (what the agent should do)
 
 ### 1. Check preconditions

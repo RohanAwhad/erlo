@@ -10,16 +10,6 @@ It may be in both — handle whichever exists.
 
 ---
 
-## Paste this into the agent
-
-```text
-Uninstall Echo from this Mac by following UNINSTALL.md in the private repo RohanAwhad/superwhisper-clone (fetch it with `gh api repos/RohanAwhad/superwhisper-clone/contents/UNINSTALL.md --jq .content | base64 -d`; if that fails, stop and tell me), and ask me before deleting anything or resetting permissions.
-Quit Echo, remove its login item, reset its Microphone/Accessibility/Input Monitoring grants while the app is still installed, then delete the app bundle and my choice of config.json (it holds an API key) and the diagnostics log.
-Report exactly what was removed, what was kept, and any leftover login-item or Privacy & Security entries.
-```
-
----
-
 ## Runbook (what the agent should do)
 
 ### 1. Confirm scope with the user

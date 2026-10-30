@@ -414,6 +414,7 @@ Remaining: verify the keyboard-trigger flow on device; observed-refresh the HAI 
 
 ### Phase: Shareable install/uninstall runbooks
 
-- Added [INSTALL.md](<INSTALL.md>) — an agent-facing install/update runbook derived from the manual friend prompt: 3-line paste prompt, version selection (prereleases need an explicit tag), DMG install + quarantine, credentials-first-seeding + merge-don't-clobber config rules, one-at-a-time Microphone/Accessibility/Input Monitoring grants, and verification/report format — updated to the INT-009 setup page (`Grant` buttons, Save→Test→Connected, Start-at-login default).
-- Added [UNINSTALL.md](<UNINSTALL.md>) with a matching 3-line prompt and a safe cleanup order: quit → login item → TCC reset while the bundle is still installed → delete bundle → config/log cleanup → leftover verification.
+- Added [INSTALL.md](<INSTALL.md>) — an agent-facing install/update runbook derived from the manual friend prompt: version selection (prereleases need an explicit tag), DMG install + quarantine, credentials-first-seeding + merge-don't-clobber config rules, one-at-a-time Microphone/Accessibility/Input Monitoring grants, and verification/report format — updated to the INT-009 setup page (`Grant` buttons, Save→Test→Connected, Start-at-login default).
+- Added [UNINSTALL.md](<UNINSTALL.md>) with a safe cleanup order: quit → login item → TCC reset while the bundle is still installed → delete bundle → config/log cleanup → leftover verification.
+- Follow-up: the copy-paste agent prompts were pulled back out of both runbooks — they're sent personally for now; the repo files are pure runbooks.
 - [README](README.md) now points to both; no product code changed.
