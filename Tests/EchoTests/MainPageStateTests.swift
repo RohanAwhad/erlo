@@ -7,7 +7,7 @@ final class MainPageStateTests: OfflineTestCase {
     func testReadinessExhaustiveCapabilityTableDeduplicatesKeyboardOutput() {
         for bits in 0 ..< 128 {
             let enabled = { (bit: Int) in bits & (1 << bit) != 0 }
-            let readiness = SetupReadiness(engineConnected: enabled(0), microphoneGranted: enabled(1),
+            let readiness = SetupReadiness(engineConfigured: enabled(0), microphoneGranted: enabled(1),
                 accessibilityTrusted: enabled(2), postEventAccess: enabled(3), listenEventAccess: enabled(4),
                 isMonitoring: enabled(5), monitoringIsPending: enabled(6))
             var expected: [SetupBlocker] = []
@@ -23,16 +23,16 @@ final class MainPageStateTests: OfflineTestCase {
     }
 
     func testGuidanceSingularPluralReadyAndPending() {
-        let ready = SetupReadiness(engineConnected: true, microphoneGranted: true, accessibilityTrusted: true,
+        let ready = SetupReadiness(engineConfigured: true, microphoneGranted: true, accessibilityTrusted: true,
             postEventAccess: true, listenEventAccess: true, isMonitoring: true, monitoringIsPending: false)
         XCTAssertTrue(ready.guidance.contains("Ready — hold right Option"))
-        let one = SetupReadiness(engineConnected: false, microphoneGranted: true, accessibilityTrusted: true,
+        let one = SetupReadiness(engineConfigured: false, microphoneGranted: true, accessibilityTrusted: true,
             postEventAccess: true, listenEventAccess: true, isMonitoring: true, monitoringIsPending: false)
         XCTAssertEqual(one.guidance, "1 step left")
-        let blocked = SetupReadiness(engineConnected: false, microphoneGranted: false, accessibilityTrusted: false,
+        let blocked = SetupReadiness(engineConfigured: false, microphoneGranted: false, accessibilityTrusted: false,
             postEventAccess: false, listenEventAccess: false, isMonitoring: false, monitoringIsPending: false)
         XCTAssertEqual(blocked.guidance, "5 steps left")
-        let pending = SetupReadiness(engineConnected: true, microphoneGranted: true, accessibilityTrusted: true,
+        let pending = SetupReadiness(engineConfigured: true, microphoneGranted: true, accessibilityTrusted: true,
             postEventAccess: true, listenEventAccess: true, isMonitoring: false, monitoringIsPending: true)
         XCTAssertFalse(pending.isSetupComplete)
         XCTAssertEqual(pending.remainingSteps, 0, "Pending start is checking, not a settled hotkey failure")
@@ -213,5 +213,48 @@ final class MainPageStateTests: OfflineTestCase {
         projection.accept(update(83, .recording, sessionID: newSession))
         XCTAssertEqual(projection.latest?.phase, .idle)
         XCTAssertEqual(projection.latest?.sequence, 82)
+    }
+
+    func testProviderTestIsAdvisoryButMissingSavedSettingsStillBlocksSetup() {
+        var state = AppState()
+        state.config = AppConfig(apiKey: "fixture-key")
+        state.microphonePermission = .granted
+        state.accessibilityTrusted = true
+        state.postEventAccess = true
+        state.listenEventAccess = true
+        state.isMonitoring = true
+        XCTAssertTrue(state.setupReadiness.isSetupComplete)
+        XCTAssertFalse(state.setupReadiness.blockers.contains(.engine))
+        state.setup.savedSettings(.success(AppConfig(provider: .gemini, geminiProject: "fixture-project")))
+        XCTAssertFalse(state.setup.isConnected, "an untested provider never blocks setup or fakes a check")
+        XCTAssertTrue(state.setupReadiness.isSetupComplete)
+        state.config = nil
+        XCTAssertTrue(state.setupReadiness.blockers.contains(.engine),
+                      "missing saved provider settings still block setup")
+    }
+
+    func testRestoredReceiptOnlyAppliesToCleanMatchingSavedSettings() {
+        let config = AppConfig(provider: .openai, apiKey: "fixture-key")
+        let receipt = ConnectionReceipt(provider: .openai, model: config.selectedModel,
+                                        testedAt: Date(timeIntervalSince1970: 99))
+        var setup = ProviderSetupState()
+        setup.observeSaved(config)
+        setup.restoreConnection(receipt)
+        XCTAssertEqual(setup.connection, .connected(receipt))
+        XCTAssertTrue(setup.isConnected)
+
+        var dirty = ProviderSetupState()
+        dirty.observeSaved(config)
+        var draft = dirty.draft
+        draft.apiKey = "changed-fixture-key"
+        dirty.edit(draft)
+        dirty.restoreConnection(receipt)
+        XCTAssertEqual(dirty.connection, .untested, "an edited draft never inherits a stale receipt")
+        XCTAssertFalse(dirty.isConnected)
+
+        var mismatched = ProviderSetupState()
+        mismatched.observeSaved(config)
+        mismatched.restoreConnection(ConnectionReceipt(provider: .gemini, model: "other", testedAt: Date()))
+        XCTAssertEqual(mismatched.connection, .untested)
     }
 }

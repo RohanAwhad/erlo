@@ -33,10 +33,13 @@ check: OpenAI model metadata, or Vertex text-only `countTokens` after ADC refres
 It does **not** prove transcription billing/audio support, microphone permissions
 or cursor insertion. Each HTTP/token request has a 15-second timeout. An unsupported
 custom OpenAI endpoint reports Test unavailable rather than checking a different host.
-Receipts are session-local and invalidated by edits/saves or observed config/ADC changes;
-Refresh Status re-reads local state but never runs a provider probe automatically.
+The last successful check is remembered across launches (`connection-receipt.json`)
+until the saved settings — or, for Vertex, the ADC file — change; it is advisory and
+never blocks setup. Refresh Status re-reads local state but never runs a provider
+probe automatically.
 
-The setup counter covers the engine check, microphone, keyboard output
+The setup counter covers saved provider settings (the live Test is advisory, not a
+step), microphone, keyboard output
 (Accessibility **and** PostEvent), Input Monitoring and settled hotkey availability.
 When complete, the same page shows a **ready/right-Option hint**, not a Start button.
 Existing polling/clipboard-only dictation may remain available with incomplete setup;

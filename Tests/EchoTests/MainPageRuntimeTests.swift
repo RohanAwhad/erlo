@@ -41,14 +41,16 @@ final class MainPageRuntimeTests: OfflineTestCase {
             await runtime.start()
             await runtime.finishEffects()
             XCTAssertFalse(runtime.state.setup.isConnected)
-            XCTAssertTrue(fixture.login.operations.isEmpty)
-            runtime.requestConnectionTest()
-            await runtime.finishEffects()
-            XCTAssertTrue(runtime.state.setup.isConnected)
+            // The provider Test is advisory: saved settings + granted permissions complete
+            // setup (and settle the login default) with no live API check.
             XCTAssertTrue(runtime.state.setupReadiness.isSetupComplete)
             XCTAssertEqual(fixture.login.operations, [true])
             XCTAssertEqual(try AppConfig.loadLoginPreference(from: fixture.configURL).get(), true)
             XCTAssertEqual(fixture.login.ledger, ["persist:true", "set:true"])
+            runtime.requestConnectionTest()
+            await runtime.finishEffects()
+            XCTAssertTrue(runtime.state.setup.isConnected)
+            XCTAssertEqual(fixture.login.operations, [true])
             let requests = await fixture.probe.requests
             XCTAssertEqual(requests.count, provider == .gemini ? 2 : 1)
             XCTAssertEqual(requests.last?.timeoutInterval, 15)
@@ -79,7 +81,7 @@ final class MainPageRuntimeTests: OfflineTestCase {
         await runtime.finishEffects()
         XCTAssertEqual(runtime.state.setup.connection, .untested)
         XCTAssertFalse(runtime.state.setup.isConnected)
-        XCTAssertTrue(fixture.login.operations.isEmpty)
+        XCTAssertEqual(fixture.login.operations, [true], "login default settles once setup completes")
         await fixture.probe.setHeld(false)
         runtime.requestConnectionTest()
         await runtime.finishEffects()
@@ -137,7 +139,7 @@ final class MainPageRuntimeTests: OfflineTestCase {
         runtime.requestConnectionTest()
         await runtime.finishEffects()
         XCTAssertTrue(runtime.state.setupReadiness.isSetupComplete)
-        XCTAssertEqual(fixture.login.operations, [false])
+        XCTAssertEqual(fixture.login.operations, [true, false])
         runtime.send(.loginEnabledRequested(true))
         await runtime.finishEffects()
         fixture.login.observation = .init(status: .disabled, backend: .mainApp)
@@ -145,10 +147,10 @@ final class MainPageRuntimeTests: OfflineTestCase {
         await runtime.finishEffects()
         XCTAssertEqual(runtime.state.login.desired, true)
         XCTAssertEqual(runtime.state.login.observed?.status, .disabled)
-        XCTAssertEqual(fixture.login.operations, [false, true])
+        XCTAssertEqual(fixture.login.operations, [true, false, true])
         runtime.send(.loginRetryRequested)
         await runtime.finishEffects()
-        XCTAssertEqual(fixture.login.operations, [false, true, true])
+        XCTAssertEqual(fixture.login.operations, [true, false, true, true])
         await runtime.shutdown()
         fixture.cleanup()
     }
@@ -237,7 +239,7 @@ final class MainPageRuntimeTests: OfflineTestCase {
         await runtime.finishEffects()
         let requestCount = await fixture.probe.requestCount()
         XCTAssertEqual(requestCount, 0)
-        XCTAssertTrue(fixture.login.operations.isEmpty)
+        XCTAssertEqual(fixture.login.operations, [true], "only the settled setup-default ran before shutdown")
         XCTAssertTrue(fixture.actions.isEmpty)
         XCTAssertEqual(fixture.monitors[0].stopCount, 1)
         XCTAssertNil(runtime.state.dictation.controllerGeneration)
@@ -263,6 +265,31 @@ final class MainPageRuntimeTests: OfflineTestCase {
         let requestCount = await fixture.probe.requestCount()
         XCTAssertEqual(requestCount, 0)
         XCTAssertTrue(fixture.audio.snapshot().outputTexts.isEmpty)
+        await runtime.shutdown()
+        fixture.cleanup()
+    }
+
+    func testPersistedProviderReceiptRestoresAtLaunchAndSuccessfulTestReplacesIt() async throws {
+        let fixture = try MainPageFixture()
+        let saved = try XCTUnwrap(AppConfig.loadForDisplay(from: fixture.configURL))
+        let restored = ConnectionReceipt(provider: saved.provider, model: saved.selectedModel,
+                                         testedAt: Date(timeIntervalSince1970: 777))
+        fixture.receipt = restored
+        let runtime = fixture.makeRuntime()
+        await runtime.start()
+        await runtime.finishEffects()
+        XCTAssertEqual(runtime.state.setup.connection, .connected(restored))
+        XCTAssertTrue(runtime.state.setup.isConnected)
+        XCTAssertTrue(runtime.state.setupReadiness.isSetupComplete, "a saved check is advisory, never a blocker")
+        let requests = await fixture.probe.requests
+        XCTAssertTrue(requests.isEmpty, "restoring the last check never probes the provider")
+        runtime.requestConnectionTest()
+        await runtime.finishEffects()
+        XCTAssertTrue(runtime.state.setup.isConnected)
+        let persisted = try XCTUnwrap(fixture.receipt)
+        XCTAssertEqual(persisted.provider, saved.provider)
+        XCTAssertEqual(persisted.model, saved.selectedModel)
+        XCTAssertEqual(persisted.testedAt, Date(timeIntervalSince1970: 42))
         await runtime.shutdown()
         fixture.cleanup()
     }
@@ -298,6 +325,7 @@ final class MainPageFixture {
     let audio = FeedbackRuntime()
     let login = MainPageLoginFixture()
     var permissions = MainPagePermissions(microphone: .granted, accessibility: true, postEvents: true, listenEvents: true)
+    var receipt: ConnectionReceipt?
     var monitors: [MainPageMonitorFixture] = []
     var controllers: [DictationController] = []
     var controllerConfigs: [AppConfig] = []
@@ -330,6 +358,8 @@ final class MainPageFixture {
             validateConnection: { [probe] request in
                 await ProviderConnection.validate(request, http: { await probe.http($0) }, token: { await auth.connectionToken() }, now: { Date(timeIntervalSince1970: 42) })
             },
+            loadConnectionReceipt: { [self] _ in receipt },
+            saveConnectionReceipt: { [self] _, stored in receipt = stored },
             permissions: { [self] in permissions },
             requestPermission: { [self] request in
                 switch request {

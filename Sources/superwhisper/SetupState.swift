@@ -60,6 +60,15 @@ struct ProviderSetupState: Sendable {
         return receipt.provider == saved.provider && receipt.model == saved.selectedModel
     }
 
+    /// Restores a previously persisted successful API check for the current saved
+    /// settings. Persistence is best-effort and advisory only: never a setup blocker.
+    mutating func restoreConnection(_ receipt: ConnectionReceipt) {
+        guard case .untested = connection, !isDirty, let saved,
+              receipt.provider == saved.provider,
+              receipt.model == saved.selectedModel else { return }
+        connection = .connected(receipt)
+    }
+
     mutating func edit(_ updated: SetupDraft) {
         let baseline = saved ?? AppConfig()
         let old = draft.config(preserving: baseline, normalize: false)
@@ -130,6 +139,9 @@ struct ProviderSetupState: Sendable {
     }
 }
 
+/// A provider Test is advisory: `.engine` means valid provider settings are saved,
+/// never that the live API check has passed (that result is shown separately and
+/// persisted as a receipt).
 enum SetupBlocker: String, CaseIterable, Equatable, Sendable {
     case engine, microphone, keyboardOutput, inputMonitoring, hotkey
 }
@@ -145,10 +157,10 @@ struct SetupReadiness: Equatable, Sendable {
         return "\(remainingSteps) \(remainingSteps == 1 ? "step" : "steps") left"
     }
 
-    init(engineConnected: Bool, microphoneGranted: Bool, accessibilityTrusted: Bool,
+    init(engineConfigured: Bool, microphoneGranted: Bool, accessibilityTrusted: Bool,
          postEventAccess: Bool, listenEventAccess: Bool, isMonitoring: Bool, monitoringIsPending: Bool) {
         var blockers: [SetupBlocker] = []
-        if !engineConnected { blockers.append(.engine) }
+        if !engineConfigured { blockers.append(.engine) }
         if !microphoneGranted { blockers.append(.microphone) }
         if !accessibilityTrusted || !postEventAccess { blockers.append(.keyboardOutput) }
         if !listenEventAccess { blockers.append(.inputMonitoring) }

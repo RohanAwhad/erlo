@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 struct ConnectionIdentity: Equatable, Sendable {
@@ -226,5 +227,80 @@ extension AppConfig {
                 malformedEndpointOverride == other.malformedEndpointOverride
         case .gemini: return geminiProject == other.geminiProject && geminiLocation == other.geminiLocation && geminiModel == other.geminiModel
         }
+    }
+
+    /// Stable digest of the settings a Test actually validates. API keys are hashed,
+    /// never stored, so editing a key invalidates a persisted receipt.
+    var connectionSettingsFingerprint: String {
+        let canonical: String
+        switch provider {
+        case .openai:
+            canonical = ["openai", model, endpoint.absoluteString, malformedEndpointOverride ?? "-",
+                         Self.digest(apiKey)].joined(separator: "|")
+        case .gemini:
+            canonical = ["gemini", geminiProject, geminiLocation, geminiModel].joined(separator: "|")
+        }
+        return Self.digest(canonical)
+    }
+
+    private static func digest(_ string: String) -> String {
+        SHA256.hash(data: Data(string.utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+}
+
+/// Last successful API check, persisted next to `config.json`. It is advisory state:
+/// restore only when the saved settings (and, for Vertex, the ADC file) still match.
+struct PersistedConnectionReceipt: Codable, Equatable, Sendable {
+    let provider: String
+    let model: String
+    let testedAt: Date
+    let settingsFingerprint: String
+    let adcFingerprint: String?
+}
+
+enum ConnectionReceiptStore {
+    static func url(alongside configURL: URL) -> URL {
+        configURL.deletingLastPathComponent().appendingPathComponent("connection-receipt.json")
+    }
+
+    static func load(matching config: AppConfig, configURL: URL,
+                     adcURL: URL = VertexTokenProvider.defaultADCURL) -> ConnectionReceipt? {
+        guard let data = try? Data(contentsOf: url(alongside: configURL)),
+              let persisted = try? decoder.decode(PersistedConnectionReceipt.self, from: data),
+              persisted.provider == config.provider.rawValue,
+              persisted.model == config.selectedModel,
+              persisted.settingsFingerprint == config.connectionSettingsFingerprint,
+              persisted.adcFingerprint == adcFingerprint(for: config.provider, at: adcURL) else { return nil }
+        return ConnectionReceipt(provider: config.provider, model: persisted.model, testedAt: persisted.testedAt)
+    }
+
+    @discardableResult
+    static func save(_ receipt: ConnectionReceipt, for config: AppConfig, configURL: URL,
+                     adcURL: URL = VertexTokenProvider.defaultADCURL) -> Bool {
+        let persisted = PersistedConnectionReceipt(
+            provider: receipt.provider.rawValue, model: receipt.model, testedAt: receipt.testedAt,
+            settingsFingerprint: config.connectionSettingsFingerprint,
+            adcFingerprint: adcFingerprint(for: receipt.provider, at: adcURL))
+        guard (try? FileManager.default.createDirectory(at: configURL.deletingLastPathComponent(),
+                                                       withIntermediateDirectories: true)) != nil,
+              let encoded = try? encoder.encode(persisted) else { return false }
+        return (try? encoded.write(to: url(alongside: configURL), options: .atomic)) != nil
+    }
+
+    private static var encoder: JSONEncoder {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        return encoder
+    }
+
+    private static var decoder: JSONDecoder {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return decoder
+    }
+
+    private static func adcFingerprint(for provider: TranscriptionProvider, at url: URL) -> String? {
+        guard provider == .gemini, let data = try? Data(contentsOf: url) else { return nil }
+        return SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
 }

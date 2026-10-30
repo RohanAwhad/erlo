@@ -364,6 +364,31 @@ final class WindowLifecycleTests: OfflineTestCase {
         fixture.cleanup()
     }
 
+    func testReturningToTheAppRechecksPermissionsWithoutRelaunch() async throws {
+        let fixture = try MainPageFixture()
+        fixture.permissions = MainPagePermissions(microphone: .granted, accessibility: false,
+                                                  postEvents: false, listenEvents: false)
+        let ledger = LifecycleLedger()
+        let delegate = makeDelegate(fixture, ledger)
+        delegate.applicationDidFinishLaunching(Notification(name: NSApplication.didFinishLaunchingNotification))
+        await delegate.launchTask?.value
+        await delegate.runtime.finishEffects()
+        XCTAssertTrue(delegate.runtime.state.setupReadiness.blockers.contains(.keyboardOutput))
+        XCTAssertTrue(delegate.runtime.state.setupReadiness.blockers.contains(.inputMonitoring))
+
+        fixture.permissions = MainPagePermissions(microphone: .granted, accessibility: true,
+                                                  postEvents: true, listenEvents: true)
+        delegate.applicationDidBecomeActive(Notification(name: NSApplication.didBecomeActiveNotification))
+        await delegate.runtime.finishEffects()
+        XCTAssertTrue(delegate.runtime.state.accessibilityTrusted)
+        XCTAssertTrue(delegate.runtime.state.listenEventAccess)
+        XCTAssertFalse(delegate.runtime.state.setupReadiness.blockers.contains(.keyboardOutput))
+        XCTAssertFalse(delegate.runtime.state.setupReadiness.blockers.contains(.inputMonitoring))
+        XCTAssertTrue(delegate.runtime.state.setupReadiness.isSetupComplete)
+        await delegate.runtime.shutdown()
+        fixture.cleanup()
+    }
+
     private func control<T: NSView>(_ id: String, _ root: NSView) throws -> T {
         try XCTUnwrap(([root] + root.subviews.flatMap(allViews)).first { $0.identifier?.rawValue == id } as? T)
     }

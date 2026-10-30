@@ -21,6 +21,8 @@ struct MainPageDependencies {
     let saveProvider: (TranscriptionProvider) -> Result<AppConfig, ConfigPersistenceFailure>
     let authContext: () async -> UUID?
     let validateConnection: @Sendable (ConnectionRequest) async -> Result<ConnectionReceipt, ConnectionFailure>
+    let loadConnectionReceipt: (AppConfig) -> ConnectionReceipt?
+    let saveConnectionReceipt: (AppConfig, ConnectionReceipt) -> Void
     let permissions: () -> MainPagePermissions
     let requestPermission: (MainPagePermissionRequest) async -> String?
     let makeMonitor: (@escaping @MainActor () -> Void, @escaping @MainActor () -> Void) -> any ModifierMonitoring
@@ -72,7 +74,17 @@ final class MainPageRuntime {
         await observeSavedSettings()
         send(.setupDraftEdited(draft))
         send(.loginStarted)
+        restorePersistedConnection()
         await refresh()
+    }
+
+    /// The provider Test is advisory, so show the last successful check for the
+    /// current settings instead of asking again on every launch.
+    private func restorePersistedConnection() {
+        guard case .untested = state.setup.connection,
+              let saved = state.setup.saved,
+              let receipt = dependencies.loadConnectionReceipt(saved) else { return }
+        send(.persistedConnectionRestored(receipt))
     }
 
     func send(_ event: AppEvent) {
@@ -282,6 +294,10 @@ final class MainPageRuntime {
                         return
                     }
                     self.send(.connectionTestCompleted(request.identity, result))
+                    if case let .connected(receipt) = self.state.setup.connection,
+                       let saved = self.state.setup.saved {
+                        self.dependencies.saveConnectionReceipt(saved, receipt)
+                    }
                     self.reconcileController()
                 }
             case let .login(effect): applyLogin(effect)
@@ -416,6 +432,12 @@ extension MainPageDependencies {
             },
             authContext: { await auth.credentialContext() },
             validateConnection: ProviderConnection.liveValidator(auth: auth),
+            loadConnectionReceipt: { config in
+                ConnectionReceiptStore.load(matching: config, configURL: configURL)
+            },
+            saveConnectionReceipt: { config, receipt in
+                _ = ConnectionReceiptStore.save(receipt, for: config, configURL: configURL)
+            },
             permissions: livePermissions,
             requestPermission: liveRequestPermission,
             makeMonitor: { down, up in

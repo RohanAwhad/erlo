@@ -8,14 +8,14 @@ set -euo pipefail
 #   xattr -dr com.apple.quarantine /Applications/Echo.app
 # The release notes include this and the right-click fallback.
 #
-# Version comes from ECHO_VERSION (default: 0.4.0.rc.1); the bundle build number
-# comes from ECHO_BUILD (default: 6) and must stay numeric.
+# Version comes from ECHO_VERSION (default: 0.4.0.rc.2); the bundle build number
+# comes from ECHO_BUILD (default: 7) and must stay numeric.
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 APP_NAME="Echo"
 APP_BUNDLE_ID="com.echo.app"
-VERSION="${ECHO_VERSION:-0.4.0.rc.1}"
-BUILD="${ECHO_BUILD:-6}"
+VERSION="${ECHO_VERSION:-0.4.0.rc.2}"
+BUILD="${ECHO_BUILD:-7}"
 DIST_DIR="$ROOT_DIR/dist"
 APP_DIR="$DIST_DIR/${APP_NAME}.app"
 STAGING_DIR="$DIST_DIR/dmg-staging"

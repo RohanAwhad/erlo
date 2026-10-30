@@ -146,7 +146,7 @@ final class EchoWindowController: NSWindowController, NSWindowDelegate, NSTextFi
             case .untested, .connected:
                 connectionLabel.stringValue = "Not tested"
                 connectionDetail.stringValue = setup.canTest
-                    ? "Test the saved settings to check this provider's API."
+                    ? "Optional: test the saved settings to check this provider's API. Dictation works without it."
                     : "Test unavailable — save valid settings and check the selected model or endpoint."
             }
         }
@@ -181,19 +181,19 @@ final class EchoWindowController: NSWindowController, NSWindowDelegate, NSTextFi
         if keyboardGranted {
             accessibilityDetail.stringValue = "Accessibility and PostEvent access granted for cursor insertion."
         } else if state.accessibilityTrusted {
-            accessibilityDetail.stringValue = "Accessibility is granted, but PostEvent access is missing. Enable Echo in Accessibility, then relaunch. Clipboard-only output may still be available."
+            accessibilityDetail.stringValue = "Accessibility is granted, but PostEvent access is missing. Toggle Echo off and on in Accessibility; Echo re-checks when you return. If it still shows missing, quit and reopen Echo. Clipboard-only output may still be available."
         } else {
-            accessibilityDetail.stringValue = "Grant Accessibility for cursor insertion. PostEvent access: \(state.postEventAccess ? "granted" : "missing"). Enable Echo in Accessibility, then relaunch."
+            accessibilityDetail.stringValue = "Grant Accessibility for cursor insertion. Enable Echo in Accessibility; Echo re-checks when you return. If it still shows missing, quit and reopen Echo. PostEvent access: \(state.postEventAccess ? "granted" : "missing")."
         }
         inputStatus.stringValue = state.listenEventAccess ? "Granted" : "Needs action"
         inputStatus.textColor = state.listenEventAccess ? .systemGreen : .secondaryLabelColor
         inputButton.isHidden = state.listenEventAccess
         inputDetail.stringValue = state.listenEventAccess ? "Input Monitoring access is granted."
-            : "Enable Echo in Input Monitoring, then relaunch. The polling fallback may still work, with slower release detection."
+            : "Enable Echo in Input Monitoring; Echo re-checks when you return. If it still shows missing, quit and reopen Echo. The polling fallback may still work, with slower release detection."
         if readiness.isChecking {
             hotkeyDetail.stringValue = "Checking hotkey availability…"
         } else if readiness.blockers.contains(.hotkey) {
-            hotkeyDetail.stringValue = "Hotkey unavailable — save valid settings, grant Microphone, then refresh. Check Input Monitoring and relaunch if needed."
+            hotkeyDetail.stringValue = "Hotkey unavailable — save valid settings, grant Microphone, then refresh. Check Input Monitoring and reopen Echo if needed."
         } else {
             hotkeyDetail.stringValue = "Hotkey active · backend: \(state.hotkeyBackendDescription). Setup checks and runtime fallback availability are separate."
         }

@@ -89,7 +89,7 @@ struct AppState {
     }
 
     var setupReadiness: SetupReadiness {
-        SetupReadiness(engineConnected: setup.isConnected, microphoneGranted: microphonePermission.isGranted,
+        SetupReadiness(engineConfigured: config != nil, microphoneGranted: microphonePermission.isGranted,
                        accessibilityTrusted: accessibilityTrusted, postEventAccess: postEventAccess,
                        listenEventAccess: listenEventAccess, isMonitoring: isMonitoring,
                        monitoringIsPending: monitoringIsPending)
@@ -158,7 +158,7 @@ enum AppBehavior {
         }
 
         if snapshot.accessibilityTrusted {
-            return "Status: global hotkey unavailable; enable Input Monitoring and relaunch"
+            return "Status: global hotkey unavailable; enable Input Monitoring, then return to Echo"
         }
 
         return "Status: global hotkey unavailable; enable Input Monitoring (accessibility may still show missing)"

@@ -50,6 +50,7 @@ enum AppEvent {
     case savedSettingsObserved(AppConfig?, authContext: UUID?)
     case connectionTestRequested(UUID)
     case connectionTestCompleted(ConnectionIdentity, Result<ConnectionReceipt, ConnectionFailure>)
+    case persistedConnectionRestored(ConnectionReceipt)
     case dictationControllerChanged(UUID?)
     case dictationUpdated(DictationUpdate)
     case connectionTestCancelled
@@ -128,6 +129,9 @@ enum AppReducer {
         case let .connectionTestCompleted(identity, result):
             state.setup.completeTest(identity, result: result)
             return []
+        case let .persistedConnectionRestored(receipt):
+            state.setup.restoreConnection(receipt)
+            return []
         case let .dictationControllerChanged(generation):
             state.dictation.replaceController(generation)
             state.needsControllerReconfiguration = false
@@ -145,6 +149,9 @@ enum AppReducer {
             backendDescription,
             runtimeOverride
         ):
+            let permissionsUpgraded = (!state.accessibilityTrusted && accessibilityTrusted)
+                || (!state.listenEventAccess && listenEventAccess)
+            let wasMonitoring = state.isMonitoring
             state.config = config
             state.microphonePermission = microphonePermission
             state.accessibilityTrusted = accessibilityTrusted
@@ -154,6 +161,11 @@ enum AppReducer {
             state.hotkeyBackendDescription = backendDescription
             state.runtimeOverride = runtimeOverride
             updateDerivedTexts(state: &state)
+            // A grant made in System Settings should upgrade an existing polling fallback
+            // to the event-driven backend on the next refresh, without a relaunch.
+            if permissionsUpgraded, wasMonitoring {
+                state.needsControllerReconfiguration = true
+            }
 
             let monitoringAction = AppBehavior.monitoringAction(
                 hasConfig: state.config != nil,

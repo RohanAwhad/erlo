@@ -310,4 +310,31 @@ final class ProviderConnectionTests: OfflineTestCase {
         XCTAssertEqual(state.setup.connection, .untested)
         XCTAssertFalse(state.setup.isConnected)
     }
+
+    func testPersistedReceiptStoreRoundTripsOnlyForMatchingSettingsAndADC() throws {
+        let directory = try TestPaths.makeDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let configURL = directory.appendingPathComponent("config.json")
+        let adcURL = directory.appendingPathComponent("adc.json")
+        try Data(#"{"refresh_token":"first"}"#.utf8).write(to: adcURL)
+
+        let openAI = AppConfig(provider: .openai, apiKey: "fixture-key")
+        let openAIReceipt = ConnectionReceipt(provider: .openai, model: openAI.selectedModel, testedAt: Self.instant)
+        XCTAssertTrue(ConnectionReceiptStore.save(openAIReceipt, for: openAI, configURL: configURL, adcURL: adcURL))
+        XCTAssertEqual(ConnectionReceiptStore.load(matching: openAI, configURL: configURL, adcURL: adcURL), openAIReceipt)
+        XCTAssertNil(ConnectionReceiptStore.load(matching: AppConfig(provider: .openai, apiKey: "other-key"),
+            configURL: configURL, adcURL: adcURL), "editing the key invalidates the receipt")
+        XCTAssertNil(ConnectionReceiptStore.load(matching: AppConfig(provider: .openai, apiKey: "fixture-key", model: "other-model"),
+            configURL: configURL, adcURL: adcURL), "editing the model invalidates the receipt")
+
+        let gemini = AppConfig(provider: .gemini, apiKey: "fixture-key", geminiProject: "fixture-project")
+        let geminiReceipt = ConnectionReceipt(provider: .gemini, model: gemini.selectedModel, testedAt: Self.instant)
+        XCTAssertTrue(ConnectionReceiptStore.save(geminiReceipt, for: gemini, configURL: configURL, adcURL: adcURL))
+        XCTAssertEqual(ConnectionReceiptStore.load(matching: gemini, configURL: configURL, adcURL: adcURL), geminiReceipt)
+        try Data(#"{"refresh_token":"second"}"#.utf8).write(to: adcURL)
+        XCTAssertNil(ConnectionReceiptStore.load(matching: gemini, configURL: configURL, adcURL: adcURL),
+                     "changed ADC invalidates a persisted Vertex check")
+        XCTAssertNil(ConnectionReceiptStore.load(matching: gemini,
+            configURL: directory.appendingPathComponent("missing/config.json"), adcURL: adcURL))
+    }
 }

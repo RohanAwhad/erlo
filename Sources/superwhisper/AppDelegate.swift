@@ -85,6 +85,12 @@ final class EchoAppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
+    func applicationDidBecomeActive(_ notification: Notification) {
+        guard didLaunch, !isTerminating else { return }
+        // Grants happen in System Settings; re-read permissions when the user comes back.
+        runtime.requestRefresh()
+    }
+
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         guard !isTerminating else { return false }
         // A visible recording HUD must not suppress Dock reopening of the original setup window.

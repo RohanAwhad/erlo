@@ -147,55 +147,66 @@ The setup page opens. It shows a **"N steps left"** banner and cards for **AI en
 **Microphone**, **Accessibility**, **Input Monitoring**, **Launch at login** and
 **Advanced diagnostics**.
 
-### 8. Permissions — the user must click these; go one at a time
+### 8. Permissions — the user grants all three in one pass
 
-For each row, ask the user to click **Grant** next to the row, then wait for them to
-confirm before moving on. The row status should flip to **Granted**.
+The setup page has three permission rows: **Microphone**, **Accessibility**, and
+**Input Monitoring**. Each row has a **Grant** button that opens the relevant System
+Settings pane or macOS prompt. Ask the user **once**, in a single message covering all
+three, then wait for one confirmation — do not ask row by row.
 
-1. **Microphone** → **Grant** → **Allow** in the macOS prompt.
-2. **Accessibility** → **Grant** → System Settings opens → enable **Echo** under
-   Accessibility → return to Echo. (This also covers PostEvent cursor insertion;
-   without it, output falls back to clipboard-only.)
-3. **Input Monitoring** → **Grant** → enable **Echo** under Input Monitoring. Optional
-   but recommended — it makes hotkey release detection smoother.
+> Please click **Grant** on each of these three rows on the Echo setup page and
+> complete what it opens:
+>
+> 1. **Microphone** — **Grant** → **Allow** in the macOS prompt.
+> 2. **Accessibility** — **Grant** → enable **Echo** under Accessibility → return to
+>    Echo. This also covers PostEvent cursor insertion; without it, output falls back
+>    to clipboard-only.
+> 3. **Input Monitoring** — **Grant** → enable **Echo** under Input Monitoring.
+>    Optional but recommended — it makes hotkey release detection smoother.
+>
+> Tell me when all three rows show **Granted**.
+
+The agent can't click these itself; only the user can. Once they confirm all three
+rows read **Granted**, move on to verification. The rows refresh when the user returns
+to Echo; if a row still shows **Needs action**, have them quit and reopen Echo.
 
 Do not click **Run Diagnostics** / **Run Output Test** for the user; those can use the
 microphone or insert a test token and are for them to trigger explicitly.
 
-### 9. Relaunch
+### 9. Verify
 
-Permission state can be stale, so relaunch:
+Print the short getting-started steps for the user:
 
-```bash
-osascript -e 'quit app "Echo"'   # approve the automation prompt if macOS shows one
-open /Applications/Echo.app
-```
+> **Using Echo**
+>
+> 1. Put the cursor where the text should go.
+> 2. Hold the **right Option** key and speak.
+> 3. Release the key — the transcript is inserted at the cursor.
 
-If the app is still running afterwards, `pkill -TERM -x Echo` and relaunch.
+Then this single verification instruction — no further questions:
 
-### 10. Verify
+> Focus a scratch text editor (e.g. TextEdit), hold the **right Option** key, and say
+> exactly: "Hi, i am using rohan's echo for speech to text". Release the key.
+
+That dictation is the verification. Collect the evidence:
 
 - Version:
   ```bash
   plutil -extract CFBundleShortVersionString raw /Applications/Echo.app/Contents/Info.plist
   ```
 - Provider: check `transcription_provider` in the config (or the setup page).
-- Setup page: press **Test** on the AI engine card → label becomes **Connected**
-  (this is an API check only — it does not prove audio/billing/cursor insertion).
-  Save first if the page says **Save changes to test**.
-- Dictation: ask the user to focus a scratch text editor (e.g. TextEdit), hold
-  **right Option**, say a sentence, and release. Then:
+- Log:
   ```bash
   tail -20 ~/logs/echo_diagnostics.log
   ```
   - Success: `text_output method=unicode`.
   - `method=clipboard_only` → Accessibility/PostEvent isn't live yet: re-check
-    System Settings ▸ Accessibility, relaunch, and try again.
+    System Settings ▸ Accessibility and try the dictation once more.
 - **Start at login**: once setup is complete, Echo defaults to **Start Echo at login**
   on (when no preference was saved). Tell the user; they can turn it off with the
   switch on the setup page.
 
-### 11. Report
+### 10. Report
 
 Reply with:
 

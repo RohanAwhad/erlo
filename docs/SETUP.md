@@ -132,8 +132,8 @@ On first launch with no `config.json`, Echo seeds one from your shell profiles
 Maintainers: to build the artifact locally:
 
 ```bash
-./scripts/package_release.sh                 # -> dist/Echo-0.4.0.rc.1.dmg (+ sha256)
-ECHO_VERSION=0.4.0.rc.1 ./scripts/package_release.sh
+./scripts/package_release.sh                 # -> dist/Echo-0.4.0.rc.2.dmg (+ sha256)
+ECHO_VERSION=0.4.0.rc.2 ./scripts/package_release.sh
 ```
 
 ---
@@ -162,7 +162,7 @@ ECHO_VERSION=0.4.0.rc.1 ./scripts/package_release.sh
   including while the recording HUD is visible. **Quit Echo** stops monitoring,
   retires recording/queued work and waits for owned audio cleanup before termination.
 
-This describes the behavior shipped in the `v0.4.0.rc.1` prerelease. Automated
+This describes the behavior shipped in the `v0.4.0.rc.2` prerelease. Automated
 verification uses injected OS boundaries; actual next-login, focus, TCC and provider
 access need separate manual checks (one live pass was done before the RC).
 
@@ -171,7 +171,8 @@ access need separate manual checks (one live pass was done before the RC).
 ## 6. Grant macOS permissions (one time per identity)
 
 Echo reports four OS permission facts in three actionable rows. Use **Grant** next
-to a missing capability; text explains denied/restricted states and relaunch needs.
+to a missing capability; Echo re-reads permissions when you return to it, and the
+text explains denied/restricted states and when a reopen is still needed.
 
 | Row / action | Permission | Needed for |
 |---|---|---|
@@ -186,8 +187,9 @@ Steps:
 2. Click **Grant** beside Accessibility, then enable **Echo** in its System Settings
    pane. Accessibility alone is insufficient when PostEvent still reads missing.
 3. Click **Grant** beside Input Monitoring and enable **Echo** there.
-4. **Quit and relaunch Echo** when the guidance requests it. PostEvent/Input
-   Monitoring observations can remain stale in the current process after OS changes.
+4. Return to Echo after granting — it re-checks permissions on activation. If a row
+   still reads **Needs action**, quit and reopen Echo (PostEvent/Input Monitoring
+   observations can occasionally remain stale in the current process).
 5. Open **Advanced diagnostics** and use **Refresh Status**. **Run Diagnostics** is
    an explicit monitor/microphone probe; look for:
    ```
@@ -196,8 +198,9 @@ Steps:
    INFO post-event access=true
    ```
 
-The setup banner additionally checks a matching engine receipt and settled hotkey
-availability. It never calls a pending monitor ready. Complete setup is deliberately
+The setup banner additionally requires saved provider settings (the live API Test is
+advisory, not a setup step) and settled hotkey availability. It never calls a pending
+monitor ready. Complete setup is deliberately
 stricter than runtime eligibility: valid saved provider settings plus microphone
 access can still permit polling/clipboard-only dictation. A missing permission is
 not shown as granted merely because a fallback works.
@@ -234,8 +237,10 @@ Blank Gemini location/model normalize to `global` / `gemini-3.5-flash` on Save.
   generates a transcript; each HTTP/token request has a 15-second timeout.
 - **Connected · API checked** includes the tested time/model. It is a point-in-time
   API check, not proof of transcription billing/audio support, TCC or cursor insertion.
-- Receipts are transient and reset on relevant edits/saves or observed saved-config/
-  ADC changes. Refresh and Test re-read local saved state; refresh never probes the
+- Receipts are remembered across launches and restored only while the saved settings
+  (and, for Vertex, the ADC file) still match; any relevant edit/save or observed
+  config/ADC change invalidates them. The Test is advisory and never a setup blocker;
+  Refresh and Test re-read local saved state, and refresh never probes the
   network. Remote revocation/outages are not continuously monitored.
 - Typed failures remain visible without exposing credentials/response bodies. On
   complete setup, the same page displays a non-actionable ready/right-Option hint.
@@ -484,7 +489,7 @@ CONFIG="$HOME/Library/Application Support/Echo/config.json"
 mv "$CONFIG" "$CONFIG.corrupt-$(date +%Y%m%d-%H%M%S)"
 ```
 
-Then relaunch Echo (or press **Refresh Status**) and save your provider settings
+Then reopen Echo (or press **Refresh Status**) and save your provider settings
 again from the setup page. The backup keeps the old bytes for inspection; the app
 never silently replaces an unreadable configuration on its own.
 

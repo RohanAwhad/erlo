@@ -44,7 +44,7 @@ final class MainPageIntegrationTests: OfflineTestCase {
         for id in ["request-microphone", "request-accessibility", "request-input-monitoring"] { try fixture.click(id) }
         await fixture.runtime.finishEffects()
         XCTAssertEqual(fixture.storage.actions, ["microphone", "accessibility", "inputMonitoring"])
-        XCTAssertTrue(try fixture.text("accessibility-detail").contains("relaunch"))
+        XCTAssertTrue(try fixture.text("accessibility-detail").contains("re-checks"))
         XCTAssertTrue(try fixture.text("input-monitoring-detail").contains("polling fallback"))
         let actions = fixture.storage.actions
         try fixture.click("advanced-disclosure")
@@ -73,8 +73,9 @@ final class MainPageIntegrationTests: OfflineTestCase {
             XCTAssertEqual(fixture.shown, 1)
             XCTAssertEqual(fixture.registrations, 1)
             XCTAssertTrue(fixture.http.requests.isEmpty)
-            XCTAssertTrue(fixture.login.mutations.isEmpty)
-            try fixture.assertHint(ready: false)
+            XCTAssertEqual(fixture.login.mutations, ["register"],
+                           "setup completes at launch without a provider Test, so the login default settles")
+            try fixture.assertHint(ready: true)
             try fixture.edit(provider == .openai ? "openai-api-key" : "gemini-project", provider == .openai ? "synthetic-m3-saved-key" : "synthetic-m3-saved-project")
             XCTAssertFalse(try fixture.button("test-connection").isEnabled)
             XCTAssertEqual(try fixture.text("connection-detail"), "Save changes to test.")
@@ -159,7 +160,7 @@ final class MainPageIntegrationTests: OfflineTestCase {
             XCTAssertEqual(fixture.runtime.state.login.desired, true)
             XCTAssertEqual(fixture.login.mutations, ["register"], "refresh never counteracts external disable")
             try fixture.edit(provider == .openai ? "openai-api-key" : "gemini-project", "synthetic-m3-dirty")
-            try fixture.assertHint(ready: false)
+            try fixture.assertHint(ready: true)
             XCTAssertFalse(fixture.runtime.state.setup.isConnected)
             XCTAssertEqual(fixture.shown, 2)
             await fixture.finish()
@@ -169,6 +170,7 @@ final class MainPageIntegrationTests: OfflineTestCase {
     func testUC003NativeRetryFailuresAndNewerReceiptRejectStaleCompletion() async throws {
         let fixture = try ReviewNativeFixture()
         await fixture.launch()
+        let launchMutations = fixture.login.mutations
         let failures: [Result<ProbeHTTPReply, ConnectionFailure>] = [
             .failure(.timeout), .failure(.transport), ReviewHTTP.reply("{}", status: 401),
             ReviewHTTP.reply("{}", status: 403), ReviewHTTP.reply("{}", status: 429), ReviewHTTP.reply("not-json"),
@@ -180,7 +182,7 @@ final class MainPageIntegrationTests: OfflineTestCase {
             XCTAssertFalse(fixture.runtime.state.setup.isConnected)
             XCTAssertEqual(try fixture.text("connection-status"), "Check failed")
             XCTAssertEqual(try fixture.button("test-connection").title, "Retry Test")
-            XCTAssertTrue(fixture.login.mutations.isEmpty)
+            XCTAssertEqual(fixture.login.mutations, launchMutations, "retry failures never mutate the OS login item")
         }
         fixture.http.override(.check, with: nil)
         fixture.http.hold(.check)
@@ -469,7 +471,7 @@ final class MainPageIntegrationTests: OfflineTestCase {
         XCTAssertFalse(fixture.runtime.state.setup.isConnected)
         XCTAssertEqual(try fixture.text("connection-status"), "Not tested")
         XCTAssertTrue(fixture.storage.audio.snapshot().outputTexts.isEmpty)
-        XCTAssertTrue(fixture.login.mutations.isEmpty)
+        XCTAssertEqual(fixture.login.mutations, ["register"], "only the launch login default registered")
         removals.continuation.finish()
         await fixture.finish()
     }
@@ -477,6 +479,7 @@ final class MainPageIntegrationTests: OfflineTestCase {
     func testUC006UC007ActualLoginAdapterHonorsOffApprovalFailureRetryAndLegacyOwnership() async throws {
         let fixture = try ReviewNativeFixture()
         await fixture.launch()
+        let launchMutations = fixture.login.mutations
         try fixture.click("login-enabled")
         await fixture.runtime.finishEffects()
         XCTAssertEqual(try AppConfig.loadLoginPreference(from: fixture.storage.configURL).get(), false)
@@ -484,14 +487,16 @@ final class MainPageIntegrationTests: OfflineTestCase {
         await fixture.runtime.finishEffects()
         XCTAssertTrue(fixture.runtime.state.setupReadiness.isSetupComplete)
         XCTAssertEqual(fixture.runtime.state.login.desired, false)
-        XCTAssertTrue(fixture.login.mutations.isEmpty)
+        XCTAssertEqual(fixture.login.mutations, launchMutations + ["unregister"],
+                       "turning the switch off unregisters exactly once")
         fixture.login.mainStatus = .enabled
         try fixture.click("advanced-disclosure")
         try fixture.click("refresh-status")
         await fixture.runtime.finishEffects()
         XCTAssertEqual(try fixture.text("login-status"), "On")
         XCTAssertTrue(try fixture.text("login-detail").contains("Requested: Off"))
-        XCTAssertTrue(fixture.login.mutations.isEmpty)
+        XCTAssertEqual(fixture.login.mutations, launchMutations + ["unregister"],
+                       "refresh never counteracts external OS state")
         try fixture.click("login-enabled")
         await fixture.runtime.finishEffects()
         fixture.login.mainStatus = .requiresApproval
@@ -501,7 +506,8 @@ final class MainPageIntegrationTests: OfflineTestCase {
         XCTAssertTrue(try fixture.text("login-detail").contains("System Settings"))
         try fixture.click("retry-login")
         await fixture.runtime.finishEffects()
-        XCTAssertTrue(fixture.login.mutations.isEmpty)
+        XCTAssertEqual(fixture.login.mutations, launchMutations + ["unregister"],
+                       "a needs-approval retry performs no OS mutation")
         fixture.login.mainStatus = .notRegistered
         fixture.login.enableFailure = LoginSystemFailure("synthetic policy refused enable")
         try fixture.click("retry-login")
@@ -645,6 +651,8 @@ private final class ReviewNativeFixture {
             },
             authContext: { await auth.credentialContext() },
             validateConnection: { request in await ProviderConnection.validate(request, http: { await http.request($0) }, token: { await auth.connectionToken() }, now: { Self.instant }) },
+            loadConnectionReceipt: { [self] _ in storage.receipt },
+            saveConnectionReceipt: { [self] _, stored in storage.receipt = stored },
             permissions: { storage.permissions },
             requestPermission: { request in
                 switch request {

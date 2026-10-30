@@ -200,7 +200,7 @@ final class MainPageViewTests: OfflineTestCase {
             XCTAssertEqual(state.setupReadiness.remainingSteps, 2)
             XCTAssertEqual(try text("accessibility-status", in: controller), "Needs action")
             XCTAssertTrue(try text("accessibility-detail", in: controller).contains("PostEvent access is missing"))
-            XCTAssertTrue(try text("accessibility-detail", in: controller).contains("relaunch"))
+            XCTAssertTrue(try text("accessibility-detail", in: controller).contains("re-checks"))
             XCTAssertTrue(try text("input-monitoring-detail", in: controller).contains("polling fallback"))
             XCTAssertTrue(try text("hotkey-status", in: controller).contains("backend: poll"))
             state.monitoringIsPending = true
@@ -254,6 +254,7 @@ final class MainPageViewTests: OfflineTestCase {
         try await MainActor.run {
             let controller = EchoWindowController()
             var state = makeState()
+            state.microphonePermission = .denied
             _ = state.login.loadPreference(.success(nil))
             XCTAssertFalse(state.setupReadiness.isSetupComplete)
             var choices: [Bool] = []
@@ -470,11 +471,12 @@ final class MainPageViewTests: OfflineTestCase {
             controller.onTestConnection = { ledger.record("test") }
             controller.onRunOutputTest = { ledger.record("output-test") }
             controller.onRequestMicrophone = { ledger.record("microphone-request") }
-            for connected in [false, true, false] {
-                let state = makeState(connected: connected)
+            for ready in [false, true, false] {
+                var state = makeState()
+                if !ready { state.microphonePermission = .denied }
                 controller.render(state)
                 let hint: NSTextField = try control("ready-hint", in: controller)
-                XCTAssertEqual(hint.stringValue.contains("Ready — hold right Option"), connected)
+                XCTAssertEqual(hint.stringValue.contains("Ready — hold right Option"), ready)
                 XCTAssertNil(hint.target)
                 XCTAssertNil(hint.action)
                 XCTAssertTrue(hint.gestureRecognizers.isEmpty)

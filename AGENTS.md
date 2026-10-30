@@ -148,7 +148,7 @@
 - Keep window/controller wiring explicit in app delegate setup; the runtime owns production effects.
 - Use selector-based actions and typed closures; rendering itself must not perform I/O.
 - Use structured recording generation/session/sequence and outcomes, never parse status strings to drive the HUD.
-- Setup completion is separate from legacy polling/clipboard runtime eligibility. Ready guidance has no action; close is not Quit; recording feedback never activates the setup window.
+- Setup completion is separate from legacy polling/clipboard runtime eligibility and never requires a provider Test: readiness tracks saved settings + OS permissions, the last successful Test receipt persists (`connection-receipt.json`, fingerprinted against saved settings/ADC) and permissions are re-read on app activation. Ready guidance has no action; close is not Quit; recording feedback never activates the setup window.
 - Keep desired login preference separate from observed OS state; refresh does not silently reconcile.
 
 ### Testing Guidelines
