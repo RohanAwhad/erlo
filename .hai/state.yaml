@@ -5,8 +5,8 @@ project:
   root: /Users/rawhad/1_Projects/personal_projects/superwhisper
 
 snapshot:
-  source_session: session-df0b3461-77e2-4b9f-8452-b00d8d443372
-  captured_through: b8b5078b-e8a2-4689-8a23-9f12dc9afefc
+  source_session: session-894ea994-e5f4-425e-ad6b-471e66694230
+  captured_through: 07d52aa3-622c-4a23-b5ba-cf5f7735f97e
   semantics: current_state_at_capture
   superseded_entries: omitted
   historical_source: git
@@ -272,6 +272,79 @@ evidence:
     quote: |-
       I can uh say the first five and then test complete
 
+  H33:
+    actor: human
+    type: direct_instruction
+    source_ref: 92e0a148-a44f-427f-b086-afa50d48d4e1
+    quote: |-
+      this is the current ui. can you describe the components in there. we need to brainstorm the UI from a functionality pov
+
+  H34:
+    actor: human
+    type: direct_instruction
+    source_ref: 46400a77-1c2c-4d23-b645-08c7f85f0cd3
+    quote: |-
+      its the main page. and not a settings page. 
+      we can have a different UI. we dont want a "Speak with Echo" for now. Thats like a gated feature. I am still developing it, so we dont want to allow everybody to use it.
+
+      also we can use gemini models from our gemini allowance to generate UI renders. Can you try doing that.
+      we could have different views. One which shows the setup/settings.
+      one which shows that audio is being recorded when it is. I dont know how to do that.
+
+      so just the 2. can we do that? render them using gemini UI view.
+
+  A2:
+    actor: agent
+    type: proposal
+    source_ref: seq-307
+    summary: |-
+      Two-view main page plus a build plan, shown as three Gemini renders (setup view,
+      non-activating recording HUD, in-window recording variant). Setup view: verdict
+      banner ("N steps left"), one card per capability (AI engine with provider plus
+      project/location/model and a Test action; Microphone; Keyboard access with
+      Accessibility and Input Monitoring rows), a primary CTA enabled only when everything
+      is granted, and diagnostics demoted to an "Advanced diagnostics" link. Recording view:
+      red indicator, timer, live waveform, engine chip, release hint. Build plan: lift
+      DictationPhase into AppState and swap the window's content stack; show recording
+      feedback in a non-activating NSPanel cloned from SpeechHudController so focus and
+      paste target never change; add AVAudioRecorder metering; add per-provider live
+      validation for a "Connected" pill; gate Speak with Echo by removing its button and
+      stripping NSServices from the release Info.plist.
+
+  H35:
+    actor: human
+    type: explicit_selection
+    source_ref: 33e57887-3d42-43ad-b221-c09b12de8c72
+    quote: |-
+      this looks so good. can you /hai-checkpoint-intent it?
+    proposal_ref: A2
+
+  A3:
+    actor: agent
+    type: proposal
+    source_ref: seq-470
+    summary: |-
+      Iterated the open questions into decision options: (1) recording surface - HUD vs main
+      window vs both; (2) idle view - none vs minimal ready view vs ready view with history;
+      (3) setup validation - live Test/Connected probe vs save-only; (4) short selections -
+      one-sentence floor vs verbatim vs skip. It recommended the first option in each.
+
+  H36:
+    actor: human
+    type: explicit_selection
+    source_ref: 07d52aa3-622c-4a23-b5ba-cf5f7735f97e
+    quote: |-
+      - for recording surface: Non-activating floating HUD (recommended) 
+      - after setup completes: no thirdview. have the view setup-view as is.
+      - yes, we should have a live check
+      - for speak with echo, keep them open for now. i will get to them later when i am working on it.
+    selections:
+      recording_surface: "Non-activating floating HUD"
+      idle_view: "no third view; keep the setup view as the main page"
+      setup_validation: "live check"
+      short_selections: "kept open; revisit when working on Speak with Echo"
+    proposal_ref: A3
+
 human_approved:
   intents:
     - id: INT-001
@@ -467,6 +540,68 @@ human_approved:
           statement: Hand him a coding-agent prompt that performs the install for him.
           evidence: [H26]
 
+    - id: INT-009
+      scope: project
+      lifecycle: active
+      statement: >-
+        Echo's main window is the app's main page: a state-driven surface that shows setup
+        when Echo is not ready and live recording feedback while the user dictates.
+      evidence: [H33, H34, H36]
+      decisions:
+        - id: DEC-029
+          statement: >-
+            Treat the window as the app's main page, not a settings page; what it shows is
+            driven by Echo's state.
+          evidence: [H34]
+        - id: DEC-030
+          statement: >-
+            The main page has two views: a setup view, and a recording view that appears
+            while audio is being recorded.
+          evidence: [H34]
+        - id: DEC-031
+          statement: >-
+            Generate UI design renders with the Gemini image models on the company Vertex
+            allowance instead of building mockups by hand.
+          evidence: [H34]
+        - id: DEC-032
+          statement: >-
+            The rendered setup and recording views are approved as the visual direction for
+            the main page.
+          evidence: [H34, H35]
+        - id: DEC-035
+          statement: >-
+            Show the recording state in a non-activating floating HUD, not in the main window,
+            so dictation never steals focus or changes the paste target.
+          evidence: [H36]
+        - id: DEC-036
+          statement: >-
+            The main page stays the setup view; no separate idle/ready view is added once setup
+            completes.
+          evidence: [H36]
+        - id: DEC-037
+          statement: >-
+            Setup gains a live check: a "Test" action with a "Connected" state backed by a real
+            per-provider validation call.
+          evidence: [H36]
+
+    - id: INT-010
+      scope: project
+      lifecycle: active
+      statement: >-
+        Speak with Echo stays a gated, in-development feature that normal users cannot reach.
+      evidence: [H34]
+      decisions:
+        - id: DEC-033
+          statement: >-
+            Keep Speak with Echo gated: it must not be available to everybody until it is
+            finished.
+          evidence: [H34]
+        - id: DEC-034
+          statement: >-
+            The redesigned main page exposes no Speak with Echo UI; the gated feature stays
+            off the two views.
+          evidence: [H34]
+
 agent_context:
   research:
     - id: RES-001
@@ -549,6 +684,37 @@ agent_context:
         verifies it, and writes dist/Echo-<version>.dmg plus its sha256.
       basis: code_inspection
       source_ref: seq-2435
+    - id: RES-011
+      intent_ids: [INT-009]
+      statement: >-
+        The current window is a single flat NSStackView of eleven views with no grouping:
+        title, hotkey subtitle, provider popup, the selected provider's credential fields,
+        a mixed row (Save / Refresh Status / Run Diagnostics / Run Output Test), the
+        permission request buttons, Open Services Settings, a permissions sentence, a
+        status line, and a diagnostics label. Every readiness input a state-driven page
+        needs already exists in AppState and AppRefreshSnapshot, but DictationPhase lives
+        only inside DictationController and the recorder has no metering.
+      basis: code_inspection
+      source_ref: seq-200
+    - id: RES-012
+      intent_ids: [INT-009]
+      statement: >-
+        The project's Vertex allowance serves image generation on locations/global:
+        gemini-3-pro-image, gemini-3.1-flash-image and gemini-2.5-flash-image answered
+        generateContent with HTTP 200, while gemini-3.5-flash-image,
+        gemini-3-pro-image-preview, gemini-3-flash-image and gemini-3.8-flash-image
+        returned 404.
+      basis: live_api_probe
+      source_ref: seq-242
+    - id: RES-013
+      intent_ids: [INT-009]
+      statement: >-
+        Swapping views needs no second window: DictationPhase can be lifted into AppState
+        and the window's content stack swapped on phase, with the recording surface in a
+        non-activating NSPanel the way SpeechHudController already does it, so the target
+        app keeps focus. A live waveform needs AVAudioRecorder metering added first.
+      basis: code_inspection
+      source_ref: seq-307
 
   assumptions:
     - id: ASM-001
@@ -594,6 +760,24 @@ agent_context:
       status: agent_derived
       consequence: >-
         If the audio should be discarded instead, that is a small change in the player's stop path.
+    - id: ASM-007
+      intent_ids: [INT-009]
+      statement: >-
+        The setup render's "Start dictating" CTA still has no defined action; the live
+        "Connected" validation is now approved, but the CTA behavior is not.
+      status: agent_derived
+      consequence: >-
+        The CTA either closes the window, does nothing visible, or has to be dropped from the
+        setup view.
+    - id: ASM-008
+      intent_ids: [INT-010]
+      statement: >-
+        The packaging mechanism for gating Speak with Echo (removing the button plus
+        stripping NSServices from the release Info.plist) is the agent's proposal; how the
+        gate is implemented is not decided.
+      status: agent_derived
+      consequence: >-
+        Shipping an ungated build would expose the Service in every user's right-click menu.
 
   observations:
     - id: OBS-001
@@ -621,6 +805,14 @@ agent_context:
         The prefill chain works end to end: the Gemini project box shows redhat-ai-analysis taken
         from the shell profile scan, and the window hides the API key box while Gemini is selected.
       source_ref: seq-2328
+    - id: OBS-005
+      intent_ids: [INT-009]
+      statement: >-
+        Three UI renders were generated with gemini-3-pro-image on
+        redhat-ai-analysis/locations/global and saved under docs/ui-drafts/
+        (01-setup-view.png, 02-recording-hud.png, 02b-recording-window.png) with the prompts
+        in prompts.md; the directory is untracked and HEAD c37dbc3 stays clean.
+      source_ref: seq-307
 
   unapproved_actions:
     - id: ACT-001
@@ -636,9 +828,17 @@ agent_context:
         The draft v0.1.0 release and its DMG were deleted when v0.2.0 was published, which the
         user had not asked for.
       source_ref: seq-2420
+    - id: ACT-003
+      intent_ids: [INT-009]
+      statement: >-
+        A third render (the recording state inside the main window, 02b) and a prompts.md
+        were produced beyond the two views the human asked for; the extra variant was an
+        agent addition for comparison.
+      source_ref: seq-279
 
 open_questions:
   - >-
-    What a spoken summary should do for very short selections, where one third of the original is
-    not enough text to summarize.
+    Short selections (Speak with Echo): what should a spoken summary do when the selection is
+    too short for a one-third summary - force one sentence, read it verbatim, or skip with a
+    status message? Deliberately left open by the human until Speak with Echo work resumes.
 
