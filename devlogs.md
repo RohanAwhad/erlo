@@ -333,3 +333,13 @@ Remaining: pick design B's trigger surface and transcript channel (shared contai
 - Key handling confirmed live: the baked key validates against OpenAI (HTTP 200, 141 models) and is gitignored before it existed; `git check-ignore ios/Echo/Secrets.swift` passes.
 
 Remaining: verify the keyboard-trigger flow on device; observed-refresh the HAI Project IR to record the speech systems now on main.
+
+### Phase: Main-page UI redesign — intent, Gemini renders, checkpoint
+
+- Reframed the window as the app's **main page**, not a settings page: one state-driven surface with two views — **setup** (verdict banner "N steps left", AI engine card with live Test/Connected, Microphone, Keyboard access rows, disabled-until-ready CTA, Advanced diagnostics link) and **recording** shown in a **non-activating floating HUD** (waveform, timer, engine chip, release hint) so the target app keeps focus and the paste target cannot change. No third idle/ready view (DEC-029/030/035/036).
+- Speak with Echo is gated and under development: removed from the UI for now and to be gated out of release builds (INT-010, DEC-033/034).
+- UI renders generated with `gemini-3-pro-image` on the project's Vertex allowance (`redhat-ai-analysis`, `locations/global`). Availability probe: `gemini-3-pro-image`, `gemini-3.1-flash-image` and `gemini-2.5-flash-image` return 200, while `gemini-3.5-flash-image`, `gemini-3-pro-image-preview`, `gemini-3-flash-image` and `gemini-3.8-flash-image` 404. Renders and their prompts live under `docs/ui-drafts/` as the implementation reference (DEC-042).
+- Setup gains a live check: a **Test** action with a **Connected** state backed by a real per-provider validation call (DEC-037).
+- App lifecycle: the red X closes only the window and Echo keeps running (today `applicationShouldTerminateAfterLastWindowClosed` returns `true`, so it quits); clicking the Dock icon must reopen the window. Echo starts at login by default, showing the main window, with the login item switchable in the setup view (DEC-038..041). Implementation plan: `SMAppService` with a LaunchAgent fallback.
+- HAI checkpoint: INT-009 (main page, 12 decisions) and INT-010 (gated Speak, 2 decisions) are active; evidence H33–H39, proposals A2/A3, research RES-011..013. Commits `2252f2b` (checkpoint) and `3ac962c` (window-close/login decisions); this phase adds the renders.
+- Remaining: implement INT-009 (setup view + live Test/Connected, recording HUD, window-close/Dock-reopen, login item, remove the Speak button), gate the Speak Service in packaging, observed-refresh the HAI Project IR.

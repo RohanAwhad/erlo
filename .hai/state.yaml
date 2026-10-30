@@ -6,7 +6,7 @@ project:
 
 snapshot:
   source_session: session-894ea994-e5f4-425e-ad6b-471e66694230
-  captured_through: e0d5cb75-535f-40c0-9bfa-f1bbdc1c7ad8
+  captured_through: f9d9c4cf-12b6-437a-86f7-c3a5340f4756
   semantics: current_state_at_capture
   superseded_entries: omitted
   historical_source: git
@@ -362,6 +362,13 @@ evidence:
       login_window: "show the main window at login"
       login_item_default: "on by default after setup, switchable in the setup view"
 
+  H39:
+    actor: human
+    type: direct_instruction
+    source_ref: f9d9c4cf-12b6-437a-86f7-c3a5340f4756
+    quote: |-
+      why arent ui-drafts pushed? those are required by the implementer. we need to push and log them
+
 human_approved:
   intents:
     - id: INT-001
@@ -563,7 +570,7 @@ human_approved:
       statement: >-
         Echo's main window is the app's main page: a state-driven surface that shows setup
         when Echo is not ready and live recording feedback while the user dictates.
-      evidence: [H33, H34, H36, H37, H38]
+      evidence: [H33, H34, H36, H37, H38, H39]
       decisions:
         - id: DEC-029
           statement: >-
@@ -618,6 +625,11 @@ human_approved:
             Launch at login is on by default once setup completes, and switchable from the setup
             view.
           evidence: [H38]
+        - id: DEC-042
+          statement: >-
+            Commit the UI renders in docs/ui-drafts/ to the repository as the reference the
+            implementation works from.
+          evidence: [H39]
 
     - id: INT-010
       scope: project
@@ -846,7 +858,7 @@ agent_context:
         Three UI renders were generated with gemini-3-pro-image on
         redhat-ai-analysis/locations/global and saved under docs/ui-drafts/
         (01-setup-view.png, 02-recording-hud.png, 02b-recording-window.png) with the prompts
-        in prompts.md; the directory is untracked and HEAD c37dbc3 stays clean.
+        in prompts.md; the directory is committed as the implementation reference (DEC-042).
       source_ref: seq-307
 
   unapproved_actions:
