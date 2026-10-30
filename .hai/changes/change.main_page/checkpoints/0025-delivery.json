@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "id": "checkpoint.change-main-page.0025",
+  "change_id": "change.main_page",
+  "sequence": 25,
+  "phase": "delivery",
+  "status": "completed",
+  "summary": "Final INT-009 delivery: M1/M2/M3 accepted, reviewer integration253/253 and live validation pass, draft PR #1 raised. No merge/release/install.",
+  "actor": "agent",
+  "created_at": "2026-10-30T07:26:49.283013Z",
+  "previous_id": "checkpoint.change-main-page.0024",
+  "repository_revision": null,
+  "project_revision": 7,
+  "delta_ids": [],
+  "task_updates": [
+    {
+      "task_id": "task.main_page.integration",
+      "status": "completed",
+      "evidence": []
+    }
+  ],
+  "artifacts": [
+    {
+      "kind": "report",
+      "reference": "logs/hai-build-loop/INT-009/live-validation/live-validation.md",
+      "description": null
+    }
+  ]
+}
