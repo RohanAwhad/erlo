@@ -1,0 +1,27 @@
+ARGV_JSON=["/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/live-validation/preflight/run-5adc1878ff92/path-probe-v2", "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/live-validation/preflight/run-5adc1878ff92/profile", "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/live-validation/preflight/run-5adc1878ff92/tmp", "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/live-validation/preflight/run-5adc1878ff92/Echo INT-009 Live.app", "/var/folders/_m/kkg08lr546569zj8__2dqfkc0000gn/T"]
+CWD=/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page
+ENV_NAMES=["CFFIXED_USER_HOME", "CLANG_MODULE_CACHE_PATH", "HOME", "LANG", "LC_ALL", "PATH", "SWIFTPM_MODULECACHE_OVERRIDE", "TMPDIR"]
+{
+  "app_path" : "\/Users\/rawhad\/1_Projects\/personal_projects\/superwhisper\/.hai-worktrees\/INT-009-main-page\/logs\/hai-build-loop\/INT-009\/live-validation\/preflight\/run-5adc1878ff92\/Echo INT-009 Live.app",
+  "bundle_id" : "com.echo.int009.live.reaaa1796e7",
+  "derived_paths" : [
+    "\/Users\/rawhad\/1_Projects\/personal_projects\/superwhisper\/.hai-worktrees\/INT-009-main-page\/logs\/hai-build-loop\/INT-009\/live-validation\/preflight\/run-5adc1878ff92\/profile\/Library\/Application Support\/Echo\/config.json",
+    "\/Users\/rawhad\/1_Projects\/personal_projects\/superwhisper\/.hai-worktrees\/INT-009-main-page\/logs\/hai-build-loop\/INT-009\/live-validation\/preflight\/run-5adc1878ff92\/profile\/.zshenv",
+    "\/Users\/rawhad\/1_Projects\/personal_projects\/superwhisper\/.hai-worktrees\/INT-009-main-page\/logs\/hai-build-loop\/INT-009\/live-validation\/preflight\/run-5adc1878ff92\/profile\/.zprofile",
+    "\/Users\/rawhad\/1_Projects\/personal_projects\/superwhisper\/.hai-worktrees\/INT-009-main-page\/logs\/hai-build-loop\/INT-009\/live-validation\/preflight\/run-5adc1878ff92\/profile\/.zshrc",
+    "\/Users\/rawhad\/1_Projects\/personal_projects\/superwhisper\/.hai-worktrees\/INT-009-main-page\/logs\/hai-build-loop\/INT-009\/live-validation\/preflight\/run-5adc1878ff92\/profile\/.config\/gcloud\/application_default_credentials.json",
+    "\/Users\/rawhad\/1_Projects\/personal_projects\/superwhisper\/.hai-worktrees\/INT-009-main-page\/logs\/hai-build-loop\/INT-009\/live-validation\/preflight\/run-5adc1878ff92\/profile\/logs\/echo_diagnostics.log",
+    "\/Users\/rawhad\/1_Projects\/personal_projects\/superwhisper\/.hai-worktrees\/INT-009-main-page\/logs\/hai-build-loop\/INT-009\/live-validation\/preflight\/run-5adc1878ff92\/profile\/Library\/LaunchAgents\/com.echo.app.plist"
+  ],
+  "echo_launched" : false,
+  "foundation_home" : "\/Users\/rawhad\/1_Projects\/personal_projects\/superwhisper\/.hai-worktrees\/INT-009-main-page\/logs\/hai-build-loop\/INT-009\/live-validation\/preflight\/run-5adc1878ff92\/profile",
+  "native_temporary" : "\/var\/folders\/_m\/kkg08lr546569zj8__2dqfkc0000gn\/T",
+  "native_temporary_mode" : "700",
+  "native_temporary_owner" : 501,
+  "personal_configuration_or_credentials_read" : false,
+  "requested_temporary" : "\/Users\/rawhad\/1_Projects\/personal_projects\/superwhisper\/.hai-worktrees\/INT-009-main-page\/logs\/hai-build-loop\/INT-009\/live-validation\/preflight\/run-5adc1878ff92\/tmp",
+  "result" : "PASS",
+  "temporary_policy" : "Darwin ignores TMPDIR here; only production-owned UUID audio may use verified user-private native temp. No directory-wide cleanup permitted."
+}
+
+[exit code: 0]

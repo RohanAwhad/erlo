@@ -1,0 +1,10 @@
+{
+  "protected_scope_changes_from_base": [],
+  "added_catch_lines": [],
+  "added_skip_expectedfail_lines": [
+    "        throw LoginSystemFailure(\"Expected failure was absent\")"
+  ],
+  "old_test_changes_from_M2": [],
+  "fixture_changes_from_base": [],
+  "file_count": 134
+}

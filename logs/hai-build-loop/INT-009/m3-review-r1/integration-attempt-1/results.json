@@ -1,0 +1,38 @@
+[
+  {
+    "name": "versions",
+    "argv": [
+      "swift",
+      "--version"
+    ],
+    "exit_code": 0,
+    "elapsed_seconds": 0.727,
+    "count": null,
+    "failures": null,
+    "sha256": "fa4f04510ddc7bd7b0651735de8d7ca21357ac2bc53f88110566fbb818ce57d8"
+  },
+  {
+    "name": "integration",
+    "argv": [
+      "swift",
+      "test",
+      "--filter",
+      "EchoTests.MainPageIntegrationTests",
+      "--scratch-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m3-review-r1/integration-attempt-1/build",
+      "--cache-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m3-review-r1/integration-attempt-1/swift-cache",
+      "--config-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m3-review-r1/integration-attempt-1/swift-config",
+      "--security-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m3-review-r1/integration-attempt-1/swift-security",
+      "--disable-keychain",
+      "--disable-netrc"
+    ],
+    "exit_code": 1,
+    "elapsed_seconds": 17.666,
+    "count": null,
+    "failures": null,
+    "sha256": "94b22de9e41244842dee2af1c102d248cfc6ac5e1f22bdbff6a00e5cdaa47147"
+  }
+]

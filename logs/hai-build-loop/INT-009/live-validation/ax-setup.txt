@@ -1,0 +1,153 @@
+AXApplication title=Echo INT009 Live
+  AXWindow title=Echo
+    AXScrollArea id=setup-scroll
+      AXStaticText id=setup-title value=Echo
+      AXStaticText id=setup-subtitle value=Hold right Option to dictate. Release to transcribe and inse
+      AXStaticText id=readiness-banner value=Ready — hold right Option to dictate; release to transcribe 
+      AXStaticText value=AI engine
+      AXStaticText value=Speech-to-text backend
+      AXStaticText id=connection-status value=Connected
+      AXRadioGroup id=provider-selector
+        AXRadioButton
+        AXRadioButton
+      AXStaticText value=Project
+      AXTextField id=gemini-project value=lightwell-devel
+      AXStaticText value=Location
+      AXTextField id=gemini-location value=global
+      AXStaticText value=Model
+      AXTextField id=gemini-model value=gemini-3.5-flash
+      AXButton id=save-settings title=Save Gemini Settings
+      AXButton id=test-connection title=Test
+      AXStaticText id=connection-detail value=API checked · Oct 30, 2026 at 3:22 AM
+Gemini (Vertex) · gemi
+      AXStaticText value=Microphone
+      AXStaticText value=Microphone
+      AXStaticText id=microphone-status value=Granted
+      AXStaticText id=microphone-detail value=Microphone access is granted.
+      AXStaticText value=Keyboard access
+      AXStaticText value=Accessibility
+      AXStaticText id=accessibility-status value=Granted
+      AXStaticText id=accessibility-detail value=Accessibility and PostEvent access granted for cursor insert
+      AXStaticText value=Input Monitoring
+      AXStaticText id=input-monitoring-status value=Granted
+      AXStaticText id=input-monitoring-detail value=Input Monitoring access is granted.
+      AXStaticText id=hotkey-status value=Hotkey active · backend: eventTap,globalMonitor,poll. Setup 
+      AXStaticText value=Launch at login
+      AXCheckBox id=login-enabled title=Start Echo at login
+      AXStaticText id=login-status value=Unavailable
+      AXStaticText id=login-detail value=Actual system status: Unavailable. Requested: Off. Available
+      AXStaticText id=ready-hint value=Ready — hold right Option to dictate; release to transcribe 
+      AXStaticText id=runtime-feedback value=Status: ready - hold right option
+      AXCheckBox id=advanced-disclosure title=Advanced diagnostics
+      AXScrollBar
+        AXValueIndicator
+        AXButton
+        AXButton
+        AXButton
+        AXButton
+    AXButton
+    AXButton
+      AXGroup
+    AXButton
+    AXStaticText value=Echo
+  AXMenuBar
+    AXMenuBarItem title=Apple
+      AXMenu
+        AXMenuItem id=_aboutThisMacRequested: title=About This Mac
+        AXMenuItem id=_systemInformationRequested: title=System Information
+        AXMenuItem
+        AXMenuItem id=_systemSettingsRequested: title=System Settings…, 1 update
+        AXMenuItem id=_appStoreRequested: title=App Store…, 6 updates
+        AXMenuItem
+        AXMenuItem id=_recentsRequested: title=Recent Items
+          AXMenu
+            AXMenuItem title=Applications
+            AXMenuItem id=_recentItemRequested: title=Archive Utility.app
+            AXMenuItem id=_recentItemRequested: title=Show “Archive Utility.app” in Finder
+            AXMenuItem id=_recentItemRequested: title=DeepSeek Harness.app
+            AXMenuItem id=_recentItemRequested: title=Show “DeepSeek Harness.app” in Finder
+            AXMenuItem id=_recentItemRequested: title=Echo.app
+            AXMenuItem id=_recentItemRequested: title=Show “Echo.app” in Finder
+            AXMenuItem id=_recentItemRequested: title=FaceTime.app
+            AXMenuItem id=_recentItemRequested: title=Show “FaceTime.app” in Finder
+            AXMenuItem id=_recentItemRequested: title=Finder.app
+            AXMenuItem id=_recentItemRequested: title=Show “Finder.app” in Finder
+            AXMenuItem id=_recentItemRequested: title=Google Chrome.app
+            AXMenuItem id=_recentItemRequested: title=Show “Google Chrome.app” in Finder
+            AXMenuItem id=_recentItemRequested: title=Messages.app
+            AXMenuItem id=_recentItemRequested: title=Show “Messages.app” in Finder
+            AXMenuItem id=_recentItemRequested: title=Passwords.app
+            AXMenuItem id=_recentItemRequested: title=Show “Passwords.app” in Finder
+            AXMenuItem id=_recentItemRequested: title=Preview.app
+            AXMenuItem id=_recentItemRequested: title=Show “Preview.app” in Finder
+            AXMenuItem id=_recentItemRequested: title=Reminders.app
+            AXMenuItem id=_recentItemRequested: title=Show “Reminders.app” in Finder
+            AXMenuItem
+            AXMenuItem title=Documents
+            AXMenuItem id=_recentItemRequested: title=1-agents-python
+            AXMenuItem id=_recentItemRequested: title=Show “1-agents-python” in Finder
+            AXMenuItem id=_recentItemRequested: title=2-agents-python
+            AXMenuItem id=_recentItemRequested: title=Show “2-agents-python” in Finder
+            AXMenuItem id=_recentItemRequested: title=analyze_agent_eval_pipeline
+            AXMenuItem id=_recentItemRequested: title=Show “analyze_agent_eval_pipeline” in Finder
+            AXMenuItem id=_recentItemRequested: title=Ashish Anil, your booking is reserved!.pdf
+            AXMenuItem id=_recentItemRequested: title=Show “Ashish Anil, your booking is reserved!.pdf” in Finder
+            AXMenuItem id=_recentItemRequested: title=deepseek-harness
+            AXMenuItem id=_recentItemRequested: title=Show “deepseek-harness” in Finder
+            AXMenuItem id=_recentItemRequested: title=docs
+            AXMenuItem id=_recentItemRequested: title=Show “docs” in Finder
+            AXMenuItem id=_recentItemRequested: title=refactory-dsh
+            AXMenuItem id=_recentItemRequested: title=Show “refactory-dsh” in Finder
+            AXMenuItem id=_recentItemRequested: title=rewrite_adapter_data.py
+            AXMenuItem id=_recentItemRequested: title=Show “rewrite_adapter_data.py” in Finder
+            AXMenuItem id=_recentItemRequested: title=teenygrad
+            AXMenuItem id=_recentItemRequested: title=Show “teenygrad” in Finder
+            AXMenuItem id=_recentItemRequested: title=tmp.md
+            AXMenuItem id=_recentItemRequested: title=Show “tmp.md” in Finder
+            AXMenuItem
+            AXMenuItem title=Servers
+            AXMenuItem id=_recentItemRequested: title=Macintosh HD
+            AXMenuItem id=_recentItemRequested: title=OrbStack
+            AXMenuItem
+            AXMenuItem id=_clearRecentItemsRequested: title=Clear Menu
+        AXMenuItem
+        AXMenuItem id=_forceQuitPanelRequested: title=Force Quit…
+        AXMenuItem id=_forceQuitRequested: title=Force Quit Echo INT009 Live
+        AXMenuItem
+        AXMenuItem id=_sleepRequested: title=Sleep
+        AXMenuItem id=_restartRequested: title=Restart…
+        AXMenuItem id=_restartNowRequested: title=Restart
+        AXMenuItem id=_shutDownRequested: title=Shut Down…
+        AXMenuItem id=_shutDownNowRequested: title=Shut Down
+        AXMenuItem
+        AXMenuItem id=_lockScreenRequested: title=Lock Screen
+        AXMenuItem id=_logOutRequested: title=Log Out Rohan Awhad…
+        AXMenuItem id=_logOutNowRequested: title=Log Out Rohan Awhad
+        AXMenuItem
+    AXMenuBarItem title=Echo INT009 Live
+      AXMenu
+        AXMenuItem id=orderFrontStandardAboutPanel: title=About Echo
+        AXMenuItem
+        AXMenuItem id=hide: title=Hide Echo
+        AXMenuItem id=hideOtherApplications: title=Hide Others
+        AXMenuItem id=unhideAllApplications: title=Show All
+        AXMenuItem
+        AXMenuItem id=terminate: title=Quit Echo
+        AXMenuItem id=NSAlternateQuitMenuItem title=Quit and Keep Windows
+    AXMenuBarItem title=Edit
+      AXMenu
+        AXMenuItem id=undo: title=Undo
+        AXMenuItem id=redo: title=Redo
+        AXMenuItem
+        AXMenuItem id=cut: title=Cut
+        AXMenuItem id=copy: title=Copy
+        AXMenuItem id=paste: title=Paste
+        AXMenuItem id=selectAll: title=Select All
+        AXMenuItem
+        AXMenuItem id=_NSMenuItemAutoFillIdentifier title=AutoFill
+          AXMenu
+            AXMenuItem id=_handleInsertFromContactsCommand: title=Contact…
+            AXMenuItem id=_handleInsertFromPasswordsCommand: title=Passwords…
+            AXMenuItem id=_handleInsertFromCreditCardsCommand: title=Credit Card…
+        AXMenuItem id=startDictation: title=Start Dictation…
+        AXMenuItem id=orderFrontCharacterPalette: title=Emoji & Symbols

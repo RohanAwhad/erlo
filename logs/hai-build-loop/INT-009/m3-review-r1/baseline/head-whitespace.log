@@ -1,0 +1,6 @@
+CWD=/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page
+PRESCRIBED_ARGV=["git", "diff", "--check", "HEAD", "--", "Sources", "Tests", "docs", "README.md", "AGENTS.md", "devlogs.md", "Package.swift", "scripts"]
+ARGV=["git", "diff", "--check", "HEAD", "--", "Sources", "Tests", "docs", "README.md", "AGENTS.md", "devlogs.md", "Package.swift", "scripts"]
+ENV_NAMES=["CFFIXED_USER_HOME", "CLANG_MODULE_CACHE_PATH", "ECHO_TEST_ROOT", "HOME", "LANG", "NODE_OPTIONS", "NO_COLOR", "PATH", "PWD", "SWIFTPM_BUILD_DIR", "SWIFTPM_MODULECACHE_OVERRIDE", "TERM", "TMPDIR", "TSX_DISABLE_CACHE", "XDG_CACHE_HOME", "XDG_CONFIG_HOME", "npm_config_cache", "npm_config_update_notifier"]
+
+[exit code: 0]

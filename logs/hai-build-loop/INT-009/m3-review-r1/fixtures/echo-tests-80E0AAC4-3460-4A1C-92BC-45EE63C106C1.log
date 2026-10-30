@@ -1,0 +1,125 @@
+2026-10-30T06:50:01Z recording_file bytes=3072
+2026-10-30T06:50:01Z recording_file bytes=2048
+2026-10-30T06:50:01Z recording_file bytes=256
+2026-10-30T06:50:01Z recording_file bytes=512
+2026-10-30T06:50:01Z recording_file bytes=1024
+2026-10-30T06:50:01Z recording_file bytes=1024
+2026-10-30T06:50:01Z recording_file bytes=1024
+2026-10-30T06:50:01Z recording_file bytes=1024
+2026-10-30T06:50:01Z recording_file bytes=1024
+2026-10-30T06:50:01Z recording_file bytes=1024
+2026-10-30T06:50:01Z recording_file bytes=1024
+2026-10-30T06:50:01Z recording_file bytes=1024
+2026-10-30T06:50:01Z recording_file bytes=1024
+2026-10-30T06:50:01Z recording_file bytes=1024
+2026-10-30T06:50:01Z recording_file bytes=1024
+2026-10-30T06:50:01Z transcription_failed provider=gemini stage=api status=403 reason=PERMISSION_DENIED body={"error":{"code":403,"status":"PERMISSION_DENIED"}}
+2026-10-30T06:50:01Z transcription_failed provider=gemini stage=auth reason=gemini auth: ADC missing (run: gcloud auth application-default login)
+2026-10-30T06:50:01Z transcription_failed provider=gemini stage=file_read file=echo-missing-8DC92891-AAB0-408E-BE73-88A188CC38E0.m4a
+2026-10-30T06:50:01Z transcription_failed provider=gemini stage=transport error=The operation couldn’t be completed. (NSURLErrorDomain error -1009.)
+2026-10-30T06:50:01Z m3_native_fixture closed requests=0 starts=0 outputs=0 removals=0 replies=0
+2026-10-30T06:50:02Z recording_file bytes=33
+2026-10-30T06:50:02Z text_output synthetic-m3-output post=true
+2026-10-30T06:50:02Z text_output clipboard=true
+2026-10-30T06:50:02Z text_output method=unicode
+2026-10-30T06:50:02Z m3_native_fixture closed requests=2 starts=1 outputs=1 removals=1 replies=0
+2026-10-30T06:50:02Z recording_file bytes=33
+2026-10-30T06:50:02Z text_output synthetic-m3-output post=true
+2026-10-30T06:50:02Z text_output clipboard=true
+2026-10-30T06:50:02Z text_output method=unicode
+2026-10-30T06:50:02Z m3_native_fixture closed requests=3 starts=1 outputs=1 removals=1 replies=0
+2026-10-30T06:50:02Z m3_native_fixture closed requests=5 starts=0 outputs=0 removals=0 replies=0
+2026-10-30T06:50:02Z m3_native_fixture closed requests=0 starts=0 outputs=0 removals=0 replies=0
+2026-10-30T06:50:02Z m3_native_fixture closed requests=0 starts=0 outputs=0 removals=0 replies=0
+2026-10-30T06:50:02Z m3_native_fixture closed requests=0 starts=0 outputs=0 removals=0 replies=0
+2026-10-30T06:50:02Z m3_native_fixture closed requests=8 starts=0 outputs=0 removals=0 replies=0
+2026-10-30T06:50:02Z recording_file bytes=33
+2026-10-30T06:50:02Z text_output synthetic-m3-output post=true
+2026-10-30T06:50:02Z text_output clipboard=true
+2026-10-30T06:50:02Z text_output method=unicode
+2026-10-30T06:50:02Z m3_native_fixture closed requests=2 starts=1 outputs=1 removals=1 replies=0
+2026-10-30T06:50:02Z recording_file bytes=33
+2026-10-30T06:50:02Z text_output synthetic-m3-output post=true
+2026-10-30T06:50:02Z text_output clipboard=true
+2026-10-30T06:50:02Z text_output method=unicode
+2026-10-30T06:50:02Z m3_native_fixture closed requests=3 starts=1 outputs=1 removals=1 replies=0
+2026-10-30T06:50:02Z m3_native_fixture closed requests=0 starts=0 outputs=0 removals=0 replies=1
+2026-10-30T06:50:02Z m3_native_fixture closed requests=0 starts=0 outputs=0 removals=0 replies=1
+2026-10-30T06:50:03Z recording_file bytes=33
+2026-10-30T06:50:03Z recording_file bytes=33
+2026-10-30T06:50:03Z m3_native_fixture closed requests=3 starts=2 outputs=0 removals=2 replies=1
+2026-10-30T06:50:03Z m3_native_fixture closed requests=1 starts=0 outputs=0 removals=0 replies=0
+2026-10-30T06:50:03Z m3_native_fixture closed requests=1 starts=0 outputs=0 removals=0 replies=0
+2026-10-30T06:50:03Z m3_native_fixture closed requests=1 starts=0 outputs=0 removals=0 replies=0
+2026-10-30T06:50:03Z recording_file bytes=33
+2026-10-30T06:50:03Z text_output synthetic-m3-output post=true
+2026-10-30T06:50:03Z text_output clipboard=true
+2026-10-30T06:50:03Z text_output method=unicode
+2026-10-30T06:50:03Z recording_file bytes=33
+2026-10-30T06:50:03Z text_output synthetic-m3-output post=true
+2026-10-30T06:50:03Z text_output clipboard=true
+2026-10-30T06:50:03Z text_output method=unicode
+2026-10-30T06:50:03Z m3_native_fixture closed requests=3 starts=2 outputs=2 removals=2 replies=0
+2026-10-30T06:50:03Z m3_native_fixture closed requests=0 starts=1 outputs=0 removals=1 replies=0
+2026-10-30T06:50:03Z recording_file bytes=33
+2026-10-30T06:50:03Z m3_native_fixture closed requests=1 starts=1 outputs=0 removals=1 replies=0
+2026-10-30T06:50:03Z recording_file bytes=33
+2026-10-30T06:50:03Z m3_native_fixture closed requests=1 starts=1 outputs=0 removals=1 replies=1
+2026-10-30T06:50:03Z m3_native_fixture closed requests=0 starts=1 outputs=0 removals=0 replies=0
+2026-10-30T06:50:03Z m3_native_fixture closed requests=0 starts=1 outputs=0 removals=1 replies=0
+2026-10-30T06:50:03Z m3_native_fixture closed requests=0 starts=1 outputs=0 removals=0 replies=0
+2026-10-30T06:50:03Z recording_file bytes=33
+2026-10-30T06:50:03Z m3_native_fixture closed requests=1 starts=1 outputs=0 removals=1 replies=0
+2026-10-30T06:50:04Z recording_file bytes=33
+2026-10-30T06:50:04Z transcription_failed provider=openai stage=api status=503 reason=synthetic_unavailable body={"error":{"code":"synthetic_unavailable"}}
+2026-10-30T06:50:04Z m3_native_fixture closed requests=1 starts=1 outputs=0 removals=1 replies=0
+2026-10-30T06:50:04Z recording_file bytes=33
+2026-10-30T06:50:04Z text_output synthetic-m3-output post=false
+2026-10-30T06:50:04Z text_output clipboard=true
+2026-10-30T06:50:04Z text_output method=clipboard_only reason=post_event_access_missing
+2026-10-30T06:50:04Z m3_native_fixture closed requests=1 starts=1 outputs=1 removals=1 replies=0
+2026-10-30T06:50:04Z recording_file bytes=33
+2026-10-30T06:50:04Z text_output synthetic-m3-output post=false
+2026-10-30T06:50:04Z text_output clipboard=false
+2026-10-30T06:50:04Z text_output method=clipboard_only reason=post_event_access_missing
+2026-10-30T06:50:04Z m3_native_fixture closed requests=1 starts=1 outputs=1 removals=1 replies=0
+2026-10-30T06:50:04Z recording_file bytes=33
+2026-10-30T06:50:04Z text_output synthetic-m3-output post=true
+2026-10-30T06:50:04Z text_output clipboard=true
+2026-10-30T06:50:04Z text_output method=cmdv_fallback
+2026-10-30T06:50:04Z m3_native_fixture closed requests=1 starts=1 outputs=1 removals=1 replies=0
+2026-10-30T06:50:04Z recording_file bytes=1024
+2026-10-30T06:50:04Z recording_file bytes=1024
+2026-10-30T06:50:04Z recording_file bytes=1024
+2026-10-30T06:50:05Z recording_file bytes=100
+2026-10-30T06:50:05Z transcription_failed stage=file_read file=echo-missing-2F0F054C-7B99-4A09-A7F5-3B4B5270A056.m4a
+2026-10-30T06:50:05Z transcription_failed provider=openai stage=api status=401 reason=HTTP 401 body={"error":{"message":"unauthorized"}} 
+2026-10-30T06:50:05Z transcription_failed provider=openai stage=api status=429 reason=credit_balance_exhausted body={"error":{"message":"You have no credits remaining.","type":"insufficient_quota","code":"credit_balance_exhausted"}}
+2026-10-30T06:50:05Z transcription_failed stage=transport error=The operation couldn’t be completed. (NSURLErrorDomain error -1009.)
+2026-10-30T06:50:05Z recording_file bytes=1024
+2026-10-30T06:50:05Z speak_ok summary_chars=4 audio_bytes=16 file=echo-speak-8D96FC00-73C3-4736-ACAC-37FE0E54EC99.wav
+2026-10-30T06:50:05Z speak_failed stage=api op=summarize status=403 reason=PERMISSION_DENIED
+2026-10-30T06:50:05Z speak_failed stage=api op=summarize status=429 reason=RESOURCE_EXHAUSTED
+2026-10-30T06:50:05Z speak_failed stage=auth op=summarize reason=gemini auth: ADC missing (run: gcloud auth application-default login)
+2026-10-30T06:50:05Z speak_failed stage=decode op=summarize status=200
+2026-10-30T06:50:05Z speak_failed stage=transport op=summarize error=The operation couldn’t be completed. (NSURLErrorDomain error -1009.)
+2026-10-30T06:50:05Z speak_failed stage=decode op=synthesize status=200
+2026-10-30T06:50:05Z fixture_root_selection_probe
+2026-10-30T06:50:05Z text_output offline-fixture post=true
+2026-10-30T06:50:05Z text_output clipboard=false
+2026-10-30T06:50:05Z text_output method=clipboard_only
+2026-10-30T06:50:05Z text_output offline-fixture post=true
+2026-10-30T06:50:05Z text_output clipboard=true
+2026-10-30T06:50:05Z text_output method=cmdv_fallback
+2026-10-30T06:50:05Z text_output offline-fixture post=false
+2026-10-30T06:50:05Z text_output clipboard=true
+2026-10-30T06:50:05Z text_output method=clipboard_only reason=post_event_access_missing
+2026-10-30T06:50:05Z text_output offline-fixture post=true
+2026-10-30T06:50:05Z text_output clipboard=true
+2026-10-30T06:50:05Z text_output method=unicode
+2026-10-30T06:50:06Z recording_file bytes=1024
+2026-10-30T06:50:06Z recording_file bytes=1024
+2026-10-30T06:50:06Z recording_file bytes=1024
+2026-10-30T06:50:06Z recording_file bytes=1024
+2026-10-30T06:50:06Z recording_file bytes=1024
+2026-10-30T06:50:06Z recording_file bytes=1024

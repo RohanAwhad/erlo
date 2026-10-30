@@ -1,0 +1,70 @@
+{
+  "verdict": "PASS",
+  "tested_snapshot_sha256": "c67e3c85f52efa52d170531c6fac49381ef93fee5effa8c69dce71bc6c6b8fec",
+  "input_file_count": 135,
+  "before_after_snapshot_identical": true,
+  "all_initial_inputs_preserved": true,
+  "integration_file": {
+    "path": "Tests/EchoTests/MainPageIntegrationTests.swift",
+    "sha256": "37f1e42b111e1f684d031e126d31c870279769509213ee579c0ed1ebe6ac0288",
+    "mode": "0600",
+    "bytes": 58060,
+    "tracked": false
+  },
+  "baseline_count": 240,
+  "final_discovered_and_passed": 253,
+  "new_integration_count": 13,
+  "suite_counts": {
+    "EchoTests.AppBehaviorTests": 6,
+    "EchoTests.AppConfigTests": 12,
+    "EchoTests.AppStoreFlowTests": 16,
+    "EchoTests.DictationBehaviorTests": 6,
+    "EchoTests.DictationControllerBehaviorTests": 7,
+    "EchoTests.DictationFeedbackTests": 9,
+    "EchoTests.EchoMainMenuTests": 3,
+    "EchoTests.GeminiTranscriberTests": 10,
+    "EchoTests.LaunchAtLoginTests": 38,
+    "EchoTests.MainPageIntegrationTests": 13,
+    "EchoTests.MainPageRuntimeTests": 9,
+    "EchoTests.MainPageStateTests": 10,
+    "EchoTests.MainPageViewTests": 15,
+    "EchoTests.MultipartBodyTests": 1,
+    "EchoTests.OpenAITranscriberTests": 5,
+    "EchoTests.PermissionGuidanceTests": 6,
+    "EchoTests.ProviderConnectionTests": 15,
+    "EchoTests.RecordingMeterTests": 6,
+    "EchoTests.ShellEnvSeedTests": 8,
+    "EchoTests.SpeechPlaybackTests": 7,
+    "EchoTests.SpeechServiceTests": 21,
+    "EchoTests.TestPathsTests": 4,
+    "EchoTests.TextPasterTests": 5,
+    "EchoTests.VertexAuthTests": 11,
+    "EchoTests.WindowLifecycleTests": 10
+  },
+  "fixture_ledger": {
+    "echo-tests-2706897D-356C-4310-9DEB-FC09A1B4C6C5.log": {
+      "closed_fixture_count": 28,
+      "totals": {
+        "requests": 39,
+        "starts": 19,
+        "outputs": 9,
+        "removals": 17,
+        "replies": 4
+      }
+    },
+    "echo-tests-80E0AAC4-3460-4A1C-92BC-45EE63C106C1.log": {
+      "closed_fixture_count": 28,
+      "totals": {
+        "requests": 39,
+        "starts": 19,
+        "outputs": 9,
+        "removals": 17,
+        "replies": 4
+      }
+    }
+  }
+}
+RETENTION_COUNTS={"base": 115, "M1": 206, "M2": 240, "prior_M2": 232}
+REMAINING_FIXTURE_ARTIFACT_COUNT=26
+VERIFICATION_SHA256=0097799ed3a66b5b697bcdfa3d16a0572e1b925ddc9384e9fe78c35c3f185a6a
+[exit code: 0]

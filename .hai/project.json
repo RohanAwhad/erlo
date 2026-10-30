@@ -5,10 +5,10 @@
     "name": "Echo",
     "mode": "brownfield",
     "description": "macOS hold-to-talk dictation: hold right option, record mic, transcribe, insert text at the cursor.",
-    "revision": 6,
+    "revision": 7,
     "created_at": "2026-10-01T19:37:28.020879Z",
-    "updated_at": "2026-10-30T03:46:00Z",
-    "repository_revision": "6383933dd67055179ee30df315dbdf65ddbb3b18"
+    "updated_at": "2026-10-30T07:30:00Z",
+    "repository_revision": "1091201687e6bc3717a3ccad4c034791287c741d"
   },
   "nodes": [
     {
@@ -375,15 +375,15 @@
         "evidence": [
           {
             "kind": "code",
-            "reference": "Sources/superwhisper/UI/EchoWindowController.swift:15-56,110-120,159-163,183-194",
-            "description": "providerPopUp, the lazy geminiRow (project/location/model + Save Gemini Settings), updateProviderVisibility toggling isHidden, and the three permission buttons.",
+            "reference": "Sources/superwhisper/UI/EchoWindowController.swift; Sources/superwhisper/UI/RecordingHudController.swift",
+            "description": "Persistent setup page with grouped provider/permission/login cards, nonactionable ready hint, and a read-only nonactivating recording HUD panel.",
             "repository_revision": null,
             "stance": "supports"
           },
           {
             "kind": "code",
             "reference": "Sources/superwhisper/UI/EchoMainMenu.swift",
-            "description": null,
+            "description": "App and Edit responder menu actions retained unchanged.",
             "repository_revision": null,
             "stance": "supports"
           }
@@ -1354,27 +1354,27 @@
         "note": "Explicit request selects already approved INT-009; no new requirements or human-approved state edits. INT-010 release gating is not included."
       },
       "observation": {
-        "status": "partial",
+        "status": "supported",
         "confidence": "high",
         "evidence": [
           {
             "kind": "code",
-            "reference": "Sources/superwhisper/UI/EchoWindowController.swift:5-14",
-            "description": "Existing provider/save/permission callbacks form the baseline setup boundary, but no live Test action or recording HUD exists.",
-            "repository_revision": null,
-            "stance": "supports"
-          },
-          {
-            "kind": "code",
-            "reference": "Sources/superwhisper/AppDelegate.swift:92-94",
-            "description": "Closing the last window currently terminates Echo; INT-009 lifecycle change is pending.",
+            "reference": "Sources/superwhisper/MainPageRuntime.swift; Sources/superwhisper/UI/EchoWindowController.swift; Sources/superwhisper/UI/RecordingHudController.swift",
+            "description": "Production runtime drives persistent setup controls, real provider checks and the nonactivating recording HUD; close keeps the app alive and Dock reopens the retained window.",
             "repository_revision": null,
             "stance": "supports"
           },
           {
             "kind": "test",
-            "reference": "logs/hai-build-loop/INT-009/baseline-tests.log",
-            "description": "Execution-tree swift build and swift test exit 0 before implementation; baseline only, not acceptance evidence.",
+            "reference": "logs/hai-build-loop/INT-009/m3-review-r1/integration.md",
+            "description": "Independent reviewer-owned suite: 13/13 integration methods, full 253/253, debug/release builds and prescribed gates all pass on the frozen 135-input snapshot.",
+            "repository_revision": null,
+            "stance": "supports"
+          },
+          {
+            "kind": "test",
+            "reference": "logs/hai-build-loop/INT-009/live-validation/live-evidence.json",
+            "description": "Authorized live run of the accepted release binary: real native close/Dock reopen, real Vertex countTokens Test reaching Connected, and a real right-Option recording producing HUD plus unicode insertion. Login next-launch and TCC changes were not exercised.",
             "repository_revision": null,
             "stance": "supports"
           }
@@ -1535,6 +1535,7 @@
     "obs.reconcile.gemini.20261001",
     "obs.refresh.head.20261002",
     "intent.main_page.20261030",
-    "obs.main_page.baseline.20261030"
+    "obs.main_page.baseline.20261030",
+    "obs.main_page.final.20261030"
   ]
 }

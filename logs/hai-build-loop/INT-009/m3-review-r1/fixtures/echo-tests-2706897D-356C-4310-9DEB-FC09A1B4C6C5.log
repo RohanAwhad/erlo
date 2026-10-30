@@ -1,0 +1,71 @@
+2026-10-30T06:49:58Z m3_native_fixture closed requests=0 starts=0 outputs=0 removals=0 replies=0
+2026-10-30T06:49:58Z recording_file bytes=33
+2026-10-30T06:49:58Z text_output synthetic-m3-output post=true
+2026-10-30T06:49:58Z text_output clipboard=true
+2026-10-30T06:49:58Z text_output method=unicode
+2026-10-30T06:49:58Z m3_native_fixture closed requests=2 starts=1 outputs=1 removals=1 replies=0
+2026-10-30T06:49:58Z recording_file bytes=33
+2026-10-30T06:49:58Z text_output synthetic-m3-output post=true
+2026-10-30T06:49:58Z text_output clipboard=true
+2026-10-30T06:49:58Z text_output method=unicode
+2026-10-30T06:49:58Z m3_native_fixture closed requests=3 starts=1 outputs=1 removals=1 replies=0
+2026-10-30T06:49:58Z m3_native_fixture closed requests=5 starts=0 outputs=0 removals=0 replies=0
+2026-10-30T06:49:58Z m3_native_fixture closed requests=0 starts=0 outputs=0 removals=0 replies=0
+2026-10-30T06:49:58Z m3_native_fixture closed requests=0 starts=0 outputs=0 removals=0 replies=0
+2026-10-30T06:49:58Z m3_native_fixture closed requests=0 starts=0 outputs=0 removals=0 replies=0
+2026-10-30T06:49:58Z m3_native_fixture closed requests=8 starts=0 outputs=0 removals=0 replies=0
+2026-10-30T06:49:58Z recording_file bytes=33
+2026-10-30T06:49:58Z text_output synthetic-m3-output post=true
+2026-10-30T06:49:58Z text_output clipboard=true
+2026-10-30T06:49:58Z text_output method=unicode
+2026-10-30T06:49:58Z m3_native_fixture closed requests=2 starts=1 outputs=1 removals=1 replies=0
+2026-10-30T06:49:58Z recording_file bytes=33
+2026-10-30T06:49:58Z text_output synthetic-m3-output post=true
+2026-10-30T06:49:58Z text_output clipboard=true
+2026-10-30T06:49:58Z text_output method=unicode
+2026-10-30T06:49:58Z m3_native_fixture closed requests=3 starts=1 outputs=1 removals=1 replies=0
+2026-10-30T06:49:59Z m3_native_fixture closed requests=0 starts=0 outputs=0 removals=0 replies=1
+2026-10-30T06:49:59Z m3_native_fixture closed requests=0 starts=0 outputs=0 removals=0 replies=1
+2026-10-30T06:49:59Z recording_file bytes=33
+2026-10-30T06:49:59Z recording_file bytes=33
+2026-10-30T06:49:59Z m3_native_fixture closed requests=3 starts=2 outputs=0 removals=2 replies=1
+2026-10-30T06:49:59Z m3_native_fixture closed requests=1 starts=0 outputs=0 removals=0 replies=0
+2026-10-30T06:49:59Z m3_native_fixture closed requests=1 starts=0 outputs=0 removals=0 replies=0
+2026-10-30T06:49:59Z m3_native_fixture closed requests=1 starts=0 outputs=0 removals=0 replies=0
+2026-10-30T06:49:59Z recording_file bytes=33
+2026-10-30T06:49:59Z text_output synthetic-m3-output post=true
+2026-10-30T06:49:59Z text_output clipboard=true
+2026-10-30T06:49:59Z text_output method=unicode
+2026-10-30T06:49:59Z recording_file bytes=33
+2026-10-30T06:49:59Z text_output synthetic-m3-output post=true
+2026-10-30T06:49:59Z text_output clipboard=true
+2026-10-30T06:49:59Z text_output method=unicode
+2026-10-30T06:49:59Z m3_native_fixture closed requests=3 starts=2 outputs=2 removals=2 replies=0
+2026-10-30T06:49:59Z m3_native_fixture closed requests=0 starts=1 outputs=0 removals=1 replies=0
+2026-10-30T06:49:59Z recording_file bytes=33
+2026-10-30T06:49:59Z m3_native_fixture closed requests=1 starts=1 outputs=0 removals=1 replies=0
+2026-10-30T06:49:59Z recording_file bytes=33
+2026-10-30T06:49:59Z m3_native_fixture closed requests=1 starts=1 outputs=0 removals=1 replies=1
+2026-10-30T06:49:59Z m3_native_fixture closed requests=0 starts=1 outputs=0 removals=0 replies=0
+2026-10-30T06:49:59Z m3_native_fixture closed requests=0 starts=1 outputs=0 removals=1 replies=0
+2026-10-30T06:50:00Z m3_native_fixture closed requests=0 starts=1 outputs=0 removals=0 replies=0
+2026-10-30T06:50:00Z recording_file bytes=33
+2026-10-30T06:50:00Z m3_native_fixture closed requests=1 starts=1 outputs=0 removals=1 replies=0
+2026-10-30T06:50:00Z recording_file bytes=33
+2026-10-30T06:50:00Z transcription_failed provider=openai stage=api status=503 reason=synthetic_unavailable body={"error":{"code":"synthetic_unavailable"}}
+2026-10-30T06:50:00Z m3_native_fixture closed requests=1 starts=1 outputs=0 removals=1 replies=0
+2026-10-30T06:50:00Z recording_file bytes=33
+2026-10-30T06:50:00Z text_output synthetic-m3-output post=false
+2026-10-30T06:50:00Z text_output clipboard=true
+2026-10-30T06:50:00Z text_output method=clipboard_only reason=post_event_access_missing
+2026-10-30T06:50:00Z m3_native_fixture closed requests=1 starts=1 outputs=1 removals=1 replies=0
+2026-10-30T06:50:00Z recording_file bytes=33
+2026-10-30T06:50:00Z text_output synthetic-m3-output post=false
+2026-10-30T06:50:00Z text_output clipboard=false
+2026-10-30T06:50:00Z text_output method=clipboard_only reason=post_event_access_missing
+2026-10-30T06:50:00Z m3_native_fixture closed requests=1 starts=1 outputs=1 removals=1 replies=0
+2026-10-30T06:50:00Z recording_file bytes=33
+2026-10-30T06:50:00Z text_output synthetic-m3-output post=true
+2026-10-30T06:50:00Z text_output clipboard=true
+2026-10-30T06:50:00Z text_output method=cmdv_fallback
+2026-10-30T06:50:00Z m3_native_fixture closed requests=1 starts=1 outputs=1 removals=1 replies=0

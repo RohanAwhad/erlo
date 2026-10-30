@@ -187,7 +187,7 @@ Steps:
 5. Open **Advanced diagnostics** and use **Refresh Status**. **Run Diagnostics** is
    an explicit monitor/microphone probe; look for:
    ```
-   INFO microphone status=authorized
+   INFO microphone status=granted
    INFO accessibility trusted=true
    INFO post-event access=true
    ```

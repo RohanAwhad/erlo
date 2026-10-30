@@ -1,0 +1,3 @@
+compile-path-probe-v2: exit=0
+path-confinement-v2: exit=0
+PASS: private home/config/auth/profile/log isolation and native temp ownership verified; no Echo launch.

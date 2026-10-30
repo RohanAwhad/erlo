@@ -1,0 +1,42 @@
+CWD=/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page
+PRESCRIBED_ARGV=["swift", "test", "--filter", "EchoTests.WindowLifecycleTests"]
+ARGV=["swift", "test", "--filter", "EchoTests.WindowLifecycleTests", "--scratch-path", "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m3-review-r1/final/build", "--cache-path", "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m3-review-r1/final/swift-cache", "--config-path", "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m3-review-r1/final/swift-config", "--security-path", "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m3-review-r1/final/swift-security", "--disable-keychain", "--disable-netrc"]
+ENV_NAMES=["CFFIXED_USER_HOME", "CLANG_MODULE_CACHE_PATH", "ECHO_TEST_ROOT", "HOME", "LANG", "NODE_OPTIONS", "NO_COLOR", "PATH", "PWD", "SWIFTPM_BUILD_DIR", "SWIFTPM_MODULECACHE_OVERRIDE", "TERM", "TMPDIR", "TSX_DISABLE_CACHE", "XDG_CACHE_HOME", "XDG_CONFIG_HOME", "npm_config_cache", "npm_config_update_notifier"]
+Building for debugging...
+[0/4] Write swift-version--58304C5D6DBC2206.txt
+Build complete! (0.10s)
+Test Suite 'Selected tests' started at 2026-10-30 02:50:23.792.
+Test Suite 'EchoPackageTests.xctest' started at 2026-10-30 02:50:23.792.
+Test Suite 'WindowLifecycleTests' started at 2026-10-30 02:50:23.792.
+Test Case '-[EchoTests.WindowLifecycleTests testActualDelegateQuitPreventsQueuedHotkeyActorEntryBeforeYield]' started.
+Test Case '-[EchoTests.WindowLifecycleTests testActualDelegateQuitPreventsQueuedHotkeyActorEntryBeforeYield]' passed (0.178 seconds).
+Test Case '-[EchoTests.WindowLifecycleTests testActualDelegateQuitSynchronouslyRejectsQueuedNativeLoginPermissionAndOutputEffects]' started.
+Test Case '-[EchoTests.WindowLifecycleTests testActualDelegateQuitSynchronouslyRejectsQueuedNativeLoginPermissionAndOutputEffects]' passed (0.081 seconds).
+Test Case '-[EchoTests.WindowLifecycleTests testActualLaunchAndLoginLaunchUseSameMainWindowAndKeepServiceRegistrationBoundary]' started.
+Test Case '-[EchoTests.WindowLifecycleTests testActualLaunchAndLoginLaunchUseSameMainWindowAndKeepServiceRegistrationBoundary]' passed (0.151 seconds).
+Test Case '-[EchoTests.WindowLifecycleTests testActualNativeControlsRouteThroughDelegateStoreEffectsAndRealProviderValidator]' started.
+Test Case '-[EchoTests.WindowLifecycleTests testActualNativeControlsRouteThroughDelegateStoreEffectsAndRealProviderValidator]' passed (0.106 seconds).
+Test Case '-[EchoTests.WindowLifecycleTests testActualTestExternalObservationPreservesBusyPinnedSessionAndDoesNotReplayDown]' started.
+Test Case '-[EchoTests.WindowLifecycleTests testActualTestExternalObservationPreservesBusyPinnedSessionAndDoesNotReplayDown]' passed (0.101 seconds).
+Test Case '-[EchoTests.WindowLifecycleTests testActualTestPreflightBlocksInvalidOrMissingExternalSettingsBeforeNewHotkey]' started.
+Test Case '-[EchoTests.WindowLifecycleTests testActualTestPreflightBlocksInvalidOrMissingExternalSettingsBeforeNewHotkey]' passed (0.162 seconds).
+Test Case '-[EchoTests.WindowLifecycleTests testActualTestPreflightReplacesIdleExternalProviderCredentialsAndModelWhileProbeIsHeld]' started.
+Test Case '-[EchoTests.WindowLifecycleTests testActualTestPreflightReplacesIdleExternalProviderCredentialsAndModelWhileProbeIsHeld]' passed (0.188 seconds).
+Test Case '-[EchoTests.WindowLifecycleTests testCloseKeepsActualActorAndMonitorAliveDockReopensOriginalEvenWhenHUDIsVisible]' started.
+Test Case '-[EchoTests.WindowLifecycleTests testCloseKeepsActualActorAndMonitorAliveDockReopensOriginalEvenWhenHUDIsVisible]' passed (0.079 seconds).
+Test Case '-[EchoTests.WindowLifecycleTests testNativeRefreshPermissionRetirementSuppressesConsumerReleasedBeforeActorShutdownIsScheduled]' started.
+Test Case '-[EchoTests.WindowLifecycleTests testNativeRefreshPermissionRetirementSuppressesConsumerReleasedBeforeActorShutdownIsScheduled]' passed (0.080 seconds).
+Test Case '-[EchoTests.WindowLifecycleTests testQuitRetiresImmediatelyButTerminationReplyWaitsForActualAudioConsumerCleanup]' started.
+Test Case '-[EchoTests.WindowLifecycleTests testQuitRetiresImmediatelyButTerminationReplyWaitsForActualAudioConsumerCleanup]' passed (0.077 seconds).
+Test Suite 'WindowLifecycleTests' passed at 2026-10-30 02:50:24.997.
+	 Executed 10 tests, with 0 failures (0 unexpected) in 1.204 (1.205) seconds
+Test Suite 'EchoPackageTests.xctest' passed at 2026-10-30 02:50:24.997.
+	 Executed 10 tests, with 0 failures (0 unexpected) in 1.204 (1.205) seconds
+Test Suite 'Selected tests' passed at 2026-10-30 02:50:24.997.
+	 Executed 10 tests, with 0 failures (0 unexpected) in 1.204 (1.205) seconds
+◇ Test run started.
+↳ Testing Library Version: 1501
+↳ Target Platform: arm64e-apple-macos14.0
+✔ Test run with 0 tests in 0 suites passed after 0.001 seconds.
+
+[exit code: 0]
