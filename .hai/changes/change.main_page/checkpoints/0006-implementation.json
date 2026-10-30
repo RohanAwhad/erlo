@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "id": "checkpoint.change-main-page.0006",
+  "change_id": "change.main_page",
+  "sequence": 6,
+  "phase": "implementation",
+  "status": "in_progress",
+  "summary": "M1 starts: backend/state, non-generating provider probes, login policy and dictation feedback with isolated deterministic tests.",
+  "actor": "agent",
+  "created_at": "2026-10-30T04:02:18.556747Z",
+  "previous_id": "checkpoint.change-main-page.0005",
+  "repository_revision": null,
+  "project_revision": 6,
+  "delta_ids": [],
+  "task_updates": [
+    {
+      "task_id": "task.main_page.contracts",
+      "status": "in_progress",
+      "evidence": []
+    }
+  ],
+  "artifacts": [
+    {
+      "kind": "report",
+      "reference": "logs/hai-build-loop/INT-009/spec-approved.json",
+      "description": null
+    }
+  ]
+}

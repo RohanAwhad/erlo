@@ -1,0 +1,45 @@
+CWD: /Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page
+COMMAND: ['swift', 'test', '--filter', 'EchoTests.ProviderConnectionTests']
+START: 2026-10-30T04:32:30.005746+00:00
+Building for debugging...
+[0/4] Write swift-version--58304C5D6DBC2206.txt
+Build complete! (0.09s)
+Test Suite 'Selected tests' started at 2026-10-30 00:32:30.595.
+Test Suite 'EchoPackageTests.xctest' started at 2026-10-30 00:32:30.595.
+Test Suite 'ProviderConnectionTests' started at 2026-10-30 00:32:30.595.
+Test Case '-[EchoTests.ProviderConnectionTests testCustomOpenAIBasePortAndEscapedModelNeverFallBackToDefaultHost]' started.
+Test Case '-[EchoTests.ProviderConnectionTests testCustomOpenAIBasePortAndEscapedModelNeverFallBackToDefaultHost]' passed (0.003 seconds).
+Test Case '-[EchoTests.ProviderConnectionTests testHTTPFailuresKeepStatusAndAllowlistedCodeButNeverSecretBody]' started.
+Test Case '-[EchoTests.ProviderConnectionTests testHTTPFailuresKeepStatusAndAllowlistedCodeButNeverSecretBody]' passed (0.001 seconds).
+Test Case '-[EchoTests.ProviderConnectionTests testOpenAIMalformedOrMismatchedSuccessNeverConnects]' started.
+Test Case '-[EchoTests.ProviderConnectionTests testOpenAIMalformedOrMismatchedSuccessNeverConnects]' passed (0.000 seconds).
+Test Case '-[EchoTests.ProviderConnectionTests testOpenAIMetadataRequestUsesSavedModelAuthAndRealParser]' started.
+Test Case '-[EchoTests.ProviderConnectionTests testOpenAIMetadataRequestUsesSavedModelAuthAndRealParser]' passed (0.000 seconds).
+Test Case '-[EchoTests.ProviderConnectionTests testOpenAIRejectsEmptyKeyAndUnsafeModelBeforeHTTPOrAuth]' started.
+Test Case '-[EchoTests.ProviderConnectionTests testOpenAIRejectsEmptyKeyAndUnsafeModelBeforeHTTPOrAuth]' passed (0.000 seconds).
+Test Case '-[EchoTests.ProviderConnectionTests testProductionCallbackTransportClassifiesErrorsWithoutNetwork]' started.
+Test Case '-[EchoTests.ProviderConnectionTests testProductionCallbackTransportClassifiesErrorsWithoutNetwork]' passed (0.005 seconds).
+Test Case '-[EchoTests.ProviderConnectionTests testSavedProviderAndADCChangesInvalidateButSiblingAndDiagnosticsDoNot]' started.
+Test Case '-[EchoTests.ProviderConnectionTests testSavedProviderAndADCChangesInvalidateButSiblingAndDiagnosticsDoNot]' passed (0.001 seconds).
+Test Case '-[EchoTests.ProviderConnectionTests testStoreRevisionIdentityRejectsEditedRevertedAndOutOfOrderResults]' started.
+Test Case '-[EchoTests.ProviderConnectionTests testStoreRevisionIdentityRejectsEditedRevertedAndOutOfOrderResults]' passed (0.000 seconds).
+Test Case '-[EchoTests.ProviderConnectionTests testVertexCountTokensRequestIsScopedTextOnlyAndRequiresAPIResponse]' started.
+Test Case '-[EchoTests.ProviderConnectionTests testVertexCountTokensRequestIsScopedTextOnlyAndRequiresAPIResponse]' passed (0.000 seconds).
+Test Case '-[EchoTests.ProviderConnectionTests testVertexPositiveIntegerOnlyAndAPIErrorMatrix]' started.
+Test Case '-[EchoTests.ProviderConnectionTests testVertexPositiveIntegerOnlyAndAPIErrorMatrix]' passed (0.001 seconds).
+Test Case '-[EchoTests.ProviderConnectionTests testVertexRejectsIdentifierInjectionBeforeAuthOrHTTP]' started.
+Test Case '-[EchoTests.ProviderConnectionTests testVertexRejectsIdentifierInjectionBeforeAuthOrHTTP]' passed (0.000 seconds).
+Test Case '-[EchoTests.ProviderConnectionTests testVertexTokenFailureAndEmptyTokenCannotCallAPI]' started.
+Test Case '-[EchoTests.ProviderConnectionTests testVertexTokenFailureAndEmptyTokenCannotCallAPI]' passed (0.001 seconds).
+Test Suite 'ProviderConnectionTests' passed at 2026-10-30 00:32:30.609.
+	 Executed 12 tests, with 0 failures (0 unexpected) in 0.013 (0.014) seconds
+Test Suite 'EchoPackageTests.xctest' passed at 2026-10-30 00:32:30.609.
+	 Executed 12 tests, with 0 failures (0 unexpected) in 0.013 (0.014) seconds
+Test Suite 'Selected tests' passed at 2026-10-30 00:32:30.609.
+	 Executed 12 tests, with 0 failures (0 unexpected) in 0.013 (0.015) seconds
+◇ Test run started.
+↳ Testing Library Version: 1501
+↳ Target Platform: arm64e-apple-macos14.0
+✔ Test run with 0 tests in 0 suites passed after 0.001 seconds.
+
+[exit code: 0]

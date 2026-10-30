@@ -1,0 +1,58 @@
+{
+  "HEAD": "474f48d22406517124ab82c1fd3f2ce6bab02051",
+  "branch": "hai/INT-009-main-page",
+  "unstaged_sha256": "9186d0e482996c7ccc93987c42f6187284d337a1e0f365e3726d31e21af9b7cb",
+  "staged_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "untracked": {
+    ".hai/changes/change.main_page/checkpoints/0006-implementation.json": {
+      "sha256": "d4f04838f866da6c94d4973c8bcc010aa05cdcb8162dd70711e3faa73b1a87d8",
+      "mode": "0o600"
+    },
+    "Sources/superwhisper/LaunchAtLogin.swift": {
+      "sha256": "9d4d0360a4e8b1093736b49b7014d97e528c66c8c5e8ef8ed046ad1b0d4251d1",
+      "mode": "0o600"
+    },
+    "Sources/superwhisper/ProviderConnection.swift": {
+      "sha256": "88062f03162b1294c2e5cf787afc912349e7db81513d38445cc533acd2f9be70",
+      "mode": "0o600"
+    },
+    "Sources/superwhisper/SetupState.swift": {
+      "sha256": "271e953b72961a8efc2b9c3dd77fd7508e00b49c85e6ac03907b84ca640f6dc4",
+      "mode": "0o600"
+    },
+    "Tests/EchoTests/DictationFeedbackTests.swift": {
+      "sha256": "1981f4d612a5f1897d2bec281e63432e7236a44c08adbbd4418ca71620655ce4",
+      "mode": "0o600"
+    },
+    "Tests/EchoTests/LaunchAtLoginTests.swift": {
+      "sha256": "65abb730cf0521431061a6ea002306cecc6e83e222439d2747a081b74b7f0769",
+      "mode": "0o600"
+    },
+    "Tests/EchoTests/MainPageStateTests.swift": {
+      "sha256": "16ed06d6a26248e199ffc5dcb9cf3e2bb06c76a486c7960d49e8af5cc0d90503",
+      "mode": "0o600"
+    },
+    "Tests/EchoTests/ProviderConnectionTests.swift": {
+      "sha256": "7c081e97f36590882f75eceb10c2137190435e7127f8829dc1646487c84a44f3",
+      "mode": "0o600"
+    },
+    "Tests/EchoTests/RecordingMeterTests.swift": {
+      "sha256": "b50580182b9b5b48deeeb83393d3699c3df762d5cfd26c720256a590d690d831",
+      "mode": "0o600"
+    },
+    "Tests/EchoTests/TestPaths.swift": {
+      "sha256": "fe5be60da8e996c266839f8eb492f746e24653fa4788a9fe98085485dd25e193",
+      "mode": "0o600"
+    }
+  },
+  "authority": {
+    "spec.md": {
+      "sha256": "f0a9c3571bdd40c97cbe7c83e5c853902ee96772e9411166a2ca5571a8fc15ff",
+      "mode": "0o600"
+    },
+    ".hai/state.yaml": {
+      "sha256": "bf07998fa3c3848a26d940663e69955701e2095b1f8b15b221b60ef777a5f0cb",
+      "mode": "0o644"
+    }
+  }
+}

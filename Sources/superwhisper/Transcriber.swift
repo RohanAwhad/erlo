@@ -14,12 +14,20 @@ enum TranscriptionProvider: String, Codable, CaseIterable, Sendable {
     }
 }
 
-struct AppConfig: Sendable {
+enum ConfigPersistenceFailure: Error, Equatable, Sendable {
+    case invalidExistingConfig
+    case invalidProviderSettings
+    case writeFailed
+}
+
+struct AppConfig: Equatable, Sendable {
     let provider: TranscriptionProvider
     // OpenAI
     let apiKey: String
     let model: String
     let endpoint: URL
+    // Dictation retains its legacy URL fallback; Test must not silently use that fallback.
+    let malformedEndpointOverride: String?
     // Gemini on Vertex AI
     let geminiProject: String
     let geminiLocation: String
@@ -44,26 +52,30 @@ struct AppConfig: Sendable {
         endpoint: URL? = nil,
         geminiProject: String? = nil,
         geminiLocation: String? = nil,
-        geminiModel: String? = nil
+        geminiModel: String? = nil,
+        malformedEndpointOverride: String? = nil
     ) {
         self.provider = provider
         self.apiKey = apiKey
         self.model = model ?? Self.defaultModel
         self.endpoint = endpoint ?? URL(string: Self.defaultEndpoint)!
+        self.malformedEndpointOverride = malformedEndpointOverride
         self.geminiProject = geminiProject ?? Self.defaultGeminiProject
         self.geminiLocation = geminiLocation ?? Self.defaultGeminiLocation
         self.geminiModel = geminiModel ?? Self.defaultGeminiModel
     }
 
     init(persisted: PersistedConfig) {
+        let endpoint = persisted.endpoint.flatMap(URL.init(string:))
         self.init(
             provider: TranscriptionProvider(rawValue: persisted.provider ?? "") ?? .openai,
             apiKey: persisted.apiKey ?? "",
             model: persisted.model,
-            endpoint: (persisted.endpoint).flatMap(URL.init(string:)),
+            endpoint: endpoint,
             geminiProject: persisted.geminiProject,
             geminiLocation: persisted.geminiLocation,
-            geminiModel: persisted.geminiModel
+            geminiModel: persisted.geminiModel,
+            malformedEndpointOverride: endpoint == nil ? persisted.endpoint : nil
         )
     }
 
@@ -122,7 +134,7 @@ struct AppConfig: Sendable {
             return false
         }
 
-        var persisted = loadPersistedOrDefault(from: url)
+        guard var persisted = try? readPersisted(from: url).get() else { return false }
         persisted.apiKey = trimmedKey
         return write(persisted, to: url)
     }
@@ -134,7 +146,7 @@ struct AppConfig: Sendable {
     }
 
     static func save(provider: TranscriptionProvider, to url: URL) -> Bool {
-        var persisted = loadPersistedOrDefault(from: url)
+        guard var persisted = try? readPersisted(from: url).get() else { return false }
         persisted.provider = provider.rawValue
         return write(persisted, to: url)
     }
@@ -156,19 +168,50 @@ struct AppConfig: Sendable {
         let trimmedLocation = geminiLocation.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedModel = geminiModel.trimmingCharacters(in: .whitespacesAndNewlines)
 
-        var persisted = loadPersistedOrDefault(from: url)
+        guard var persisted = try? readPersisted(from: url).get() else { return false }
         persisted.geminiProject = trimmedProject
         persisted.geminiLocation = trimmedLocation.isEmpty ? nil : trimmedLocation
         persisted.geminiModel = trimmedModel.isEmpty ? nil : trimmedModel
         return write(persisted, to: url)
     }
 
-    private static func loadPersistedOrDefault(from url: URL) -> PersistedConfig {
-        if let fileData = try? Data(contentsOf: url),
-           let persisted = try? JSONDecoder().decode(PersistedConfig.self, from: fileData) {
-            return persisted
+    static func save(draft: SetupDraft, to url: URL) -> Result<AppConfig, ConfigPersistenceFailure> {
+        readPersisted(from: url).flatMap { persisted in
+            var updated = persisted
+            let normalized = draft.config(preserving: AppConfig(persisted: persisted), normalize: true)
+            guard normalized.isReady else { return .failure(.invalidProviderSettings) }
+            updated.provider = draft.provider.rawValue
+            switch draft.provider {
+            case .openai: updated.apiKey = normalized.apiKey
+            case .gemini:
+                updated.geminiProject = normalized.geminiProject
+                updated.geminiLocation = normalized.geminiLocation
+                updated.geminiModel = normalized.geminiModel
+            }
+            guard write(updated, to: url) else { return .failure(.writeFailed) }
+            return .success(AppConfig(persisted: updated))
         }
-        return PersistedConfig()
+    }
+
+    static func loadLoginPreference(from url: URL) -> Result<Bool?, ConfigPersistenceFailure> {
+        readPersisted(from: url).map(\.launchAtLogin)
+    }
+
+    static func save(launchAtLogin: Bool, to url: URL) -> Result<Void, ConfigPersistenceFailure> {
+        readPersisted(from: url).flatMap { persisted in
+            var updated = persisted
+            updated.launchAtLogin = launchAtLogin
+            return write(updated, to: url) ? .success(()) : .failure(.writeFailed)
+        }
+    }
+
+    private static func readPersisted(from url: URL) -> Result<PersistedConfig, ConfigPersistenceFailure> {
+        guard FileManager.default.fileExists(atPath: url.path) else { return .success(PersistedConfig()) }
+        guard let data = try? Data(contentsOf: url),
+              let persisted = try? JSONDecoder().decode(PersistedConfig.self, from: data) else {
+            return .failure(.invalidExistingConfig)
+        }
+        return .success(persisted)
     }
 
     static func write(_ persisted: PersistedConfig, to url: URL) -> Bool {
@@ -193,6 +236,7 @@ struct PersistedConfig: Codable {
     var geminiProject: String?
     var geminiLocation: String?
     var geminiModel: String?
+    var launchAtLogin: Bool?
 
     init(
         provider: String? = nil,
@@ -201,7 +245,8 @@ struct PersistedConfig: Codable {
         endpoint: String? = nil,
         geminiProject: String? = nil,
         geminiLocation: String? = nil,
-        geminiModel: String? = nil
+        geminiModel: String? = nil,
+        launchAtLogin: Bool? = nil
     ) {
         self.provider = provider
         self.apiKey = apiKey
@@ -210,6 +255,7 @@ struct PersistedConfig: Codable {
         self.geminiProject = geminiProject
         self.geminiLocation = geminiLocation
         self.geminiModel = geminiModel
+        self.launchAtLogin = launchAtLogin
     }
 
     enum CodingKeys: String, CodingKey {
@@ -220,6 +266,7 @@ struct PersistedConfig: Codable {
         case geminiProject = "gemini_project"
         case geminiLocation = "gemini_location"
         case geminiModel = "gemini_model"
+        case launchAtLogin = "launch_at_login"
     }
 }
 

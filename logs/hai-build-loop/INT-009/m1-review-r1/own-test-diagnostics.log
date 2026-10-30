@@ -1,0 +1,55 @@
+2026-10-30T04:32:31Z recording_file bytes=1024
+2026-10-30T04:32:31Z recording_file bytes=1024
+2026-10-30T04:32:31Z recording_file bytes=1024
+2026-10-30T04:32:31Z recording_file bytes=1024
+2026-10-30T04:32:31Z recording_file bytes=1024
+2026-10-30T04:32:31Z recording_file bytes=1024
+2026-10-30T04:32:31Z recording_file bytes=1024
+2026-10-30T04:32:31Z recording_file bytes=1024
+2026-10-30T04:32:31Z recording_file bytes=1024
+2026-10-30T04:32:34Z recording_file bytes=3072
+2026-10-30T04:32:34Z recording_file bytes=2048
+2026-10-30T04:32:34Z recording_file bytes=256
+2026-10-30T04:32:34Z recording_file bytes=512
+2026-10-30T04:32:34Z recording_file bytes=1024
+2026-10-30T04:32:35Z recording_file bytes=3072
+2026-10-30T04:32:35Z recording_file bytes=2048
+2026-10-30T04:32:35Z recording_file bytes=256
+2026-10-30T04:32:35Z recording_file bytes=512
+2026-10-30T04:32:35Z recording_file bytes=1024
+2026-10-30T04:32:35Z recording_file bytes=1024
+2026-10-30T04:32:35Z recording_file bytes=1024
+2026-10-30T04:32:35Z recording_file bytes=1024
+2026-10-30T04:32:35Z recording_file bytes=1024
+2026-10-30T04:32:35Z recording_file bytes=1024
+2026-10-30T04:32:35Z recording_file bytes=1024
+2026-10-30T04:32:35Z recording_file bytes=1024
+2026-10-30T04:32:35Z recording_file bytes=1024
+2026-10-30T04:32:35Z transcription_failed provider=gemini stage=api status=403 reason=PERMISSION_DENIED body={"error":{"code":403,"status":"PERMISSION_DENIED"}}
+2026-10-30T04:32:35Z transcription_failed provider=gemini stage=auth reason=gemini auth: ADC missing (run: gcloud auth application-default login)
+2026-10-30T04:32:35Z transcription_failed provider=gemini stage=file_read file=echo-missing-33A36DF4-FDE8-41E9-BCC5-FA8E76AF15EA.m4a
+2026-10-30T04:32:35Z transcription_failed provider=gemini stage=transport error=The operation couldn’t be completed. (NSURLErrorDomain error -1009.)
+2026-10-30T04:32:35Z transcription_failed stage=file_read file=echo-missing-FF1E924F-29FA-4F2A-96DB-C5FF22333AD6.m4a
+2026-10-30T04:32:35Z transcription_failed provider=openai stage=api status=401 reason=HTTP 401 body={"error":{"message":"unauthorized"}} 
+2026-10-30T04:32:35Z transcription_failed provider=openai stage=api status=429 reason=credit_balance_exhausted body={"error":{"message":"You have no credits remaining.","type":"insufficient_quota","code":"credit_balance_exhausted"}}
+2026-10-30T04:32:35Z transcription_failed stage=transport error=The operation couldn’t be completed. (NSURLErrorDomain error -1009.)
+2026-10-30T04:32:35Z recording_file bytes=1024
+2026-10-30T04:32:35Z speak_ok summary_chars=4 audio_bytes=16 file=echo-speak-6F1765AB-FBC6-46BF-B2F4-2817AD8836F4.wav
+2026-10-30T04:32:35Z speak_failed stage=api op=summarize status=403 reason=PERMISSION_DENIED
+2026-10-30T04:32:35Z speak_failed stage=api op=summarize status=429 reason=RESOURCE_EXHAUSTED
+2026-10-30T04:32:35Z speak_failed stage=auth op=summarize reason=gemini auth: ADC missing (run: gcloud auth application-default login)
+2026-10-30T04:32:35Z speak_failed stage=decode op=summarize status=200
+2026-10-30T04:32:35Z speak_failed stage=transport op=summarize error=The operation couldn’t be completed. (NSURLErrorDomain error -1009.)
+2026-10-30T04:32:35Z speak_failed stage=decode op=synthesize status=200
+2026-10-30T04:32:35Z text_output offline-fixture post=true
+2026-10-30T04:32:35Z text_output clipboard=false
+2026-10-30T04:32:35Z text_output method=clipboard_only
+2026-10-30T04:32:35Z text_output offline-fixture post=true
+2026-10-30T04:32:35Z text_output clipboard=true
+2026-10-30T04:32:35Z text_output method=cmdv_fallback
+2026-10-30T04:32:35Z text_output offline-fixture post=false
+2026-10-30T04:32:35Z text_output clipboard=true
+2026-10-30T04:32:35Z text_output method=clipboard_only reason=post_event_access_missing
+2026-10-30T04:32:35Z text_output offline-fixture post=true
+2026-10-30T04:32:35Z text_output clipboard=true
+2026-10-30T04:32:35Z text_output method=unicode

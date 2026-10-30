@@ -1,0 +1,30 @@
+CWD: /Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page
+COMMAND: swift test --filter EchoTests.TestPathsTests
+ECHO_TEST_ROOT: /Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m1-builder-revision/r1/fixtures
+Building for debugging...
+[0/4] Write swift-version--58304C5D6DBC2206.txt
+Build complete! (0.10s)
+Test Suite 'Selected tests' started at 2026-10-30 00:50:49.732.
+Test Suite 'EchoPackageTests.xctest' started at 2026-10-30 00:50:49.733.
+Test Suite 'TestPathsTests' started at 2026-10-30 00:50:49.734.
+Test Case '-[EchoTests.TestPathsTests testDefaultRootsAreUniqueExecutionTreeLogDescendants]' started.
+Test Case '-[EchoTests.TestPathsTests testDefaultRootsAreUniqueExecutionTreeLogDescendants]' passed (0.002 seconds).
+Test Case '-[EchoTests.TestPathsTests testExplicitRootOwnsActualFixtureAndUniqueLogDestination]' started.
+Test Case '-[EchoTests.TestPathsTests testExplicitRootOwnsActualFixtureAndUniqueLogDestination]' passed (0.002 seconds).
+Test Case '-[EchoTests.TestPathsTests testRootSelectionRejectsRelativeOutsideTraversalAndPrefixEscapes]' started.
+Test Case '-[EchoTests.TestPathsTests testRootSelectionRejectsRelativeOutsideTraversalAndPrefixEscapes]' passed (0.000 seconds).
+Test Case '-[EchoTests.TestPathsTests testRootSelectionRejectsSymlinkEscapeWithoutWritingOutsideSelectedRoot]' started.
+/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/Tests/EchoTests/TestPathsTests.swift:53: error: -[EchoTests.TestPathsTests testRootSelectionRejectsSymlinkEscapeWithoutWritingOutsideSelectedRoot] : XCTAssertEqual failed: ("success(file:///Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m1-builder-revision/r1/fixtures/18E85E8E-447D-4FEC-B94D-8D9888ED5EA4/escape/fixtures/)") is not equal to ("failure(EchoTests.TestPaths.RootFailure.invalidRoot)")
+Test Case '-[EchoTests.TestPathsTests testRootSelectionRejectsSymlinkEscapeWithoutWritingOutsideSelectedRoot]' failed (0.109 seconds).
+Test Suite 'TestPathsTests' failed at 2026-10-30 00:50:49.847.
+	 Executed 4 tests, with 1 failure (0 unexpected) in 0.113 (0.114) seconds
+Test Suite 'EchoPackageTests.xctest' failed at 2026-10-30 00:50:49.847.
+	 Executed 4 tests, with 1 failure (0 unexpected) in 0.113 (0.114) seconds
+Test Suite 'Selected tests' failed at 2026-10-30 00:50:49.847.
+	 Executed 4 tests, with 1 failure (0 unexpected) in 0.113 (0.116) seconds
+◇ Test run started.
+↳ Testing Library Version: 1501
+↳ Target Platform: arm64e-apple-macos14.0
+✔ Test run with 0 tests in 0 suites passed after 0.001 seconds.
+
+[exit code: 1]

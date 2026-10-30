@@ -3,12 +3,12 @@ import XCTest
 
 @testable import Echo
 
-final class OpenAITranscriberTests: XCTestCase {
+final class OpenAITranscriberTests: OfflineTestCase {
     func testGivenSuccessFixtureWhenTranscribeThenReturnsDecodedText() async {
         let successData = fixtureData(named: "transcription_success.json")
         let audioURL = makeAudioFixtureFile()
         defer {
-            try? FileManager.default.removeItem(at: audioURL)
+            try? FileManager.default.removeItem(at: audioURL.deletingLastPathComponent())
         }
 
         let transcriber = OpenAITranscriber(config: testConfig) { request in
@@ -41,7 +41,7 @@ final class OpenAITranscriberTests: XCTestCase {
         let errorData = fixtureData(named: "transcription_error.json")
         let audioURL = makeAudioFixtureFile()
         defer {
-            try? FileManager.default.removeItem(at: audioURL)
+            try? FileManager.default.removeItem(at: audioURL.deletingLastPathComponent())
         }
 
         let transcriber = OpenAITranscriber(config: testConfig) { request in
@@ -65,7 +65,7 @@ final class OpenAITranscriberTests: XCTestCase {
         )
         let audioURL = makeAudioFixtureFile()
         defer {
-            try? FileManager.default.removeItem(at: audioURL)
+            try? FileManager.default.removeItem(at: audioURL.deletingLastPathComponent())
         }
 
         let transcriber = OpenAITranscriber(config: testConfig) { request in
@@ -86,7 +86,7 @@ final class OpenAITranscriberTests: XCTestCase {
     func testGivenTransportFailureWhenTranscribeThenReturnsTransportError() async {
         let audioURL = makeAudioFixtureFile()
         defer {
-            try? FileManager.default.removeItem(at: audioURL)
+            try? FileManager.default.removeItem(at: audioURL.deletingLastPathComponent())
         }
 
         let transcriber = OpenAITranscriber(config: testConfig) { _ in
@@ -98,7 +98,7 @@ final class OpenAITranscriberTests: XCTestCase {
     }
 
     func testGivenMissingAudioFileWhenTranscribeThenReturnsAudioUnreadable() async {
-        let missingURL = FileManager.default.temporaryDirectory
+        let missingURL = TestPaths.root
             .appendingPathComponent("echo-missing-\(UUID().uuidString).m4a")
 
         let transcriber = OpenAITranscriber(config: testConfig) { _ in
@@ -119,7 +119,7 @@ final class OpenAITranscriberTests: XCTestCase {
     }
 
     private func makeAudioFixtureFile() -> URL {
-        let url = FileManager.default.temporaryDirectory
+        let url = try! TestPaths.makeDirectory()
             .appendingPathComponent("echo-test-\(UUID().uuidString).m4a")
         try? Data("fixture-audio-data".utf8).write(to: url)
         return url

@@ -3,7 +3,7 @@ import XCTest
 
 @testable import Echo
 
-final class SpeechServiceTests: XCTestCase {
+final class SpeechServiceTests: OfflineTestCase {
     private static func ok(_ json: String) -> (Data, URLResponse) {
         let response = HTTPURLResponse(url: URL(string: "https://aiplatform.googleapis.com")!, statusCode: 200, httpVersion: nil, headerFields: nil)!
         return (Data(json.utf8), response)
@@ -233,7 +233,9 @@ final class SpeechServiceTests: XCTestCase {
         let bytes = Data("RIFFcomplete-wav".utf8)
         let summarizer = summarizer { _ in Self.ok(#"{"candidates":[{"content":{"parts":[{"text":"gist"}]}}]}"#) }
         let synth = synthesizer { _ in Self.ok(Self.audioJSON(bytes: bytes)) }
-        let pipeline = SpeechPipeline(summarizer: summarizer, synthesizer: synth, hasProject: true)
+        let directory = try TestPaths.makeDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let pipeline = SpeechPipeline(summarizer: summarizer, synthesizer: synth, hasProject: true, temporaryDirectory: directory)
 
         let result = await pipeline.speak(text: "a long passage")
         let url = try XCTUnwrap(try? result.get())

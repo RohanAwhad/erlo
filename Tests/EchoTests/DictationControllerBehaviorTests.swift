@@ -3,7 +3,7 @@ import XCTest
 
 @testable import Echo
 
-final class DictationControllerBehaviorTests: XCTestCase {
+final class DictationControllerBehaviorTests: OfflineTestCase {
     func testGivenShortHoldWhenKeyUpThenIgnoreAndRemoveAudio() async {
         let runtime = DictationRuntimeBox()
         runtime.startResult = true

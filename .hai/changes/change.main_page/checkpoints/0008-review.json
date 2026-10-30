@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "id": "checkpoint.change-main-page.0008",
+  "change_id": "change.main_page",
+  "sequence": 8,
+  "phase": "review",
+  "status": "failed",
+  "summary": "M1-R1 FAIL with three CODE_BLOCKERs; same builder repair then fresh reviewer required. No spec or human-authority change.",
+  "actor": "agent",
+  "created_at": "2026-10-30T04:39:58.950941Z",
+  "previous_id": "checkpoint.change-main-page.0007",
+  "repository_revision": null,
+  "project_revision": 6,
+  "delta_ids": [],
+  "task_updates": [
+    {
+      "task_id": "task.main_page.contracts",
+      "status": "in_progress",
+      "evidence": []
+    }
+  ],
+  "artifacts": [
+    {
+      "kind": "report",
+      "reference": "logs/hai-build-loop/INT-009/m1-review-r1/integration.md",
+      "description": null
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+COMMAND cwd=/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page: swift build 
+[0/1] Planning build
+Building for debugging...
+[0/5] Write sources
+[1/5] Write swift-version--58304C5D6DBC2206.txt
+[3/16] Compiling Echo SpeechService.swift
+[4/16] Compiling Echo SetupState.swift
+[5/16] Compiling Echo Transcriber.swift
+[6/16] Compiling Echo AppState.swift
+[7/16] Compiling Echo AppStore.swift
+[8/20] Compiling Echo ProviderConnection.swift
+[9/20] Compiling Echo Logging.swift
+[10/20] Compiling Echo GeminiTranscriber.swift
+[11/20] Compiling Echo DictationController.swift
+[12/22] Compiling Echo SpeechPlayback.swift
+[13/22] Compiling Echo HotkeyMonitor.swift
+[14/22] Compiling Echo ShellEnvSeed.swift
+[15/22] Compiling Echo EchoWindowController.swift
+[16/22] Emitting module Echo
+[17/22] Compiling Echo LaunchAtLogin.swift
+[18/22] Compiling Echo VertexAuth.swift
+[19/22] Compiling Echo AppDelegate.swift
+[19/22] Write Objects.LinkFileList
+[20/22] Linking Echo
+[21/22] Applying Echo
+Build complete! (2.88s)
+
+[exit code: 0]

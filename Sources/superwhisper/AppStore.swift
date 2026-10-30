@@ -42,12 +42,47 @@ enum AppEvent {
     case outputTestCompleted(OutputTestReport)
     case diagnosticsUpdated(String)
     case speakSelectionRequested(String)
+    case setupDraftEdited(SetupDraft)
+    case providerSettingsSaved(Result<AppConfig, ConfigPersistenceFailure>)
+    case savedSettingsObserved(AppConfig?, authContext: UUID?)
+    case connectionTestRequested(UUID)
+    case connectionTestCompleted(ConnectionIdentity, Result<ConnectionReceipt, ConnectionFailure>)
+    case dictationControllerChanged(UUID?)
+    case dictationUpdated(DictationUpdate)
 }
 
 enum AppReducer {
     @discardableResult
     static func reduce(state: inout AppState, event: AppEvent) -> [AppEffect] {
         switch event {
+        case let .setupDraftEdited(draft):
+            state.setup.edit(draft)
+            return []
+        case let .providerSettingsSaved(result):
+            state.setup.savedSettings(result)
+            if case let .success(config) = result {
+                if state.config.map({ !$0.hasSameConnectionSettings(as: config) }) ?? true {
+                    state.needsControllerReconfiguration = true
+                }
+                state.config = config.isReady ? config : nil
+            }
+            return []
+        case let .savedSettingsObserved(config, context):
+            state.setup.observeSaved(config, authContext: context)
+            return []
+        case let .connectionTestRequested(requestID):
+            _ = state.setup.beginTest(requestID: requestID)
+            return []
+        case let .connectionTestCompleted(identity, result):
+            state.setup.completeTest(identity, result: result)
+            return []
+        case let .dictationControllerChanged(generation):
+            state.dictation.replaceController(generation)
+            state.needsControllerReconfiguration = false
+            return []
+        case let .dictationUpdated(update):
+            state.dictation.accept(update)
+            return []
         case let .refreshEnvironment(
             config,
             microphonePermission,
@@ -74,8 +109,10 @@ enum AppReducer {
                 isMonitoring: state.isMonitoring
             )
 
+            state.monitoringIsPending = monitoringAction == .start
             return effects(for: monitoringAction)
         case let .monitoringUpdated(isMonitoring, backendDescription):
+            state.monitoringIsPending = false
             state.isMonitoring = isMonitoring
             state.hotkeyBackendDescription = backendDescription
             updateDerivedTexts(state: &state)

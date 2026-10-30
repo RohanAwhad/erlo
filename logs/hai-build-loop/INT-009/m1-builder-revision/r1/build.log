@@ -1,0 +1,24 @@
+CWD: /Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page
+COMMAND: swift build
+ECHO_TEST_ROOT: /Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m1-builder-revision/r1/fixtures
+[0/1] Planning build
+Building for debugging...
+[0/4] Write sources
+[1/4] Write swift-version--58304C5D6DBC2206.txt
+[3/9] Compiling Echo ProviderConnection.swift
+[4/9] Compiling Echo VertexAuth.swift
+[5/15] Compiling Echo Transcriber.swift
+[6/15] Compiling Echo SetupState.swift
+[7/15] Emitting module Echo
+[8/15] Compiling Echo AppState.swift
+[9/15] Compiling Echo ShellEnvSeed.swift
+[10/15] Compiling Echo GeminiTranscriber.swift
+[11/15] Compiling Echo SpeechService.swift
+[12/15] Compiling Echo AppStore.swift
+[13/15] Compiling Echo AppDelegate.swift
+[13/16] Write Objects.LinkFileList
+[14/16] Linking Echo
+[15/16] Applying Echo
+Build complete! (2.15s)
+
+[exit code: 0]

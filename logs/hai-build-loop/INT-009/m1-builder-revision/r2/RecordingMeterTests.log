@@ -1,0 +1,33 @@
+CWD: /Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page
+COMMAND: swift test --filter EchoTests.RecordingMeterTests
+ECHO_TEST_ROOT: /Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m1-builder-revision/r2/fixtures
+Building for debugging...
+[0/4] Write swift-version--58304C5D6DBC2206.txt
+Build complete! (0.10s)
+Test Suite 'Selected tests' started at 2026-10-30 00:51:58.334.
+Test Suite 'EchoPackageTests.xctest' started at 2026-10-30 00:51:58.335.
+Test Suite 'RecordingMeterTests' started at 2026-10-30 00:51:58.335.
+Test Case '-[EchoTests.RecordingMeterTests testDecibelNormalizationClampsSilenceExtremesAndInvalidSamples]' started.
+Test Case '-[EchoTests.RecordingMeterTests testDecibelNormalizationClampsSilenceExtremesAndInvalidSamples]' passed (0.001 seconds).
+Test Case '-[EchoTests.RecordingMeterTests testElapsedIsFiniteNonnegativeAndNeverRegresses]' started.
+Test Case '-[EchoTests.RecordingMeterTests testElapsedIsFiniteNonnegativeAndNeverRegresses]' passed (0.000 seconds).
+Test Case '-[EchoTests.RecordingMeterTests testHistoryKeepsOnlyNewestFortyClampedSamplesWithoutMutatingPriorSnapshot]' started.
+Test Case '-[EchoTests.RecordingMeterTests testHistoryKeepsOnlyNewestFortyClampedSamplesWithoutMutatingPriorSnapshot]' passed (0.000 seconds).
+Test Case '-[EchoTests.RecordingMeterTests testOneSamplerFeedsActualLevelsAndMonotonicElapsedWithoutSleeping]' started.
+Test Case '-[EchoTests.RecordingMeterTests testOneSamplerFeedsActualLevelsAndMonotonicElapsedWithoutSleeping]' passed (0.001 seconds).
+Test Case '-[EchoTests.RecordingMeterTests testSamplerStopsForShortHoldAndShutdownAndOldTicksCannotEnterNextSession]' started.
+Test Case '-[EchoTests.RecordingMeterTests testSamplerStopsForShortHoldAndShutdownAndOldTicksCannotEnterNextSession]' passed (0.000 seconds).
+Test Case '-[EchoTests.RecordingMeterTests testSeparateRetiredGenerationNeverPublishesWhileReplacementRecords]' started.
+Test Case '-[EchoTests.RecordingMeterTests testSeparateRetiredGenerationNeverPublishesWhileReplacementRecords]' passed (0.000 seconds).
+Test Suite 'RecordingMeterTests' passed at 2026-10-30 00:51:58.338.
+	 Executed 6 tests, with 0 failures (0 unexpected) in 0.003 (0.003) seconds
+Test Suite 'EchoPackageTests.xctest' passed at 2026-10-30 00:51:58.338.
+	 Executed 6 tests, with 0 failures (0 unexpected) in 0.003 (0.003) seconds
+Test Suite 'Selected tests' passed at 2026-10-30 00:51:58.338.
+	 Executed 6 tests, with 0 failures (0 unexpected) in 0.003 (0.004) seconds
+◇ Test run started.
+↳ Testing Library Version: 1501
+↳ Target Platform: arm64e-apple-macos14.0
+✔ Test run with 0 tests in 0 suites passed after 0.001 seconds.
+
+[exit code: 0]

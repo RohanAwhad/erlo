@@ -1,0 +1,7 @@
+PASS every evidence/code/spec link exists and cited line bounds are valid
+PASS exact M1 commands/counts agree with all raw gate summaries; regression197/0; discovery197
+PASS component17/2 and unsupported-ADC mismatch agree with retained failing command logs
+PASS reviewed HEAD, binary diffs, all in-scope untracked SHA/modes and authority SHA/modes still exact
+PASS fresh product/test and own successful runner compiles contain no warnings/errors
+PASS no product changes or fixes by reviewer; evidence verified before FAIL handoff
+[exit code: 0]

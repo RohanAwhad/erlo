@@ -1,0 +1,11 @@
+CWD: /Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page
+COMMAND: ['swiftc', '-swift-version', '6', '-parse-as-library', '/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/Sources/superwhisper/Transcriber.swift', '/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/Sources/superwhisper/GeminiTranscriber.swift', '/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/Sources/superwhisper/VertexAuth.swift', '/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/Sources/superwhisper/ProviderConnection.swift', '/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/Sources/superwhisper/Logging.swift', '/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m1-review-r1/auth-type-probe.swift', '-o', '/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m1-review-r1/auth-type-probe']
+/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/Sources/superwhisper/Transcriber.swift:172:29: error: cannot find type 'SetupDraft' in scope
+170 |     }
+171 | 
+172 |     static func save(draft: SetupDraft, to url: URL) -> Result<AppConfig, ConfigPersistenceFailure> {
+    |                             `- error: cannot find type 'SetupDraft' in scope
+173 |         readPersisted(from: url).flatMap { persisted in
+174 |             var updated = persisted
+
+[exit code: 1]

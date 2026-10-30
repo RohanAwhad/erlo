@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "id": "checkpoint.change-main-page.0010",
+  "change_id": "change.main_page",
+  "sequence": 10,
+  "phase": "verification",
+  "status": "completed",
+  "summary": "Fresh independent M1 R2 gates206/0 and own production composition41/0, including720 actor deliveries; all original blockers resolved; physical/live checks NOT RUN.",
+  "actor": "agent",
+  "created_at": "2026-10-30T05:05:34.034809Z",
+  "previous_id": "checkpoint.change-main-page.0009",
+  "repository_revision": null,
+  "project_revision": 6,
+  "delta_ids": [],
+  "task_updates": [],
+  "artifacts": [
+    {
+      "kind": "report",
+      "reference": "logs/hai-build-loop/INT-009/m1-review-r2/integration.md",
+      "description": null
+    },
+    {
+      "kind": "log",
+      "reference": "logs/hai-build-loop/INT-009/m1-review-r2/regression.log",
+      "description": null
+    },
+    {
+      "kind": "log",
+      "reference": "logs/hai-build-loop/INT-009/m1-review-r2/component-execution-attempt3.log",
+      "description": null
+    }
+  ]
+}

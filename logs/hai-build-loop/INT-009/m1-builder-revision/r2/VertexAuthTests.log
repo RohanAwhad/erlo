@@ -1,0 +1,43 @@
+CWD: /Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page
+COMMAND: swift test --filter EchoTests.VertexAuthTests
+ECHO_TEST_ROOT: /Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m1-builder-revision/r2/fixtures
+Building for debugging...
+[0/4] Write swift-version--58304C5D6DBC2206.txt
+Build complete! (0.09s)
+Test Suite 'Selected tests' started at 2026-10-30 00:52:00.232.
+Test Suite 'EchoPackageTests.xctest' started at 2026-10-30 00:52:00.233.
+Test Suite 'VertexAuthTests' started at 2026-10-30 00:52:00.233.
+Test Case '-[EchoTests.VertexAuthTests testADCChangeDuringRefreshCannotBlessOldCredentialToken]' started.
+Test Case '-[EchoTests.VertexAuthTests testADCChangeDuringRefreshCannotBlessOldCredentialToken]' passed (0.002 seconds).
+Test Case '-[EchoTests.VertexAuthTests testADCContentChangeInvalidatesOpaqueContextAndTokenCache]' started.
+Test Case '-[EchoTests.VertexAuthTests testADCContentChangeInvalidatesOpaqueContextAndTokenCache]' passed (0.001 seconds).
+Test Case '-[EchoTests.VertexAuthTests testConnectionADCErrorMatrixNeverTouchesNetwork]' started.
+Test Case '-[EchoTests.VertexAuthTests testConnectionADCErrorMatrixNeverTouchesNetwork]' passed (0.002 seconds).
+Test Case '-[EchoTests.VertexAuthTests testConnectionRefreshUsesRealFormEncoderAndFiniteTimeout]' started.
+Test Case '-[EchoTests.VertexAuthTests testConnectionRefreshUsesRealFormEncoderAndFiniteTimeout]' passed (0.001 seconds).
+Test Case '-[EchoTests.VertexAuthTests testConnectionTokenFailuresAreTypedAndSanitized]' started.
+Test Case '-[EchoTests.VertexAuthTests testConnectionTokenFailuresAreTypedAndSanitized]' passed (0.002 seconds).
+Test Case '-[EchoTests.VertexAuthTests testMissingADCThrowsAdcMissing]' started.
+Test Case '-[EchoTests.VertexAuthTests testMissingADCThrowsAdcMissing]' passed (0.000 seconds).
+Test Case '-[EchoTests.VertexAuthTests testRealShapedUnsupportedADCTypesAreRejectedBeforeAuthorizedUserFieldsOrRefresh]' started.
+Test Case '-[EchoTests.VertexAuthTests testRealShapedUnsupportedADCTypesAreRejectedBeforeAuthorizedUserFieldsOrRefresh]' passed (0.001 seconds).
+Test Case '-[EchoTests.VertexAuthTests testRefreshFailureSurfacesReason]' started.
+Test Case '-[EchoTests.VertexAuthTests testRefreshFailureSurfacesReason]' passed (0.001 seconds).
+Test Case '-[EchoTests.VertexAuthTests testRefreshReturnsTokenAndSendsRefreshGrant]' started.
+Test Case '-[EchoTests.VertexAuthTests testRefreshReturnsTokenAndSendsRefreshGrant]' passed (0.001 seconds).
+Test Case '-[EchoTests.VertexAuthTests testTokenIsCachedUntilNearExpiry]' started.
+Test Case '-[EchoTests.VertexAuthTests testTokenIsCachedUntilNearExpiry]' passed (0.001 seconds).
+Test Case '-[EchoTests.VertexAuthTests testUnsupportedCredentialTypeThrows]' started.
+Test Case '-[EchoTests.VertexAuthTests testUnsupportedCredentialTypeThrows]' passed (0.001 seconds).
+Test Suite 'VertexAuthTests' passed at 2026-10-30 00:52:00.245.
+	 Executed 11 tests, with 0 failures (0 unexpected) in 0.012 (0.013) seconds
+Test Suite 'EchoPackageTests.xctest' passed at 2026-10-30 00:52:00.245.
+	 Executed 11 tests, with 0 failures (0 unexpected) in 0.012 (0.013) seconds
+Test Suite 'Selected tests' passed at 2026-10-30 00:52:00.245.
+	 Executed 11 tests, with 0 failures (0 unexpected) in 0.012 (0.014) seconds
+◇ Test run started.
+↳ Testing Library Version: 1501
+↳ Target Platform: arm64e-apple-macos14.0
+✔ Test run with 0 tests in 0 suites passed after 0.001 seconds.
+
+[exit code: 0]

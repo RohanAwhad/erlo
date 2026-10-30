@@ -1,0 +1,31 @@
+CWD: /Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page
+COMMAND: ['swift', 'build', '--scratch-path', '/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m1-review-r1/fresh-build']
+Building for debugging...
+[0/6] Write sources
+[0/6] Write Echo-entitlement.plist
+[2/6] Write swift-version--58304C5D6DBC2206.txt
+[4/24] Compiling Echo ProviderConnection.swift
+[5/24] Compiling Echo SetupState.swift
+[6/25] Compiling Echo EchoMainMenu.swift
+[7/25] Compiling Echo EchoWindowController.swift
+[8/25] Compiling Echo LaunchAtLogin.swift
+[9/25] Compiling Echo Logging.swift
+[10/25] Compiling Echo SpeechService.swift
+[11/25] Compiling Echo Transcriber.swift
+[12/25] Compiling Echo AppDelegate.swift
+[13/25] Compiling Echo AppState.swift
+[14/25] Compiling Echo AppStore.swift
+[15/25] Compiling Echo DictationController.swift
+[16/25] Compiling Echo GeminiTranscriber.swift
+[17/25] Compiling Echo HotkeyMonitor.swift
+[18/25] Compiling Echo ShellEnvSeed.swift
+[19/25] Compiling Echo SpeechPlayback.swift
+[20/25] Emitting module Echo
+[21/25] Compiling Echo SpeechHudController.swift
+[22/25] Compiling Echo VertexAuth.swift
+[22/25] Write Objects.LinkFileList
+[23/25] Linking Echo
+[24/25] Applying Echo
+Build complete! (8.38s)
+
+[exit code: 0]

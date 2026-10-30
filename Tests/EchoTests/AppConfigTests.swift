@@ -9,9 +9,7 @@ final class AppConfigTests: XCTestCase {
 
     override func setUp() {
         super.setUp()
-        tempDir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("echo-config-tests-\(UUID().uuidString)")
-        try? FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        tempDir = try! TestPaths.makeDirectory()
         configURL = tempDir.appendingPathComponent("config.json")
     }
 

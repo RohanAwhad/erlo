@@ -63,6 +63,19 @@ struct AppState {
     var permissionText = "Permissions: checking..."
     var runtimeText = "Status: starting..."
     var diagnosticsText = "Diagnostics: not run yet"
+    var setup = ProviderSetupState()
+    var monitoringIsPending: Bool = false
+    var dictation = DictationProjection()
+    var needsControllerReconfiguration: Bool = false
+    var shouldReconfigureController: Bool { needsControllerReconfiguration && !dictation.isBusy }
+    var login = LoginPolicy()
+
+    var setupReadiness: SetupReadiness {
+        SetupReadiness(engineConnected: setup.isConnected, microphoneGranted: microphonePermission.isGranted,
+                       accessibilityTrusted: accessibilityTrusted, postEventAccess: postEventAccess,
+                       listenEventAccess: listenEventAccess, isMonitoring: isMonitoring,
+                       monitoringIsPending: monitoringIsPending)
+    }
 }
 
 struct AppRefreshSnapshot: Equatable {
@@ -134,7 +147,7 @@ enum AppBehavior {
     }
 }
 
-enum DictationPhase: Equatable {
+enum DictationPhase: Equatable, Sendable {
     case idle
     case recording
     case transcribing

@@ -188,8 +188,10 @@ struct VertexGeminiTranscriber: Sendable {
             return .api(statusCode: 401, reason: "gemini auth: unsupported ADC type \(type)")
         case let .refreshFailed(statusCode, reason):
             return .api(statusCode: statusCode, reason: "gemini auth: \(reason)")
-        case .malformedTokenResponse:
+        case .malformedTokenResponse, .nonHTTP:
             return .malformedResponse
+        case .transportUnavailable, .timeout, .credentialContextChanged:
+            return .transportUnavailable
         }
     }
 }

@@ -51,8 +51,10 @@ enum SpeakError: Error, Equatable {
             return .api(statusCode: 401, reason: "gemini auth: unsupported ADC type \(type)")
         case let .refreshFailed(statusCode, reason):
             return .api(statusCode: statusCode, reason: "gemini auth: \(reason)")
-        case .malformedTokenResponse:
+        case .malformedTokenResponse, .nonHTTP:
             return .malformedResponse
+        case .transportUnavailable, .timeout, .credentialContextChanged:
+            return .transportUnavailable
         }
     }
 }
@@ -329,17 +331,21 @@ struct SpeechPipeline: Sendable {
     let summarizer: VertexSummarizer
     let synthesizer: VertexSpeechSynthesizer
     let hasProject: Bool
+    let temporaryDirectory: URL
 
     init(config: AppConfig, auth: VertexTokenProvider = VertexTokenProvider(), session: URLSession = .shared) {
         self.summarizer = VertexSummarizer(config: config, auth: auth, session: session)
         self.synthesizer = VertexSpeechSynthesizer(config: config, auth: auth, session: session)
         self.hasProject = !config.geminiProject.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        self.temporaryDirectory = FileManager.default.temporaryDirectory
     }
 
-    init(summarizer: VertexSummarizer, synthesizer: VertexSpeechSynthesizer, hasProject: Bool) {
+    init(summarizer: VertexSummarizer, synthesizer: VertexSpeechSynthesizer, hasProject: Bool,
+         temporaryDirectory: URL = FileManager.default.temporaryDirectory) {
         self.summarizer = summarizer
         self.synthesizer = synthesizer
         self.hasProject = hasProject
+        self.temporaryDirectory = temporaryDirectory
     }
 
     func speak(text: String) async -> Result<URL, SpeakError> {
@@ -367,7 +373,7 @@ struct SpeechPipeline: Sendable {
             return .failure(error)
         }
 
-        let url = FileManager.default.temporaryDirectory
+        let url = temporaryDirectory
             .appendingPathComponent("echo-speak-\(UUID().uuidString).wav")
         guard (try? audio.write(to: url, options: .atomic)) != nil else {
             EchoLogger.log("speak_failed stage=write bytes=\(audio.count)")

@@ -1,0 +1,10 @@
+CWD: /Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page
+COMMAND: ['npm', '--prefix', '/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/.hai', 'run', 'validate-state', '--', '/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/.hai/state.yaml']
+START: 2026-10-30T04:32:25.458885+00:00
+
+> hai-mission-control@0.1.0 validate-state
+> tsx scripts/validate-state.ts /Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/.hai/state.yaml
+
+valid: 10 intents, 43 decisions, 6 instructions, 13 research, 6 assumptions, 5 observations, 3 unapproved actions, 44 evidence, 1 open questions
+
+[exit code: 0]

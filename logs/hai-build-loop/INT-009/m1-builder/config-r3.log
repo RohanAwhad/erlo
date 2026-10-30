@@ -1,0 +1,43 @@
+COMMAND cwd=/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page: swift test --filter EchoTests.AppConfigTests 
+Building for debugging...
+[0/4] Write swift-version--58304C5D6DBC2206.txt
+Build complete! (0.09s)
+Test Suite 'Selected tests' started at 2026-10-30 00:24:18.802.
+Test Suite 'EchoPackageTests.xctest' started at 2026-10-30 00:24:18.802.
+Test Suite 'AppConfigTests' started at 2026-10-30 00:24:18.803.
+Test Case '-[EchoTests.AppConfigTests testDefaultProviderIsOpenAIWhenUnspecified]' started.
+Test Case '-[EchoTests.AppConfigTests testDefaultProviderIsOpenAIWhenUnspecified]' passed (0.001 seconds).
+Test Case '-[EchoTests.AppConfigTests testLoadForDisplayIsNilWithoutConfigFile]' started.
+Test Case '-[EchoTests.AppConfigTests testLoadForDisplayIsNilWithoutConfigFile]' passed (0.000 seconds).
+Test Case '-[EchoTests.AppConfigTests testLoadForDisplayReturnsValuesEvenWhenNotReady]' started.
+Test Case '-[EchoTests.AppConfigTests testLoadForDisplayReturnsValuesEvenWhenNotReady]' passed (0.000 seconds).
+Test Case '-[EchoTests.AppConfigTests testOpenAIConfigWithoutKeyIsNotReady]' started.
+Test Case '-[EchoTests.AppConfigTests testOpenAIConfigWithoutKeyIsNotReady]' passed (0.000 seconds).
+Test Case '-[EchoTests.AppConfigTests testReadinessPerProvider]' started.
+Test Case '-[EchoTests.AppConfigTests testReadinessPerProvider]' passed (0.000 seconds).
+Test Case '-[EchoTests.AppConfigTests testSaveApiKeyPreservesAllOtherFields]' started.
+Test Case '-[EchoTests.AppConfigTests testSaveApiKeyPreservesAllOtherFields]' passed (0.001 seconds).
+Test Case '-[EchoTests.AppConfigTests testSaveEmptyApiKeyIsRejected]' started.
+Test Case '-[EchoTests.AppConfigTests testSaveEmptyApiKeyIsRejected]' passed (0.000 seconds).
+Test Case '-[EchoTests.AppConfigTests testSaveGeminiSettingsEmptyLocationAndModelFallBackToDefaults]' started.
+Test Case '-[EchoTests.AppConfigTests testSaveGeminiSettingsEmptyLocationAndModelFallBackToDefaults]' passed (0.001 seconds).
+Test Case '-[EchoTests.AppConfigTests testSaveGeminiSettingsPreservesOtherFields]' started.
+Test Case '-[EchoTests.AppConfigTests testSaveGeminiSettingsPreservesOtherFields]' passed (0.001 seconds).
+Test Case '-[EchoTests.AppConfigTests testSaveGeminiSettingsRejectsEmptyProject]' started.
+Test Case '-[EchoTests.AppConfigTests testSaveGeminiSettingsRejectsEmptyProject]' passed (0.000 seconds).
+Test Case '-[EchoTests.AppConfigTests testSaveProviderPreservesApiKeyAndFields]' started.
+Test Case '-[EchoTests.AppConfigTests testSaveProviderPreservesApiKeyAndFields]' passed (0.001 seconds).
+Test Case '-[EchoTests.AppConfigTests testSaveProviderWorksWithoutAnyApiKey]' started.
+Test Case '-[EchoTests.AppConfigTests testSaveProviderWorksWithoutAnyApiKey]' passed (0.001 seconds).
+Test Suite 'AppConfigTests' passed at 2026-10-30 00:24:18.809.
+	 Executed 12 tests, with 0 failures (0 unexpected) in 0.006 (0.007) seconds
+Test Suite 'EchoPackageTests.xctest' passed at 2026-10-30 00:24:18.809.
+	 Executed 12 tests, with 0 failures (0 unexpected) in 0.006 (0.007) seconds
+Test Suite 'Selected tests' passed at 2026-10-30 00:24:18.809.
+	 Executed 12 tests, with 0 failures (0 unexpected) in 0.006 (0.008) seconds
+◇ Test run started.
+↳ Testing Library Version: 1501
+↳ Target Platform: arm64e-apple-macos14.0
+✔ Test run with 0 tests in 0 suites passed after 0.001 seconds.
+
+[exit code: 0]
