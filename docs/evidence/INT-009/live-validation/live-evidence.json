@@ -1,0 +1,89 @@
+{
+  "authorization": "logs/hai-build-loop/INT-009/live-validation/authorization.md",
+  "scope": "supplemental live validation on the M3-accepted release binary; offline report unchanged",
+  "frozen_offline_report_sha256": "30553aeacda798d6b2f8eb3e0bac55dcd22cee2f095d83cc21dfeeaf9d389349",
+  "source_binary_sha256": "3238c2ea37338b6f10a431e21201a4b6a8f0b7846cc11f695c2c65b33339d495",
+  "test_wrapper": {
+    "bundle_id": "com.echo.int009.live.reaaa1796e7",
+    "distinct_from": "com.echo.app",
+    "adhoc_signed": true,
+    "installed_app_replaced": false
+  },
+  "isolation": {
+    "home": "private profile",
+    "config": "isolated profile config.json",
+    "adc": "real ADC symlinked for one provider Test, symlink removed after run",
+    "shell_profiles": "empty owned files",
+    "environment": "scrubbed env -i, no provider env vars",
+    "native_temp": "verified user-private /var/folders, UUID-owned audio only"
+  },
+  "live_checks": [
+    {
+      "id": "LV-001",
+      "result": "PASS",
+      "claim": "Actual release app launches its real AppKit setup window (700x892) with blocked state, real permission statuses and no Start/Speak/Services control.",
+      "evidence": [
+        "shot-setup-blocked.png",
+        "ax-setup.txt"
+      ]
+    },
+    {
+      "id": "LV-002",
+      "result": "PASS",
+      "claim": "Native Test button produced a real Vertex countTokens round trip with real ADC; UI showed Connected plus API-checked receipt and its explicit proof limits.",
+      "evidence": [
+        "screenshots/setup-connected.png",
+        "ax-setup.txt"
+      ]
+    },
+    {
+      "id": "LV-003",
+      "result": "PASS",
+      "claim": "Real close button hid the only window while the process stayed alive; Dock click reopened the same retained setup window (same window id).",
+      "evidence": [
+        "windows-setup.json",
+        "ax-setup.txt"
+      ]
+    },
+    {
+      "id": "LV-004",
+      "result": "PASS",
+      "claim": "Real synthesized right-Option hold started an actual microphone recording; nonactivating HUD showed Listening, elapsed time, live waveform, pinned engine and release hint; release transcribed via Real Vertex API and inserted text (unicode output).",
+      "evidence": [
+        "screenshots/recording-hud.png",
+        "diagnostics"
+      ]
+    },
+    {
+      "id": "LV-005",
+      "result": "NOT RUN",
+      "claim": "Actual next-login/restart, TCC grant/revoke, multi-display and physical keyboard-only traversal were not exercised."
+    }
+  ],
+  "diagnostics_tail": [
+    "2026-10-30T07:24:28Z dictation_status Status: transcribing... (captured 25236 bytes)",
+    "2026-10-30T07:24:29Z text_output frontmost=com.echo.int009.live.reaaa1796e7 access ax=true listen=true post=true",
+    "2026-10-30T07:24:29Z text_output clipboard=true",
+    "2026-10-30T07:24:29Z text_output method=unicode",
+    "2026-10-30T07:24:29Z dictation_status Status: transcription copied; output via unicode",
+    "2026-10-30T07:24:29Z dictation_status Status: ready - hold right option"
+  ],
+  "screenshots": {
+    "setup_connected": {
+      "path": "logs/hai-build-loop/INT-009/live-validation/screenshots/setup-connected.png",
+      "sha256": "c94352fa7d65f2b05350ba6f3ff906a615ad4ace53b9b4b8f87af7e04650dbf7",
+      "redaction": "GCP project value masked before publication"
+    },
+    "recording_hud": {
+      "path": "logs/hai-build-loop/INT-009/live-validation/screenshots/recording-hud.png",
+      "sha256": "81e6f91a3e9e1785d72fb6bcb702b0ad1e60e771b2bf7433b9bf6b4dbf20c9f7"
+    }
+  },
+  "cleanup": {
+    "app_quit": "clean exit, no lingering Echo INT-009 process",
+    "adc_symlink_removed": true,
+    "real_credential_file_modified": false,
+    "clipboard_used": false,
+    "personal_documents_touched": false
+  }
+}

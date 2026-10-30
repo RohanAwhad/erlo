@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "id": "checkpoint.change-main-page.0018",
+  "change_id": "change.main_page",
+  "sequence": 18,
+  "phase": "verification",
+  "status": "completed",
+  "summary": "Independent M2-R2:240/0 tests and311/0 native production integration checks; source and evidence frozen and lead-reverified.",
+  "actor": "agent",
+  "created_at": "2026-10-30T06:32:36.072610Z",
+  "previous_id": "checkpoint.change-main-page.0017",
+  "repository_revision": null,
+  "project_revision": 6,
+  "delta_ids": [],
+  "task_updates": [],
+  "artifacts": [
+    {
+      "kind": "report",
+      "reference": "logs/hai-build-loop/INT-009/m2-review-r2/integration.md",
+      "description": null
+    },
+    {
+      "kind": "report",
+      "reference": "logs/hai-build-loop/INT-009/m2-review-r2/final-verification.json",
+      "description": null
+    }
+  ]
+}

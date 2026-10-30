@@ -1,12 +1,22 @@
 import Foundation
+import os
 
 enum EchoLogger {
-    static let logFileURL: URL = {
-        let logsDirectory = FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("logs", isDirectory: true)
-        _ = try? FileManager.default.createDirectory(at: logsDirectory, withIntermediateDirectories: true)
-        return logsDirectory.appendingPathComponent("echo_diagnostics.log")
-    }()
+    private static let destination = OSAllocatedUnfairLock<URL?>(initialState: nil)
+
+    static func setDestination(_ url: URL) {
+        destination.withLock { $0 = url }
+    }
+
+    static var logFileURL: URL {
+        destination.withLock { configured in
+            if let configured { return configured }
+            let logsDirectory = FileManager.default.homeDirectoryForCurrentUser
+                .appendingPathComponent("logs", isDirectory: true)
+            _ = try? FileManager.default.createDirectory(at: logsDirectory, withIntermediateDirectories: true)
+            return logsDirectory.appendingPathComponent("echo_diagnostics.log")
+        }
+    }
 
     static func log(_ message: String) {
         let formatter = ISO8601DateFormatter()

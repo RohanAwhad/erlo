@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "id": "checkpoint.change-main-page.0011",
+  "change_id": "change.main_page",
+  "sequence": 11,
+  "phase": "review",
+  "status": "completed",
+  "summary": "M1 R2 independent PASS accepted after exact reviewed tracked-diff/authority fingerprint verification; backend contracts complete, M2 consumers remain.",
+  "actor": "agent",
+  "created_at": "2026-10-30T05:05:34.154182Z",
+  "previous_id": "checkpoint.change-main-page.0010",
+  "repository_revision": null,
+  "project_revision": 6,
+  "delta_ids": [],
+  "task_updates": [
+    {
+      "task_id": "task.main_page.contracts",
+      "status": "completed",
+      "evidence": []
+    }
+  ],
+  "artifacts": [
+    {
+      "kind": "report",
+      "reference": "logs/hai-build-loop/INT-009/m1-review-r2/integration.md",
+      "description": null
+    }
+  ]
+}

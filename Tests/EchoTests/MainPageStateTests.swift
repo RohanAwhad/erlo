@@ -1,0 +1,217 @@
+import Foundation
+import XCTest
+
+@testable import Echo
+
+final class MainPageStateTests: OfflineTestCase {
+    func testReadinessExhaustiveCapabilityTableDeduplicatesKeyboardOutput() {
+        for bits in 0 ..< 128 {
+            let enabled = { (bit: Int) in bits & (1 << bit) != 0 }
+            let readiness = SetupReadiness(engineConnected: enabled(0), microphoneGranted: enabled(1),
+                accessibilityTrusted: enabled(2), postEventAccess: enabled(3), listenEventAccess: enabled(4),
+                isMonitoring: enabled(5), monitoringIsPending: enabled(6))
+            var expected: [SetupBlocker] = []
+            if !enabled(0) { expected.append(.engine) }
+            if !enabled(1) { expected.append(.microphone) }
+            if !enabled(2) || !enabled(3) { expected.append(.keyboardOutput) }
+            if !enabled(4) { expected.append(.inputMonitoring) }
+            if !enabled(5) && !enabled(6) { expected.append(.hotkey) }
+            XCTAssertEqual(readiness.blockers, expected, "bits=\(bits)")
+            XCTAssertEqual(readiness.remainingSteps, Set(expected).count)
+            XCTAssertEqual(readiness.isSetupComplete, expected.isEmpty && !enabled(6))
+        }
+    }
+
+    func testGuidanceSingularPluralReadyAndPending() {
+        let ready = SetupReadiness(engineConnected: true, microphoneGranted: true, accessibilityTrusted: true,
+            postEventAccess: true, listenEventAccess: true, isMonitoring: true, monitoringIsPending: false)
+        XCTAssertTrue(ready.guidance.contains("Ready — hold right Option"))
+        let one = SetupReadiness(engineConnected: false, microphoneGranted: true, accessibilityTrusted: true,
+            postEventAccess: true, listenEventAccess: true, isMonitoring: true, monitoringIsPending: false)
+        XCTAssertEqual(one.guidance, "1 step left")
+        let blocked = SetupReadiness(engineConnected: false, microphoneGranted: false, accessibilityTrusted: false,
+            postEventAccess: false, listenEventAccess: false, isMonitoring: false, monitoringIsPending: false)
+        XCTAssertEqual(blocked.guidance, "5 steps left")
+        let pending = SetupReadiness(engineConnected: true, microphoneGranted: true, accessibilityTrusted: true,
+            postEventAccess: true, listenEventAccess: true, isMonitoring: false, monitoringIsPending: true)
+        XCTAssertFalse(pending.isSetupComplete)
+        XCTAssertEqual(pending.remainingSteps, 0, "Pending start is checking, not a settled hotkey failure")
+        XCTAssertEqual(pending.guidance, "Checking hotkey availability…")
+    }
+
+    func testChecklistDoesNotBanExistingMonitoringOrPollClipboardFallback() {
+        var state = AppState()
+        let effects = AppReducer.reduce(state: &state, event: .refreshEnvironment(config: AppConfig(apiKey: "key"),
+            microphonePermission: .granted, accessibilityTrusted: false, postEventAccess: false,
+            listenEventAccess: false, isMonitoring: false, backendDescription: "none", runtimeOverride: nil))
+        XCTAssertEqual(effects, [.startMonitoring])
+        XCTAssertTrue(state.setupReadiness.isChecking)
+        XCTAssertFalse(state.setupReadiness.isSetupComplete)
+        _ = AppReducer.reduce(state: &state, event: .monitoringUpdated(isMonitoring: false, backendDescription: "none"))
+        XCTAssertFalse(state.setupReadiness.isChecking)
+        XCTAssertTrue(state.setupReadiness.blockers.contains(.hotkey))
+        _ = AppReducer.reduce(state: &state, event: .monitoringUpdated(isMonitoring: true, backendDescription: "poll"))
+        XCTAssertEqual(state.hotkeyBackendDescription, "poll")
+        XCTAssertFalse(state.setupReadiness.blockers.contains(.hotkey))
+        XCTAssertTrue(state.setupReadiness.blockers.contains(.keyboardOutput))
+        XCTAssertTrue(state.setupReadiness.blockers.contains(.inputMonitoring))
+    }
+
+    func testDraftNormalizationIsExplicitAndFailedSaveKeepsSavedRuntime() {
+        var state = AppState()
+        let saved = AppConfig(provider: .gemini, apiKey: "sibling", geminiProject: "old")
+        _ = AppReducer.reduce(state: &state, event: .providerSettingsSaved(.success(saved)))
+        var draft = state.setup.draft
+        draft.project = " new-project \n"
+        draft.location = "  "
+        draft.model = "\n"
+        _ = AppReducer.reduce(state: &state, event: .setupDraftEdited(draft))
+        XCTAssertTrue(state.setup.isDirty)
+        XCTAssertFalse(state.setup.canTest)
+        let normalized = draft.config(preserving: saved, normalize: true)
+        XCTAssertEqual(normalized.geminiProject, "new-project")
+        XCTAssertEqual(normalized.geminiLocation, "global")
+        XCTAssertEqual(normalized.geminiModel, "gemini-3.5-flash")
+        XCTAssertEqual(normalized.apiKey, "sibling")
+        _ = AppReducer.reduce(state: &state, event: .providerSettingsSaved(.failure(.writeFailed)))
+        XCTAssertEqual(state.config, saved)
+        XCTAssertEqual(state.setup.saved, saved)
+        XCTAssertEqual(state.setup.saveFailure, .writeFailed)
+        _ = AppReducer.reduce(state: &state, event: .providerSettingsSaved(.success(normalized)))
+        XCTAssertFalse(state.setup.isDirty)
+        XCTAssertEqual(state.setup.draft.project, "new-project")
+        XCTAssertEqual(state.setup.connection, .untested)
+    }
+
+    func testOptionalLoginPreferenceBackwardDecodeAndAllSavesPreserveSiblings() throws {
+        let directory = try TestPaths.makeDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("config.json")
+        XCTAssertNil(try AppConfig.loadLoginPreference(from: url).get())
+        XCTAssertTrue(AppConfig.write(PersistedConfig(provider: "openai", apiKey: "original", model: "custom",
+            endpoint: "https://custom.test/prefix/audio/transcriptions", geminiProject: "project", geminiLocation: "region",
+            geminiModel: "vertex-custom"), to: url))
+        XCTAssertNil(try AppConfig.loadLoginPreference(from: url).get())
+        try AppConfig.save(launchAtLogin: false, to: url).get()
+        XCTAssertTrue(AppConfig.save(apiKey: " changed ", to: url))
+        XCTAssertTrue(AppConfig.save(provider: .gemini, to: url))
+        XCTAssertTrue(AppConfig.save(geminiProject: "new", geminiLocation: "", geminiModel: "", to: url))
+        XCTAssertEqual(try AppConfig.loadLoginPreference(from: url).get(), false)
+        let config = try XCTUnwrap(AppConfig.loadForDisplay(from: url))
+        XCTAssertEqual(config.apiKey, "changed")
+        XCTAssertEqual(config.model, "custom")
+        XCTAssertEqual(config.endpoint.absoluteString, "https://custom.test/prefix/audio/transcriptions")
+        XCTAssertEqual(config.geminiProject, "new")
+        XCTAssertEqual(config.geminiLocation, "global")
+        try AppConfig.save(launchAtLogin: true, to: url).get()
+        XCTAssertEqual(AppConfig.loadForDisplay(from: url), config)
+    }
+
+    func testMalformedExistingConfigIsNeverClobberedAndWriteFailureIsTyped() throws {
+        let directory = try TestPaths.makeDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("config.json")
+        let malformed = Data("not json".utf8)
+        try malformed.write(to: url)
+        XCTAssertEqual(AppConfig.loadLoginPreference(from: url), .failure(.invalidExistingConfig))
+        if case .failure(.invalidExistingConfig) = AppConfig.save(launchAtLogin: true, to: url) {} else { XCTFail("expected read failure") }
+        XCTAssertFalse(AppConfig.save(apiKey: "replacement", to: url))
+        XCTAssertFalse(AppConfig.save(provider: .gemini, to: url))
+        XCTAssertFalse(AppConfig.save(geminiProject: "p", geminiLocation: "", geminiModel: "", to: url))
+        XCTAssertEqual(try Data(contentsOf: url), malformed)
+        let unavailable = url.appendingPathComponent("child.json")
+        if case .failure(.writeFailed) = AppConfig.save(launchAtLogin: false, to: unavailable) {} else { XCTFail("expected write failure") }
+    }
+
+    func testTypedDraftSaveNormalizesOnlySelectedProviderAndReportsInvalidInput() throws {
+        let directory = try TestPaths.makeDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("config.json")
+        XCTAssertTrue(AppConfig.write(PersistedConfig(provider: "gemini", apiKey: "keep-key", model: "keep-model", geminiProject: "old", launchAtLogin: false), to: url))
+        var draft = SetupDraft(config: AppConfig(provider: .gemini, apiKey: "unsaved-sibling", geminiProject: " new ", geminiLocation: " ", geminiModel: ""))
+        let saved = try AppConfig.save(draft: draft, to: url).get()
+        XCTAssertEqual(saved.apiKey, "keep-key")
+        XCTAssertEqual(saved.model, "keep-model")
+        XCTAssertEqual(saved.geminiProject, "new")
+        XCTAssertEqual(saved.geminiLocation, "global")
+        XCTAssertEqual(saved.geminiModel, "gemini-3.5-flash")
+        XCTAssertEqual(try AppConfig.loadLoginPreference(from: url).get(), false)
+        draft.project = " \n"
+        XCTAssertEqual(AppConfig.save(draft: draft, to: url), .failure(.invalidProviderSettings))
+        XCTAssertEqual(AppConfig.loadForDisplay(from: url), saved)
+        draft.provider = .openai
+        draft.apiKey = " new-key \n"
+        let openai = try AppConfig.save(draft: draft, to: url).get()
+        XCTAssertEqual(openai.apiKey, "new-key")
+        XCTAssertEqual(openai.geminiProject, saved.geminiProject)
+        XCTAssertEqual(try AppConfig.loadLoginPreference(from: url).get(), false)
+    }
+
+    func testMissingAndEmptyProviderCannotTestOrClaimConnected() {
+        var setup = ProviderSetupState()
+        XCTAssertFalse(setup.canTest)
+        XCTAssertFalse(setup.isConnected)
+        setup.observeSaved(AppConfig())
+        XCTAssertFalse(setup.canTest)
+        XCTAssertNil(setup.beginTest())
+        setup.savedSettings(.success(AppConfig(provider: .gemini)))
+        XCTAssertFalse(setup.canTest)
+    }
+
+    func testBusySaveInvalidatesConnectionImmediatelyButDefersControllerReplacementUntilIdle() {
+        var state = AppState()
+        let oldConfig = AppConfig(apiKey: "old")
+        let newConfig = AppConfig(provider: .gemini, geminiProject: "new-project")
+        _ = AppReducer.reduce(state: &state, event: .providerSettingsSaved(.success(oldConfig)))
+        let generation = UUID(), session = UUID()
+        _ = AppReducer.reduce(state: &state, event: .dictationControllerChanged(generation))
+        func update(_ sequence: UInt64, _ phase: DictationPhase) -> DictationUpdate {
+            DictationUpdate(controllerGeneration: generation, sessionID: session, sequence: sequence, phase: phase,
+                elapsedSeconds: 1, normalizedLevel: nil, engineLabel: oldConfig.engineLabel, outcome: nil)
+        }
+        _ = AppReducer.reduce(state: &state, event: .dictationUpdated(update(1, .recording)))
+        _ = AppReducer.reduce(state: &state, event: .providerSettingsSaved(.success(newConfig)))
+        XCTAssertEqual(state.config, newConfig)
+        XCTAssertEqual(state.setup.connection, .untested)
+        XCTAssertTrue(state.needsControllerReconfiguration)
+        XCTAssertFalse(state.shouldReconfigureController)
+        XCTAssertEqual(state.dictation.controllerGeneration, generation)
+        XCTAssertEqual(state.dictation.latest?.engineLabel, oldConfig.engineLabel)
+        _ = AppReducer.reduce(state: &state, event: .dictationUpdated(update(2, .transcribing)))
+        XCTAssertFalse(state.shouldReconfigureController)
+        _ = AppReducer.reduce(state: &state, event: .dictationUpdated(update(3, .idle)))
+        XCTAssertTrue(state.shouldReconfigureController)
+        _ = AppReducer.reduce(state: &state, event: .dictationControllerChanged(UUID()))
+        XCTAssertFalse(state.needsControllerReconfiguration)
+    }
+
+    func testProjectionRejectsOldGenerationSequenceSessionAndPhaseRegression() {
+        let generation = UUID(), session = UUID()
+        var projection = DictationProjection()
+        projection.replaceController(generation)
+        func update(_ sequence: UInt64, _ phase: DictationPhase, sessionID: UUID = session, gen: UUID = generation) -> DictationUpdate {
+            DictationUpdate(controllerGeneration: gen, sessionID: sessionID, sequence: sequence, phase: phase,
+                elapsedSeconds: 1, normalizedLevel: 0.5, engineLabel: "pinned", outcome: nil)
+        }
+        projection.accept(update(1, .recording))
+        projection.accept(update(2, .transcribing))
+        projection.accept(update(3, .recording))
+        projection.accept(update(9, .idle, gen: UUID()))
+        XCTAssertEqual(projection.latest?.phase, .transcribing)
+        let newSession = UUID()
+        projection.accept(update(4, .recording, sessionID: newSession))
+        projection.accept(update(3, .idle))
+        projection.accept(update(2, .transcribing))
+        XCTAssertEqual(projection.latest?.sessionID, newSession)
+        XCTAssertEqual(projection.latest?.sequence, 4)
+        for sequence in 5 ... 80 { projection.accept(update(UInt64(sequence), .recording, sessionID: newSession)) }
+        XCTAssertEqual(projection.levels.count, 40)
+        projection.accept(update(81, .transcribing, sessionID: newSession))
+        projection.accept(update(82, .recording, sessionID: newSession))
+        XCTAssertEqual(projection.latest?.sequence, 81)
+        projection.accept(update(82, .idle, sessionID: newSession))
+        projection.accept(update(83, .recording, sessionID: newSession))
+        XCTAssertEqual(projection.latest?.phase, .idle)
+        XCTAssertEqual(projection.latest?.sequence, 82)
+    }
+}

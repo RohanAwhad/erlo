@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "id": "checkpoint.change-main-page.0012",
+  "change_id": "change.main_page",
+  "sequence": 12,
+  "phase": "delivery",
+  "status": "in_progress",
+  "summary": "Accepted M1 backend boundary committed and pushed as6963889 after R2 PASS; source checkout unchanged. M2 consumers and M3 final integration remain.",
+  "actor": "agent",
+  "created_at": "2026-10-30T05:10:29.532094Z",
+  "previous_id": "checkpoint.change-main-page.0011",
+  "repository_revision": "69638897ef2604be2dc149260a78ada82550b7ec",
+  "project_revision": 6,
+  "delta_ids": [],
+  "task_updates": [],
+  "artifacts": [
+    {
+      "kind": "report",
+      "reference": "logs/hai-build-loop/INT-009/m1-acceptance.md",
+      "description": null
+    }
+  ]
+}

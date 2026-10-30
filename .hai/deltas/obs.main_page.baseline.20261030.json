@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "id": "obs.main_page.baseline.20261030",
+  "kind": "observed",
+  "summary": "INT-009 baseline reconciled: existing setup inputs and dictation work; redesign, live validation, lifecycle and recording HUD are not yet implemented.",
+  "base_revision": 5,
+  "created_at": "2026-10-30T03:46:00Z",
+  "source": {
+    "kind": "repository_inspection",
+    "text": null,
+    "reference": "hai/INT-009-main-page; session-1cc5b908-5351-4702-bc4f-c77e9f208886",
+    "repository_revision": "6383933dd67055179ee30df315dbdf65ddbb3b18"
+  },
+  "operations": [
+    {
+      "op": "update",
+      "node_id": "int.cap.main_page",
+      "changes": {
+        "observation": {
+          "status": "partial",
+          "confidence": "high",
+          "evidence": [
+            {
+              "kind": "code",
+              "reference": "Sources/superwhisper/UI/EchoWindowController.swift:5-14",
+              "description": "Existing provider/save/permission callbacks form the baseline setup boundary, but no live Test action or recording HUD exists."
+            },
+            {
+              "kind": "code",
+              "reference": "Sources/superwhisper/AppDelegate.swift:92-94",
+              "description": "Closing the last window currently terminates Echo; INT-009 lifecycle change is pending."
+            },
+            {
+              "kind": "test",
+              "reference": "logs/hai-build-loop/INT-009/baseline-tests.log",
+              "description": "Execution-tree swift build and swift test exit 0 before implementation; baseline only, not acceptance evidence."
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

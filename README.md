@@ -9,17 +9,37 @@ Minimal macOS hold-to-talk transcription tool in Swift:
 - Hold `right option` to record audio.
 - Release `right option` to transcribe via the selected provider.
 - Transcribed text is inserted at the active cursor (Unicode key events, with `Cmd+V` fallback).
-- Two transcription providers, chosen from a dropdown in the app:
-  - **OpenAI** — uses an API key entered in the UI (`NSSecureTextField`).
-  - **Gemini (Vertex AI)** — uses your `gcloud` Application Default Credentials; no key needed.
-- **Speak with Echo** — select text in any app, right-click **Services ▸ Speak with
-  Echo**, and Echo reads it back as a short spoken executive summary.
-- Diagnostics button runs environment checks and writes logs to `~/logs/echo_diagnostics.log`.
+- The main page stays a **setup view**: AI engine, Microphone, Keyboard access and Launch at login.
+- Choose **OpenAI** (pasteable secure API-key field) or **Gemini (Vertex)** (Google Application Default Credentials) in the AI engine selector.
+- **Save**, then **Test** the selected provider. Saving alone never means Connected.
+- A separate, nonactivating recording HUD shows microphone levels, elapsed time, the active engine and a release hint.
+- Closing the setup window keeps Echo running; click its Dock icon to reopen it. Use **Quit Echo** to stop the app.
+- **Advanced diagnostics** exposes Refresh Status, Run Diagnostics, Run Output Test and Privacy Settings. Diagnostics write to `~/logs/echo_diagnostics.log`; the explicit diagnostic/output tests can use the microphone or insert a test token.
+
+These descriptions cover the INT-009 source implementation, not a newly published binary. No release/version or installer change is included.
 
 ## Transcription providers
 
-Pick the provider in the **Transcription provider** dropdown; the choice is saved to
-`config.json` and persists across launches.
+Pick **OpenAI** or **Gemini (Vertex)** in the **AI engine** selector; the choice is saved to
+`config.json` and persists across launches. Only that provider's fields are shown.
+Save edited fields before pressing **Test**; dirty fields show **Save changes to test**.
+
+**Connected · API checked** means the saved configuration passed a non-generating
+check: OpenAI model metadata, or Vertex text-only `countTokens` after ADC refresh.
+It does **not** prove transcription billing/audio support, microphone permissions
+or cursor insertion. Each HTTP/token request has a 15-second timeout. An unsupported
+custom OpenAI endpoint reports Test unavailable rather than checking a different host.
+Receipts are session-local and invalidated by edits/saves or observed config/ADC changes;
+Refresh Status re-reads local state but never runs a provider probe automatically.
+
+The setup counter covers the engine check, microphone, keyboard output
+(Accessibility **and** PostEvent), Input Monitoring and settled hotkey availability.
+When complete, the same page shows a **ready/right-Option hint**, not a Start button.
+Existing polling/clipboard-only dictation may remain available with incomplete setup;
+valid saved provider settings and microphone access still determine runtime eligibility.
+The HUD appears only while recording. Release hides it while transcription runs;
+failures, empty results and output fallback remain visible on the setup page.
+Saving/changing providers during a session affects the next session, not the active one.
 
 ### OpenAI
 Paste an OpenAI API key and click **Save API Key**.
@@ -41,7 +61,11 @@ Config keys (all optional, with defaults):
 | `gemini_location` | `global` | Gemini 3.x serves only on `global` |
 | `gemini_model` | `gemini-3.5-flash` | default; low-latency default for dictation |
 
-## Speak with Echo (text-to-speech)
+## Existing Speak Service (separate feature)
+
+The setup page has no Speak or Services-settings controls. The previously registered
+macOS Service and speech backend are unchanged here; INT-010's release-packaging
+feature gate is separate work, not implemented by this redesign.
 
 Select text in any app that offers macOS Services, then right-click
 **Services ▸ Speak with Echo** (also under the app-menu Services submenu). Echo:
@@ -62,9 +86,8 @@ Notes:
 - The Services item is declared in the bundle `Info.plist`, so it appears only
   from an **installed `.app`** (`./scripts/install_app.sh` or the release DMG) —
   not from `swift run`, which has no `Info.plist`.
-- If it still does not show in the Services menu, enable it under **System
-  Settings ▸ Keyboard ▸ Keyboard Shortcuts ▸ Services ▸ Text**. The Echo window
-  has an **Open Services Settings** button that jumps to the Keyboard pane.
+- If it still does not show in the Services menu, enable it manually under **System
+  Settings ▸ Keyboard ▸ Keyboard Shortcuts ▸ Services ▸ Text**.
 
 ## Requirements
 
@@ -72,19 +95,34 @@ Notes:
 - Swift 6.2+ toolchain only if building from source
   ([docs/SETUP.md](docs/SETUP.md) §4).
 
-## Install as app (Spotlight + optional auto-start)
+## Install as app (Spotlight + login preference)
 
 ```bash
 ./scripts/install_app.sh
 ```
 
-Enable launch at login:
+This installs `~/Applications/Echo.app`. In the setup page, **Start Echo at login**
+defaults on once setup completes if no preference was saved. You can choose Off
+before completion; an explicit Off survives refresh and relaunch. The optional
+`launch_at_login` JSON boolean stores the request, not proof of OS registration.
+The row separately shows actual **On / Off / Needs approval / Unavailable**, pending
+work and failures. Use **Retry** after fixing a failure or approving Echo in macOS
+Login Items; Refresh observes OS state without silently turning it back on.
+
+Installed bundles use the native login service. A recognized existing Echo launch
+agent from the legacy installer is adopted instead of creating a second backend;
+unknown/conflicting registrations are left unchanged. If both Echo's own legacy
+agent and the native item are registered, the native mechanism wins and the next
+toggle removes Echo's own verified legacy agent (foreign agents are untouched).
+Bare `swift run` cannot register a login item and reports that limitation. Normal
+and login launches both show the setup window. See
+[setup guide](<docs/SETUP.md#51-launch-at-login-and-window-lifecycle>) for details.
+
+The legacy installer option is still available (not changed by INT-009):
 
 ```bash
 ./scripts/install_app.sh --launch-at-login
 ```
-
-This installs `~/Applications/Echo.app`.
 
 ### Prebuilt release (no toolchain needed)
 
@@ -107,6 +145,11 @@ Config file path used by the app:
 
 `~/Library/Application Support/Echo/config.json`
 
+If that file is corrupt, Echo refuses to overwrite it and every save fails closed
+until it is repaired or moved aside. To recover, rename it (for example
+`config.json.corrupt-<date>`) and save the settings again from the setup page; see
+[docs/SETUP.md](docs/SETUP.md) §12.1.
+
 ## Run
 
 ```bash
@@ -115,13 +158,14 @@ swift run
 
 ## Permissions
 
-Use app buttons to request/check:
+Use **Grant** beside Microphone, Accessibility or Input Monitoring. Keyboard access
+shows Accessibility and PostEvent separately in its guidance; neither one alone
+means cursor insertion is ready. Input Monitoring is part of complete setup,
+though the existing polling fallback can still work without it.
 
-- Microphone access (`Request Microphone`)
-- Accessibility (`Request Accessibility`) — typing at the cursor
-- Input Monitoring (`Request Input Monitoring`) — optional, smoother hotkey release
-- Diagnostics report (`Run Diagnostics`) for monitor/audio checks
-- Output-path probe (`Run Output Test`) for cursor insertion checks
+Under **Advanced diagnostics**, use **Refresh Status**, **Run Diagnostics** (includes
+a short microphone probe), or **Run Output Test** (deliberately inserts a token after
+2.5 seconds; switch to the target app). Opening the disclosure itself runs no probes.
 
 If the hotkey does not trigger, enable permissions manually in:
 

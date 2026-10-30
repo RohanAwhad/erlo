@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "id": "checkpoint.change-main-page.0009",
+  "change_id": "change.main_page",
+  "sequence": 9,
+  "phase": "implementation",
+  "status": "in_progress",
+  "summary": "M1 three code blockers and test-root warning repaired; builder gates206/0, prior failed evidence preserved; fresh reviewer R2 owns acceptance.",
+  "actor": "agent",
+  "created_at": "2026-10-30T04:54:42.612222Z",
+  "previous_id": "checkpoint.change-main-page.0008",
+  "repository_revision": null,
+  "project_revision": 6,
+  "delta_ids": [],
+  "task_updates": [
+    {
+      "task_id": "task.main_page.contracts",
+      "status": "in_progress",
+      "evidence": []
+    }
+  ],
+  "artifacts": [
+    {
+      "kind": "report",
+      "reference": "logs/hai-build-loop/INT-009/m1-builder-revision/handoff.md",
+      "description": null
+    },
+    {
+      "kind": "log",
+      "reference": "logs/hai-build-loop/INT-009/m1-builder-revision/r2/regression.log",
+      "description": null
+    }
+  ]
+}

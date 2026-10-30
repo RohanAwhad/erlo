@@ -9,21 +9,25 @@
 - Build system: Swift Package Manager (`Package.swift`).
 - Product: executable `Echo`.
 - Main source path: `Sources/superwhisper/` (module-per-concern, no monolith).
-  - `AppDelegate.swift` — lifecycle, effect runner, diagnostics, `@main`
-  - `AppState.swift` — root state, snapshot, pure behavior helpers
-  - `AppStore.swift` — reducer, `AppEvent`, `AppEffect`
-  - `DictationController.swift` — recorder, text output, dictation actor
+  - [AppDelegate.swift](<Sources/superwhisper/AppDelegate.swift>) — retained windows, native lifecycle/control wiring, Service registration, `@main`
+  - [MainPageRuntime.swift](<Sources/superwhisper/MainPageRuntime.swift>) — production effect runner and explicit config/auth/permission/monitor/actor/login I/O boundaries
+  - [AppState.swift](<Sources/superwhisper/AppState.swift>), [AppStore.swift](<Sources/superwhisper/AppStore.swift>) — state, reducer, typed events/effects
+  - [SetupState.swift](<Sources/superwhisper/SetupState.swift>) — saved/draft connection receipts, setup readiness, ordered recording projection
+  - [ProviderConnection.swift](<Sources/superwhisper/ProviderConnection.swift>) — non-generating HTTP probes and sanitized typed results
+  - [LaunchAtLogin.swift](<Sources/superwhisper/LaunchAtLogin.swift>) — desired/observed login policy, installed-app and verified legacy adapters
+  - [DictationController.swift](<Sources/superwhisper/DictationController.swift>) — serialized recorder/meter, sequenced actor feedback, text output and retirement
   - `HotkeyMonitor.swift` — event tap + global monitor + poll backends
   - `Transcriber.swift` — `AppConfig`/`PersistedConfig`, `OpenAITranscriber`, `TranscriberFactory` (provider dispatch)
   - `GeminiTranscriber.swift` — `VertexGeminiTranscriber` (Gemini on Vertex AI)
   - `VertexAuth.swift` — `VertexTokenProvider` (ADC OAuth token minting + cache)
   - `ShellEnvSeed.swift` — first-run config seeding from shell profiles
   - `Logging.swift`
-  - `UI/EchoWindowController.swift`, `UI/EchoMainMenu.swift`
+  - [EchoWindowController.swift](<Sources/superwhisper/UI/EchoWindowController.swift>) — persistent setup cards/controls; [RecordingHudController.swift](<Sources/superwhisper/UI/RecordingHudController.swift>) — read-only nonactivating recording HUD
+  - [EchoMainMenu.swift](<Sources/superwhisper/UI/EchoMainMenu.swift>) — app/Edit responder actions; existing speech Service/backend is separate from INT-009 UI
 - Installer script: `scripts/install_app.sh`; release packaging: `scripts/package_release.sh` (`dist/Echo-<version>.dmg`).
 - Runtime config path: `~/Library/Application Support/Echo/config.json`.
 - Diagnostics log path: `~/logs/echo_diagnostics.log`.
-- Test status: `Tests/EchoTests` (85 tests) — run with `swift test`.
+- Tests: [EchoTests](<Tests/EchoTests>) — XCTest behavior, native controls/lifecycle and injected production adapters; discover the current count with `swift test list`.
 - CI status: no `.github/workflows/` files checked in.
 - Setup & orientation (install, permissions, credentials for both providers): `docs/SETUP.md`.
 - Permission troubleshooting: `docs/troubleshooting-permissions.md`.
@@ -45,7 +49,8 @@
 - Run app from package: `swift run`
 - Run explicit executable: `swift run Echo`
 - Build and install app bundle: `./scripts/install_app.sh`
-- Install + launch at login: `./scripts/install_app.sh --launch-at-login`
+- Legacy installer launch agent: `./scripts/install_app.sh --launch-at-login`
+- Installed app also has the setup login switch/default; its saved preference is distinct from actual OS registration. Bare SwiftPM execution reports login registration unavailable.
 - Build release DMG: `./scripts/package_release.sh` (version via `ECHO_VERSION`)
 - The installer signs with a detected `Apple Development` identity (override with
   `ECHO_SIGNING_IDENTITY`) and falls back to ad-hoc only when none exists. Ad-hoc
@@ -56,13 +61,13 @@
 
 ### Test
 - Run all tests: `swift test`
-- List available tests: `swift test --list-tests`
-- Run one test target/case: `swift test --filter 'EchoTests.DictationControllerTests'`
-- Run one single test method: `swift test --filter 'EchoTests.DictationControllerTests/testHandleKeyUpTranscribes'`
-- Alternate single-test syntax: `swift test -s 'EchoTests.DictationControllerTests/testHandleKeyUpTranscribes'`
+- List available tests: `swift test list` (`swift test --list-tests` is deprecated).
+- Run one suite: `swift test --filter 'EchoTests.MainPageViewTests'`
+- Run one method: `swift test --filter 'EchoTests.MainPageViewTests/testReadyHintIsNonActionable'`
+- Alternate single-test syntax: `swift test -s 'EchoTests.MainPageViewTests/testReadyHintIsNonActionable'`
 - Run tests with coverage: `swift test --enable-code-coverage`
 - Print coverage JSON path: `swift test --show-codecov-path`
-- The `EchoTests` target exists; prefer `--filter` on a suite while iterating.
+- Set `ECHO_TEST_ROOT` to an absolute, run-owned descendant of this checkout's `logs/` to isolate evidence. [TestPaths.swift](<Tests/EchoTests/TestPaths.swift>) rejects escapes and otherwise uses unique run/fixture/log paths. This selects artifacts only, not fake product behavior.
 
 ### Lint / Formatting
 - No linter config exists in-repo (`.swiftlint.yml` not found).
@@ -75,7 +80,7 @@
 ### Recommended Verification Loop
 - Fast compile check: `swift build`
 - Full local check: `swift build && swift test`
-- Runtime smoke check: `swift run` then verify window launch + hold-to-talk flow manually.
+- Manual runtime smoke (`swift run`, permissions, dictation, next login) needs explicit authorization when it can touch personal OS/config/provider state; do not make it an automated test prerequisite.
 
 ## Code Style Guidelines
 
@@ -117,7 +122,7 @@
 
 ### Error Handling
 - For recoverable runtime paths, this repo often uses `try?` + explicit status/log updates.
-- Do not add broad catch-and-ignore patterns.
+- Do not add `do/catch` blocks without explicit user instruction.
 - Surface useful failure context in logs or status text.
 - Keep failures transparent; avoid hiding root causes with unnecessary abstraction.
 
@@ -140,17 +145,21 @@
 - Clean up temp artifacts after use.
 
 ### AppKit/UI Conventions
-- Keep window/controller wiring explicit in app delegate setup.
-- Use selector-based button actions and route behavior via closures.
-- Centralize status string updates through a refresh function.
-- Preserve current permission-gating flow for microphone/accessibility/input monitoring.
+- Keep window/controller wiring explicit in app delegate setup; the runtime owns production effects.
+- Use selector-based actions and typed closures; rendering itself must not perform I/O.
+- Use structured recording generation/session/sequence and outcomes, never parse status strings to drive the HUD.
+- Setup completion is separate from legacy polling/clipboard runtime eligibility. Ready guidance has no action; close is not Quit; recording feedback never activates the setup window.
+- Keep desired login preference separate from observed OS state; refresh does not silently reconcile.
 
 ### Testing Guidelines
 - Add tests under `Tests/EchoTests`.
 - Prioritize behavior tests for core dataflow and edge cases.
-- Isolate OS-bound behavior behind small adapters when unit-testing.
-- In iteration loops, run single tests via `swift test --filter`.
-- Cover at least: key hold timing, missing config, transcription empty result, and output-path fallback.
+- Inject true transport/auth/config/permission/monitor/recorder/output/login boundaries; exercise the actual delegate/runtime/adapters, not a duplicate coordinator.
+- Native controls/layout may be constructed offscreen; inject presentation and Service-registration spies. Never call real login/TCC/microphone/clipboard/provider operations from tests.
+- Keep test logs/temp files under the chosen root via `OfflineTestCase`/`TestPaths`; no user config, ADC or shell profiles.
+- In iteration loops, run single tests via `swift test --filter` and verify a nonzero executed count.
+- Cover at least: key hold timing, missing config, transcription empty result, output fallback, stale receipts/feedback, native Quit admission and owned-audio cleanup.
+- Offline native flags/fixtures do not establish global focus, TCC, next-login or live-provider success; disclose unrun manual checks.
 
 ### Git / Patch Hygiene
 - Keep patches surgical; avoid unrelated cleanup.

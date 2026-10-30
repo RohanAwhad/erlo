@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "id": "checkpoint.change-main-page.0023",
+  "change_id": "change.main_page",
+  "sequence": 23,
+  "phase": "verification",
+  "status": "completed",
+  "summary": "Independent final M3 PASS:13/13 reviewer integration tests, full253/253, debug+release and all prescribed gates on frozen135-input snapshot. Authorized live supplement also executed.",
+  "actor": "agent",
+  "created_at": "2026-10-30T07:25:53.052454Z",
+  "previous_id": "checkpoint.change-main-page.0022",
+  "repository_revision": null,
+  "project_revision": 7,
+  "delta_ids": [],
+  "task_updates": [],
+  "artifacts": [
+    {
+      "kind": "report",
+      "reference": "logs/hai-build-loop/INT-009/m3-review-r1/integration.md",
+      "description": null
+    },
+    {
+      "kind": "report",
+      "reference": "logs/hai-build-loop/INT-009/live-validation/live-validation.md",
+      "description": null
+    }
+  ]
+}

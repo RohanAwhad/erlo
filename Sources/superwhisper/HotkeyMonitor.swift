@@ -5,6 +5,15 @@ import Foundation
 let rightOptionKeyCode: Int64 = 61
 private let optionFallbackKeyCode: Int64 = 58
 
+@MainActor
+protocol ModifierMonitoring: AnyObject {
+    var backendDescription: String { get }
+    func start() -> Bool
+    func stop()
+}
+
+extension GlobalModifierMonitor: ModifierMonitoring {}
+
 final class GlobalModifierMonitor: @unchecked Sendable {
     typealias Handler = () -> Void
 

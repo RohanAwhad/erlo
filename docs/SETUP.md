@@ -24,7 +24,13 @@ executable named `Echo`, in the directory `superwhisper/`):
 3. The transcript is inserted at the cursor in whatever app is focused
    (synthetic Unicode keystrokes, with `Cmd+V` and clipboard-only fallbacks).
 
-Two transcription providers, chosen from a dropdown in the app window:
+The main window remains the setup page, grouped into AI engine, Microphone,
+Keyboard access and Launch at login. A separate nonactivating HUD shows levels,
+elapsed time, the pinned engine/model and a release hint only while recording.
+Release hides the HUD; the setup page retains transcription/fallback outcomes.
+There is no Start button or third ready page: readiness shows right-Option guidance.
+
+Two transcription providers, chosen from the **AI engine** selector:
 
 - **OpenAI** — uses an API key you paste into the UI.
 - **Gemini (Vertex AI)** — uses your Google Application Default Credentials
@@ -35,7 +41,9 @@ It also has **Speak with Echo**: select text in any app, right-click
 (`gemini-3.5-flash` summary → `gemini-3.8-flash-tts`), with a floating
 back-10s / play-pause / forward-10s / close panel. It always uses Gemini on
 Vertex, so a `gemini_project` must be configured; the Services item appears only
-from an installed `.app` (not `swift run`). See `README.md` for the walkthrough.
+from an installed `.app` (not `swift run`). The redesigned setup page has no Speak
+or Services-settings control. The existing Service/backend remains unchanged;
+INT-010's release gate is separate work. See the [README](<../README.md#existing-speak-service-separate-feature>) for the walkthrough.
 
 Zero third-party SwiftPM dependencies; everything (HTTP, multipart, OAuth
 refresh, hotkey capture, text injection, speech playback) is hand-rolled on
@@ -47,10 +55,14 @@ Foundation/AppKit/AVFoundation/MediaPlayer.
 
 ```
 Sources/superwhisper/
-  AppDelegate.swift          lifecycle, effect runner, diagnostics, @main
-  AppState.swift             root state, pure behavior helpers, PermissionGuidance
-  AppStore.swift             reducer: AppEvent -> [AppEffect] (mini-TCA)
-  DictationController.swift   record->transcribe->output actor; AudioRecorder; TextPaster
+  AppDelegate.swift          retained windows, native callbacks/lifecycle, Service registration, @main
+  MainPageRuntime.swift      production effect runner; explicit config/auth/OS/audio/login I/O
+  AppState.swift             root state, typed feedback, PermissionGuidance
+  AppStore.swift             reducer: AppEvent -> [AppEffect]
+  SetupState.swift           saved/draft receipts, setup readiness, ordered HUD projection
+  ProviderConnection.swift   non-generating OpenAI/Vertex checks with typed results
+  LaunchAtLogin.swift        desired/observed policy; native/verified legacy login adapters
+  DictationController.swift   record->meter->transcribe->output actor; AudioRecorder; TextPaster
   HotkeyMonitor.swift        event tap + global monitor + poll, debounced release
   Transcriber.swift          AppConfig/PersistedConfig, OpenAITranscriber, TranscriberFactory
   GeminiTranscriber.swift    VertexGeminiTranscriber (Vertex generateContent)
@@ -59,10 +71,11 @@ Sources/superwhisper/
   SpeechPlayback.swift       SpeechPlayer (AVAudioPlayer wrapper, ±10s seek)
   Logging.swift              EchoLogger -> ~/logs/echo_diagnostics.log
   ShellEnvSeed.swift         first-run config seeding from shell profiles
-  UI/EchoWindowController.swift   window, provider dropdown, per-provider config fields, buttons
+  UI/EchoWindowController.swift   persistent setup cards, real controls, state rendering
+  UI/RecordingHudController.swift read-only nonactivating recording panel + waveform
   UI/EchoMainMenu.swift      app + Edit menu (so Cmd+V works)
-  UI/SpeechHudController.swift    non-activating playback panel + media controls
-Tests/EchoTests/             115 tests (behavior, config, auth, seeding, transcribers, speech)
+  UI/SpeechHudController.swift    existing separate playback panel + media controls
+Tests/EchoTests/             offline behavior/native-control/adapter tests; list with swift test list
 scripts/install_app.sh       builds + signs + installs ~/Applications/Echo.app
 scripts/package_release.sh   builds the distributable DMG (dist/Echo-<version>.dmg)
 ```
@@ -125,49 +138,107 @@ ECHO_VERSION=0.3.0 ./scripts/package_release.sh
 
 ---
 
+### 5.1 Launch at login and window lifecycle
+
+- **Start Echo at login** defaults on once setup is complete, only when the optional
+  `launch_at_login` preference is absent. Choose Off at any time, including before
+  setup completes; an explicit saved Off is not overwritten by refresh or relaunch.
+- The checkbox represents the requested preference/default. The row separately
+  reports actual macOS **On / Off / Needs approval / Unavailable**, pending work and
+  errors. Saving the preference does not mean registration succeeded. Approve Echo
+  under **System Settings → General → Login Items**, then Retry if needed.
+- Refresh observes the current OS status; it does not silently re-enable an item
+  you disabled in System Settings. Toggle or Retry is an explicit reconciliation.
+- Verified installed bundles use `SMAppService.mainApp`. A recognized existing Echo
+  launch agent from `--launch-at-login` is adopted rather than creating a duplicate.
+  Conflicting/unrecognized agents are left untouched with an explanation. If both
+  Echo's own legacy agent and the native main-app item are registered (for example
+  the legacy installer was run after the native default), the native mechanism wins:
+  the next toggle unloads and removes Echo's own verified
+  `com.echo.app.plist` so the switch keeps working. Foreign launch agents are never
+  touched. Bare SwiftPM executables cannot register themselves and show Unavailable.
+- Normal and login launches both open the same setup page. Red X / Cmd-W closes
+  only that window: dictation continues. The Dock icon reopens the retained window,
+  including while the recording HUD is visible. **Quit Echo** stops monitoring,
+  retires recording/queued work and waits for owned audio cleanup before termination.
+
+This describes source behavior, not a new packaged release. Automated verification
+uses injected OS boundaries; actual next-login, focus, TCC and provider access need
+separate manual checks. No installation or release was performed for INT-009.
+
+---
+
 ## 6. Grant macOS permissions (one time per identity)
 
-Echo needs up to four TCC permissions. Launch the app, then use its buttons:
+Echo reports four OS permission facts in three actionable rows. Use **Grant** next
+to a missing capability; text explains denied/restricted states and relaunch needs.
 
-| Button / pane | Permission | Needed for |
+| Row / action | Permission | Needed for |
 |---|---|---|
-| **Request Microphone** | Microphone | recording audio (required) |
-| **Request Accessibility** | Accessibility + Post Events | typing the transcript at the cursor (required) |
-| **Request Input Monitoring** | Input Monitoring | smoother hotkey release (optional) |
+| **Microphone → Grant** | Microphone | recording audio |
+| **Keyboard access / Accessibility → Grant** | Accessibility + PostEvent | automatic cursor insertion; counted as one setup step |
+| **Keyboard access / Input Monitoring → Grant** | Input Monitoring | complete setup and event-driven hotkey access; polling fallback remains |
 
 Steps:
 
-1. Click **Request Microphone** → Allow.
-2. Click **Request Accessibility** → it opens the right System Settings pane and
-   tells you what's missing. Enable **Echo** under **Accessibility**.
-3. (Optional) Click **Request Input Monitoring** → enable **Echo** under
-   **Input Monitoring** for a smoother hotkey release.
-4. **Quit and relaunch Echo.** This step is easy to miss: `CGPreflight*Access()`
-   is cached per process at launch, so Post Events reads `false` until you
-   restart.
-5. Click **Run Diagnostics** and confirm:
+1. Click **Grant** beside Microphone → Allow. If already denied, enable Echo in
+   **Privacy & Security → Microphone**; macOS may not prompt again.
+2. Click **Grant** beside Accessibility, then enable **Echo** in its System Settings
+   pane. Accessibility alone is insufficient when PostEvent still reads missing.
+3. Click **Grant** beside Input Monitoring and enable **Echo** there.
+4. **Quit and relaunch Echo** when the guidance requests it. PostEvent/Input
+   Monitoring observations can remain stale in the current process after OS changes.
+5. Open **Advanced diagnostics** and use **Refresh Status**. **Run Diagnostics** is
+   an explicit monitor/microphone probe; look for:
    ```
-   INFO microphone status=authorized
+   INFO microphone status=granted
    INFO accessibility trusted=true
    INFO post-event access=true
    ```
 
-If the Request Accessibility button seems to do nothing, or permissions look
-stuck after a signing change, follow `docs/troubleshooting-permissions.md`
-(the `tccutil reset` + relaunch recipe).
+The setup banner additionally checks a matching engine receipt and settled hotkey
+availability. It never calls a pending monitor ready. Complete setup is deliberately
+stricter than runtime eligibility: valid saved provider settings plus microphone
+access can still permit polling/clipboard-only dictation. A missing permission is
+not shown as granted merely because a fallback works.
+
+Advanced also contains **Run Output Test** (inserts a token after 2.5 seconds; switch
+to the target app) and **Open Privacy Settings**. Opening the disclosure does not
+run a probe. If Grant seems ineffective after a signing change, follow the unchanged
+[permission runbook](<troubleshooting-permissions.md>) for the reset/relaunch procedure.
 
 ---
 
 ## 7. Choose a provider
 
-In the app window, pick **Transcription provider: OpenAI** or **Gemini
-(Vertex)**. The choice is saved to `config.json` and persists. Switching
-rebuilds the pipeline immediately.
+In **AI engine**, select **OpenAI** or **Gemini (Vertex)**. The choice is saved to
+`config.json`; failures are visible. An idle pipeline adopts changed saved settings.
+If recording/transcribing is already busy, that session keeps its original engine
+and configuration; replacement is deferred until it finishes.
 
-The window shows only the selected provider's fields: the OpenAI API key box
-(and **Save API Key**) for OpenAI; the Vertex project / location / model fields
-(and **Save Gemini Settings**) for Gemini. Fields are prefilled from the
-persisted config, falling back to your shell profiles (§10.1), then defaults.
+Only the selected provider's fields are shown: the fixed-width pasteable OpenAI key
+box and **Save API Key**, or Vertex project/location/model and **Save Gemini Settings**.
+Fields are prefilled from persisted config, then shell profiles (§10.1), then defaults.
+Blank Gemini location/model normalize to `global` / `gemini-3.5-flash` on Save.
+
+### 7.1 Save, Test and Connected
+
+- Save first. Dirty inputs display **Save changes to test** and disable Test; neither
+  editing nor saving creates Connected. Only an explicit **Test** performs the check.
+- OpenAI: `GET <configured API base>/models/<selected model>`, derived from an endpoint
+  ending in `/audio/transcriptions`; the decoded model ID must match. An unsupported
+  custom endpoint reports **Test unavailable for this endpoint**, never a different
+  host. Existing dictation endpoint behavior is unchanged.
+- Gemini: ADC token refresh followed by a project/location/model-scoped text-only
+  `countTokens` request. A token alone is not success. Neither check records audio or
+  generates a transcript; each HTTP/token request has a 15-second timeout.
+- **Connected · API checked** includes the tested time/model. It is a point-in-time
+  API check, not proof of transcription billing/audio support, TCC or cursor insertion.
+- Receipts are transient and reset on relevant edits/saves or observed saved-config/
+  ADC changes. Refresh and Test re-read local saved state; refresh never probes the
+  network. Remote revocation/outages are not continuously monitored.
+- Typed failures remain visible without exposing credentials/response bodies. On
+  complete setup, the same page displays a non-actionable ready/right-Option hint.
 
 ---
 
@@ -179,7 +250,7 @@ persisted config, falling back to your shell profiles (§10.1), then defaults.
    `model_not_found` for these — that's an account/project access issue, not an
    Echo bug. (This limitation is exactly why the Gemini provider exists.)
 3. Paste the key in the UI and click **Save API Key**.
-4. Ensure the provider dropdown is set to **OpenAI**.
+4. Ensure **OpenAI** is selected under AI engine, then click **Test** (§7.1).
 
 Config keys used: `openai_api_key`, `openai_transcription_model` (default
 `gpt-4o-mini-transcribe`), `openai_transcription_endpoint` (default
@@ -249,8 +320,9 @@ gcloud projects add-iam-policy-binding YOUR_PROJECT_ID \
 
 ### 9.4 Configure Echo for Gemini
 
-Either pick **Gemini (Vertex)** in the dropdown (writes `transcription_provider`
-for you), or edit `config.json` (§10). Relevant keys:
+Select **Gemini (Vertex)** in AI engine (writes `transcription_provider`), enter the
+project/location/model and **Save Gemini Settings**, then **Test** (§7.1). You can
+also edit `config.json` (§10) and use Refresh Status. Relevant keys:
 
 | Key | Default | Notes |
 |---|---|---|
@@ -277,7 +349,9 @@ curl -s -X POST \
   -d '{"contents":[{"role":"user","parts":[{"text":"Reply with: ok"}]}],"generationConfig":{"thinkingConfig":{"thinkingBudget":0}}}'
 ```
 
-HTTP 200 with a text part means Echo's Gemini path will work. Common errors:
+HTTP 200 with a text part verifies that shell request only; it is not audio transcription,
+permission or insertion acceptance. This is an optional live/generating call, not the
+app's non-generating Test and not part of automated verification. Common errors:
 `PERMISSION_DENIED` (missing IAM role / API not enabled), `RESOURCE_EXHAUSTED`
 (quota), 404 (wrong location — use `global` for 3.x). Note: the
 `{location}-aiplatform.googleapis.com` host 404s for `global`; always use plain
@@ -304,6 +378,7 @@ Path: `~/Library/Application Support/Echo/config.json` (plaintext JSON).
 | `gemini_project` | Gemini | *(none — required)* |
 | `gemini_location` | Gemini | `global` |
 | `gemini_model` | Gemini | `gemini-3.5-flash` |
+| `launch_at_login` | startup | optional Boolean; missing enables the once-after-setup default; explicit `false` wins |
 
 Example (Gemini on your own project):
 
@@ -316,9 +391,10 @@ Example (Gemini on your own project):
 }
 ```
 
-Readiness: OpenAI needs a non-empty `openai_api_key`; Gemini needs a non-empty
-`gemini_project`. Saving the API key is read-modify-write and never clobbers the
-other keys.
+Minimum runtime configuration: OpenAI needs a non-empty `openai_api_key`; Gemini
+needs a non-empty `gemini_project`. The complete setup checklist also needs Test and
+the permission/hotkey facts in §6–§7. Saving provider fields/login preference preserves
+the other known config fields. Connected receipts are never persisted in this file.
 
 ### 10.1 First-run seeding (no `config.json` yet)
 
@@ -346,10 +422,18 @@ not resolved — put those directly in `config.json` instead.
 
 ## 11. Verify end to end
 
-1. Launch Echo; set the provider; grant permissions (§6).
-2. Hold **right Option**, speak a sentence, release.
-3. The transcript should appear at your cursor.
-4. Tail the log to confirm:
+These are deliberate **manual/live** checks, not results established by offline tests.
+The INT-009 automated path does not launch/install the app, call real providers, change
+login/TCC, use your clipboard or record microphone audio.
+
+1. Launch Echo; choose/save the provider; press Test (§7.1); grant permissions (§6).
+   Review the startup preference (§5.1) before completing setup.
+2. Focus an editable target app. Hold **right Option**, speak a sentence, release.
+   The HUD should show levels/time/engine without taking focus, then hide on release.
+3. Confirm insertion (or the explicitly reported clipboard fallback). Close the setup
+   window, dictate again, and use the Dock icon to reopen the same setup page.
+4. Tail the log to inspect the actual result (the file is created lazily on the
+   first diagnostic line, so dictate once if it does not exist yet):
 
 ```bash
 tail -f ~/logs/echo_diagnostics.log
@@ -383,14 +467,33 @@ copied to the clipboard instead of typed; fix permissions (§6) and relaunch.
 | `gemini auth: ADC missing` | no ADC login | `gcloud auth application-default login` |
 | `gemini auth: unsupported ADC type ...` | ADC is a service account | re-run ADC login as a user |
 | Text copies but doesn't type (`method=clipboard_only`) | Post Events not granted | §6, then relaunch |
+| `Couldn't save — the existing configuration is unreadable` | `config.json` exists but is not valid JSON/Echo config | §12.1 |
 | Permissions lost after reinstalling a locally-built dev copy | ad-hoc signing (cdhash-bound TCC identity) | `docs/troubleshooting-permissions.md` |
 | Hotkey/typing broke after a rebuild | TCC identity changed | `docs/troubleshooting-permissions.md` |
+
+### 12.1 Recovering from an unreadable `config.json`
+
+If the setup page reports **"Couldn't save — the existing configuration is
+unreadable. It was not replaced."**, the app deliberately refuses to overwrite a
+corrupt file: every read-modify-write save path fails closed, so setup cannot
+complete until the file is repaired or moved aside. Recover by backing it up and
+letting Echo create a fresh one:
+
+```bash
+CONFIG="$HOME/Library/Application Support/Echo/config.json"
+mv "$CONFIG" "$CONFIG.corrupt-$(date +%Y%m%d-%H%M%S)"
+```
+
+Then relaunch Echo (or press **Refresh Status**) and save your provider settings
+again from the setup page. The backup keeps the old bytes for inspection; the app
+never silently replaces an unreadable configuration on its own.
 
 ---
 
 ## 13. Where state lives
 
-- Config: `~/Library/Application Support/Echo/config.json`
+- Config: `~/Library/Application Support/Echo/config.json` (its sibling
+  `.config.json.lock` serializes in-app read-modify-write saves; leave it alone)
 - Diagnostics log: `~/logs/echo_diagnostics.log`
 - ADC credentials: `~/.config/gcloud/application_default_credentials.json`
 - Installed app: `~/Applications/Echo.app` (bundle id `com.echo.app`)

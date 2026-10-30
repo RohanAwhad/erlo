@@ -15,6 +15,8 @@ enum AppEffect: Equatable {
     case prepareOutputTest
     case executeOutputTest(token: String, delaySeconds: TimeInterval)
     case speakSelection(text: String)
+    case validateConnection(ConnectionRequest)
+    case login(LoginEffect)
 }
 
 enum AppEvent {
@@ -29,6 +31,7 @@ enum AppEvent {
         runtimeOverride: String?
     )
     case monitoringUpdated(isMonitoring: Bool, backendDescription: String)
+    case monitoringStarting
     case hotkeyDownObserved
     case hotkeyUpObserved
     case runtimeOverrideUpdated(String?)
@@ -42,12 +45,96 @@ enum AppEvent {
     case outputTestCompleted(OutputTestReport)
     case diagnosticsUpdated(String)
     case speakSelectionRequested(String)
+    case setupDraftEdited(SetupDraft)
+    case providerSettingsSaved(Result<AppConfig, ConfigPersistenceFailure>)
+    case savedSettingsObserved(AppConfig?, authContext: UUID?)
+    case connectionTestRequested(UUID)
+    case connectionTestCompleted(ConnectionIdentity, Result<ConnectionReceipt, ConnectionFailure>)
+    case dictationControllerChanged(UUID?)
+    case dictationUpdated(DictationUpdate)
+    case connectionTestCancelled
+    case connectionTestRetired(ConnectionIdentity)
+    case advancedChanged(Bool)
+    case loginStarted
+    case loginPreferenceLoaded(Result<Bool?, LoginFailure>)
+    case loginEnabledRequested(Bool)
+    case loginRetryRequested
+    case loginRefreshRequested
+    case loginPreferencePersisted(LoginRequest, Result<Void, LoginFailure>)
+    case loginOperationCompleted(LoginRequest, Result<LoginObservation, LoginFailure>)
+    case loginRefreshCompleted(LoginQuery, Result<LoginObservation, LoginFailure>)
 }
 
 enum AppReducer {
     @discardableResult
     static func reduce(state: inout AppState, event: AppEvent) -> [AppEffect] {
+        let effects = reduceEvent(state: &state, event: event)
+        return effects + state.login.setupReadinessChanged(isComplete: state.setupReadiness.isSetupComplete).map(AppEffect.login)
+    }
+
+    private static func reduceEvent(state: inout AppState, event: AppEvent) -> [AppEffect] {
         switch event {
+        case .connectionTestCancelled:
+            state.setup.cancelTest()
+            return []
+        case let .connectionTestRetired(identity):
+            guard case let .testing(current) = state.setup.connection, current == identity else { return [] }
+            state.setup.cancelTest()
+            return []
+        case let .advancedChanged(expanded):
+            state.advancedIsExpanded = expanded
+            return []
+        case .loginStarted:
+            return state.login.begin().map(AppEffect.login)
+        case let .loginPreferenceLoaded(result):
+            return state.login.loadPreference(result).map(AppEffect.login)
+        case let .loginEnabledRequested(enabled):
+            return state.login.requestEnabled(enabled).map(AppEffect.login)
+        case .loginRetryRequested:
+            return state.login.retry().map(AppEffect.login)
+        case .loginRefreshRequested:
+            return state.login.refresh().map(AppEffect.login)
+        case let .loginPreferencePersisted(request, result):
+            return state.login.completePersistence(request, result: result).map(AppEffect.login)
+        case let .loginOperationCompleted(request, result):
+            return state.login.completeOperation(request, result: result).map(AppEffect.login)
+        case let .loginRefreshCompleted(query, result):
+            return state.login.completeRefresh(query, result: result).map(AppEffect.login)
+        case let .setupDraftEdited(draft):
+            state.setup.edit(draft)
+            return []
+        case let .providerSettingsSaved(result):
+            state.setup.savedSettings(result)
+            if case .failure = result { state.setup.cancelTest() }
+            if case let .success(config) = result {
+                if state.config.map({ !$0.hasSameConnectionSettings(as: config) }) ?? true {
+                    state.needsControllerReconfiguration = true
+                }
+                state.config = config.isReady ? config : nil
+            }
+            return []
+        case let .savedSettingsObserved(config, context):
+            if let old = state.setup.saved, let config {
+                if !old.hasSameConnectionSettings(as: config) { state.needsControllerReconfiguration = true }
+            } else if (state.setup.saved == nil) != (config == nil) {
+                state.needsControllerReconfiguration = true
+            }
+            state.setup.observeSaved(config, authContext: context)
+            state.config = config.flatMap { $0.isReady ? $0 : nil }
+            return []
+        case let .connectionTestRequested(requestID):
+            guard let request = state.setup.beginTest(requestID: requestID) else { return [] }
+            return [.validateConnection(request)]
+        case let .connectionTestCompleted(identity, result):
+            state.setup.completeTest(identity, result: result)
+            return []
+        case let .dictationControllerChanged(generation):
+            state.dictation.replaceController(generation)
+            state.needsControllerReconfiguration = false
+            return []
+        case let .dictationUpdated(update):
+            state.dictation.accept(update)
+            return []
         case let .refreshEnvironment(
             config,
             microphonePermission,
@@ -74,8 +161,14 @@ enum AppReducer {
                 isMonitoring: state.isMonitoring
             )
 
+            state.monitoringIsPending = monitoringAction == .start
             return effects(for: monitoringAction)
+        case .monitoringStarting:
+            state.monitoringIsPending = true
+            state.isMonitoring = false
+            return []
         case let .monitoringUpdated(isMonitoring, backendDescription):
+            state.monitoringIsPending = false
             state.isMonitoring = isMonitoring
             state.hotkeyBackendDescription = backendDescription
             updateDerivedTexts(state: &state)

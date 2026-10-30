@@ -41,6 +41,17 @@ final class EchoMainMenuTests: XCTestCase {
         XCTAssertEqual(quit?.action, #selector(NSApplication.terminate(_:)))
     }
 
+    func testFileMenuBindsCloseToCommandWThroughResponderChain() {
+        let fileMenu = submenu(titled: "File", in: EchoMainMenu.make())
+        XCTAssertNotNil(fileMenu, "no File menu means Cmd-W has nothing to bind to")
+
+        let close = fileMenu?.items.first { $0.title == "Close" }
+        XCTAssertEqual(close?.keyEquivalent, "w")
+        XCTAssertEqual(close?.keyEquivalentModifierMask, .command)
+        XCTAssertEqual(close?.action, #selector(NSWindow.performClose(_:)))
+        XCTAssertNil(close?.target, "Close must dispatch through the responder chain")
+    }
+
     private func submenu(titled title: String, in menu: NSMenu) -> NSMenu? {
         menu.items.first { $0.submenu?.title == title }?.submenu
     }

@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "id": "checkpoint.change-main-page.0022",
+  "change_id": "change.main_page",
+  "sequence": 22,
+  "phase": "implementation",
+  "status": "completed",
+  "summary": "M3 began: native consumers/lifecycle accepted offline; documentation literal corrected before final review.",
+  "actor": "agent",
+  "created_at": "2026-10-30T07:25:52.930877Z",
+  "previous_id": "checkpoint.change-main-page.0021",
+  "repository_revision": null,
+  "project_revision": 7,
+  "delta_ids": [],
+  "task_updates": [
+    {
+      "task_id": "task.main_page.integration",
+      "status": "in_progress",
+      "evidence": []
+    }
+  ],
+  "artifacts": [
+    {
+      "kind": "report",
+      "reference": "docs/SETUP.md",
+      "description": null
+    }
+  ]
+}

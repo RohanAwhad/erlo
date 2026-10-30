@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "id": "checkpoint.change-main-page.0003",
+  "change_id": "change.main_page",
+  "sequence": 3,
+  "phase": "intent",
+  "status": "completed",
+  "summary": "Human selected Show a ready/hotkey hint instead; captured as H40/DEC-043; ASM-007 removed after explicit answer; state validates.",
+  "actor": "agent",
+  "created_at": "2026-10-30T03:51:50.095025Z",
+  "previous_id": "checkpoint.change-main-page.0002",
+  "repository_revision": null,
+  "project_revision": 6,
+  "delta_ids": [],
+  "task_updates": [],
+  "artifacts": [
+    {
+      "kind": "file",
+      "reference": ".hai/state.yaml",
+      "description": null
+    }
+  ]
+}

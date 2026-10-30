@@ -3,15 +3,13 @@ import XCTest
 
 @testable import Echo
 
-final class ShellEnvSeedTests: XCTestCase {
+final class ShellEnvSeedTests: OfflineTestCase {
     private var tempDir: URL!
     private var configURL: URL!
 
     override func setUp() {
         super.setUp()
-        tempDir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("echo-env-seed-tests-\(UUID().uuidString)")
-        try? FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        tempDir = try! TestPaths.makeDirectory()
         configURL = tempDir.appendingPathComponent("config.json")
     }
 

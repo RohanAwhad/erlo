@@ -3,18 +3,18 @@ import XCTest
 
 @testable import Echo
 
-final class GeminiTranscriberTests: XCTestCase {
+final class GeminiTranscriberTests: OfflineTestCase {
     private var audioURL: URL!
 
     override func setUp() {
         super.setUp()
-        audioURL = FileManager.default.temporaryDirectory
+        audioURL = try! TestPaths.makeDirectory()
             .appendingPathComponent("echo-gemini-\(UUID().uuidString).m4a")
         try? Data("fake-audio".utf8).write(to: audioURL)
     }
 
     override func tearDown() {
-        try? FileManager.default.removeItem(at: audioURL)
+        try? FileManager.default.removeItem(at: audioURL.deletingLastPathComponent())
         super.tearDown()
     }
 
@@ -122,7 +122,7 @@ final class GeminiTranscriberTests: XCTestCase {
     }
 
     func testMissingAudioReturnsAudioUnreadable() async {
-        let missing = FileManager.default.temporaryDirectory.appendingPathComponent("echo-missing-\(UUID().uuidString).m4a")
+        let missing = TestPaths.root.appendingPathComponent("echo-missing-\(UUID().uuidString).m4a")
         let transcriber = make { _ in
             XCTFail("must not reach the network when audio is unreadable")
             return Self.ok("{}")

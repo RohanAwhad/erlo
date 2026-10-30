@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "id": "obs.main_page.final.20261030",
+  "kind": "observed",
+  "summary": "INT-009 delivered on branch hai/INT-009-main-page: persistent setup page, real provider Test/Connected, nonactivating recording HUD, close/reopen/Quit handling, login default plus toggle, and reviewer-owned offline plus live evidence.",
+  "base_revision": 6,
+  "created_at": "2026-10-30T07:30:00Z",
+  "source": {
+    "kind": "repository_inspection",
+    "text": null,
+    "reference": "hai/INT-009-main-page; session-1cc5b908-5351-4702-bc4f-c77e9f208886",
+    "repository_revision": "1091201687e6bc3717a3ccad4c034791287c741d"
+  },
+  "operations": [
+    {
+      "op": "update",
+      "node_id": "int.cap.main_page",
+      "changes": {
+        "observation": {
+          "status": "supported",
+          "confidence": "high",
+          "evidence": [
+            {
+              "kind": "code",
+              "reference": "Sources/superwhisper/MainPageRuntime.swift; Sources/superwhisper/UI/EchoWindowController.swift; Sources/superwhisper/UI/RecordingHudController.swift",
+              "description": "Production runtime drives persistent setup controls, real provider checks and the nonactivating recording HUD; close keeps the app alive and Dock reopens the retained window.",
+              "stance": "supports"
+            },
+            {
+              "kind": "test",
+              "reference": "logs/hai-build-loop/INT-009/m3-review-r1/integration.md",
+              "description": "Independent reviewer-owned suite: 13/13 integration methods, full 253/253, debug/release builds and prescribed gates all pass on the frozen 135-input snapshot.",
+              "stance": "supports"
+            },
+            {
+              "kind": "test",
+              "reference": "logs/hai-build-loop/INT-009/live-validation/live-evidence.json",
+              "description": "Authorized live run of the accepted release binary: real native close/Dock reopen, real Vertex countTokens Test reaching Connected, and a real right-Option recording producing HUD plus unicode insertion. Login next-launch and TCC changes were not exercised.",
+              "stance": "supports"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "update",
+      "node_id": "sys.ui",
+      "changes": {
+        "observation": {
+          "status": "supported",
+          "confidence": "high",
+          "evidence": [
+            {
+              "kind": "code",
+              "reference": "Sources/superwhisper/UI/EchoWindowController.swift; Sources/superwhisper/UI/RecordingHudController.swift",
+              "description": "Persistent setup page with grouped provider/permission/login cards, nonactionable ready hint, and a read-only nonactivating recording HUD panel.",
+              "stance": "supports"
+            },
+            {
+              "kind": "code",
+              "reference": "Sources/superwhisper/UI/EchoMainMenu.swift",
+              "description": "App and Edit responder menu actions retained unchanged.",
+              "stance": "supports"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

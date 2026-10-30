@@ -9,9 +9,7 @@ final class AppConfigTests: XCTestCase {
 
     override func setUp() {
         super.setUp()
-        tempDir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("echo-config-tests-\(UUID().uuidString)")
-        try? FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        tempDir = try! TestPaths.makeDirectory()
         configURL = tempDir.appendingPathComponent("config.json")
     }
 
@@ -155,6 +153,30 @@ final class AppConfigTests: XCTestCase {
         let json = #"{"openai_api_key":"abc"}"#
         try! json.write(to: configURL, atomically: true, encoding: .utf8)
         XCTAssertEqual(AppConfig.load(from: configURL)?.provider, .openai)
+    }
+
+    /// Two concurrent read-modify-write saves must not lose each other's fields.
+    func testConcurrentSaveWritersPreserveBothFields() async {
+        try! #"{"transcription_provider":"openai","openai_api_key":"seed"}"#
+            .write(to: configURL, atomically: true, encoding: .utf8)
+        let url = configURL!
+        async let keySaved = Task.detached {
+            AppConfig.save(apiKey: "concurrent-key", to: url)
+        }.value
+        async let geminiSaved = Task.detached {
+            AppConfig.save(
+                geminiProject: "concurrent-project", geminiLocation: "us-central1",
+                geminiModel: "gemini-3.8-flash", to: url
+            )
+        }.value
+        let keyResult = await keySaved
+        let geminiResult = await geminiSaved
+        XCTAssertTrue(keyResult)
+        XCTAssertTrue(geminiResult)
+
+        let reloaded = AppConfig.load(from: configURL)
+        XCTAssertEqual(reloaded?.apiKey, "concurrent-key", "the key write must survive the concurrent Gemini write")
+        XCTAssertEqual(reloaded?.geminiProject, "concurrent-project", "the Gemini write must survive the concurrent key write")
     }
 
     func testReadinessPerProvider() {
