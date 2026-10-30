@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "id": "checkpoint.change-main-page.0004",
+  "change_id": "change.main_page",
+  "sequence": 4,
+  "phase": "review",
+  "status": "completed",
+  "summary": "Independent spec-review-r1 PASS: all15 requirements traced; CTA decision captured; only disclosed OS/live evidence limits and test-isolation prerequisite.",
+  "actor": "agent",
+  "created_at": "2026-10-30T04:01:44.604825Z",
+  "previous_id": "checkpoint.change-main-page.0003",
+  "repository_revision": null,
+  "project_revision": 6,
+  "delta_ids": [],
+  "task_updates": [
+    {
+      "task_id": "task.main_page.spec",
+      "status": "completed",
+      "evidence": []
+    }
+  ],
+  "artifacts": [
+    {
+      "kind": "report",
+      "reference": "logs/hai-build-loop/INT-009/spec-review-r1.md",
+      "description": null
+    }
+  ]
+}

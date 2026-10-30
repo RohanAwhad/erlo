@@ -1,0 +1,336 @@
+[0/1] Planning build
+Building for debugging...
+[0/10] /Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/.build/arm64-apple-macosx/debug/EchoPackageTests.derived/runner.swift
+[1/10] Write sources
+[3/10] Copying transcription_error.json
+[4/10] Copying transcription_success.json
+[5/10] Write swift-version--58304C5D6DBC2206.txt
+[7/24] Compiling EchoTests TextPasterTests.swift
+[8/25] Compiling EchoTests VertexAuthTests.swift
+[9/25] Compiling EchoTests OpenAITranscriberTests.swift
+[10/25] Compiling EchoTests PermissionGuidanceTests.swift
+[11/25] Compiling EchoTests ShellEnvSeedTests.swift
+[12/25] Compiling EchoTests SpeechPlaybackTests.swift
+[13/25] Compiling EchoTests GeminiTranscriberTests.swift
+[14/25] Compiling EchoTests MultipartBodyTests.swift
+[15/25] Compiling EchoTests DictationControllerBehaviorTests.swift
+[16/25] Compiling EchoTests EchoMainMenuTests.swift
+[17/25] Emitting module EchoTests
+[18/25] Compiling EchoTests AppBehaviorTests.swift
+[19/25] Compiling EchoTests AppConfigTests.swift
+[20/25] Compiling EchoTests AppStoreFlowTests.swift
+[21/25] Compiling EchoTests DictationBehaviorTests.swift
+[22/25] Compiling EchoTests SpeechServiceTests.swift
+[23/25] Compiling EchoTests resource_bundle_accessor.swift
+[24/27] Emitting module EchoPackageTests
+[25/27] Compiling EchoPackageTests runner.swift
+[25/27] Write Objects.LinkFileList
+[26/27] Linking EchoPackageTests
+Build complete! (9.12s)
+Test Suite 'All tests' started at 2026-10-29 23:45:21.699.
+Test Suite 'EchoPackageTests.xctest' started at 2026-10-29 23:45:21.701.
+Test Suite 'AppBehaviorTests' started at 2026-10-29 23:45:21.701.
+Test Case '-[EchoTests.AppBehaviorTests testGivenConfigAndMicGrantedWhenMonitoringActionEvaluatedThenStart]' started.
+Test Case '-[EchoTests.AppBehaviorTests testGivenConfigAndMicGrantedWhenMonitoringActionEvaluatedThenStart]' passed (0.001 seconds).
+Test Case '-[EchoTests.AppBehaviorTests testGivenMicDeniedAndMonitorRunningWhenMonitoringActionEvaluatedThenStop]' started.
+Test Case '-[EchoTests.AppBehaviorTests testGivenMicDeniedAndMonitorRunningWhenMonitoringActionEvaluatedThenStop]' passed (0.000 seconds).
+Test Case '-[EchoTests.AppBehaviorTests testGivenMissingConfigWhenMonitoringActionEvaluatedThenKeep]' started.
+Test Case '-[EchoTests.AppBehaviorTests testGivenMissingConfigWhenMonitoringActionEvaluatedThenKeep]' passed (0.000 seconds).
+Test Case '-[EchoTests.AppBehaviorTests testGivenMissingConfigWhenRuntimeTextEvaluatedThenPromptSaveKey]' started.
+Test Case '-[EchoTests.AppBehaviorTests testGivenMissingConfigWhenRuntimeTextEvaluatedThenPromptSaveKey]' passed (0.000 seconds).
+Test Case '-[EchoTests.AppBehaviorTests testGivenPermissionSnapshotWhenPermissionTextEvaluatedThenIncludeCountersAndBackend]' started.
+Test Case '-[EchoTests.AppBehaviorTests testGivenPermissionSnapshotWhenPermissionTextEvaluatedThenIncludeCountersAndBackend]' passed (0.000 seconds).
+Test Case '-[EchoTests.AppBehaviorTests testGivenReadyAndAccessibilityMissingWhenRuntimeTextEvaluatedThenShowFallbackReady]' started.
+Test Case '-[EchoTests.AppBehaviorTests testGivenReadyAndAccessibilityMissingWhenRuntimeTextEvaluatedThenShowFallbackReady]' passed (0.000 seconds).
+Test Suite 'AppBehaviorTests' passed at 2026-10-29 23:45:21.703.
+	 Executed 6 tests, with 0 failures (0 unexpected) in 0.001 (0.001) seconds
+Test Suite 'AppConfigTests' started at 2026-10-29 23:45:21.703.
+Test Case '-[EchoTests.AppConfigTests testDefaultProviderIsOpenAIWhenUnspecified]' started.
+Test Case '-[EchoTests.AppConfigTests testDefaultProviderIsOpenAIWhenUnspecified]' passed (0.002 seconds).
+Test Case '-[EchoTests.AppConfigTests testLoadForDisplayIsNilWithoutConfigFile]' started.
+Test Case '-[EchoTests.AppConfigTests testLoadForDisplayIsNilWithoutConfigFile]' passed (0.000 seconds).
+Test Case '-[EchoTests.AppConfigTests testLoadForDisplayReturnsValuesEvenWhenNotReady]' started.
+Test Case '-[EchoTests.AppConfigTests testLoadForDisplayReturnsValuesEvenWhenNotReady]' passed (0.001 seconds).
+Test Case '-[EchoTests.AppConfigTests testOpenAIConfigWithoutKeyIsNotReady]' started.
+Test Case '-[EchoTests.AppConfigTests testOpenAIConfigWithoutKeyIsNotReady]' passed (0.000 seconds).
+Test Case '-[EchoTests.AppConfigTests testReadinessPerProvider]' started.
+Test Case '-[EchoTests.AppConfigTests testReadinessPerProvider]' passed (0.000 seconds).
+Test Case '-[EchoTests.AppConfigTests testSaveApiKeyPreservesAllOtherFields]' started.
+Test Case '-[EchoTests.AppConfigTests testSaveApiKeyPreservesAllOtherFields]' passed (0.001 seconds).
+Test Case '-[EchoTests.AppConfigTests testSaveEmptyApiKeyIsRejected]' started.
+Test Case '-[EchoTests.AppConfigTests testSaveEmptyApiKeyIsRejected]' passed (0.000 seconds).
+Test Case '-[EchoTests.AppConfigTests testSaveGeminiSettingsEmptyLocationAndModelFallBackToDefaults]' started.
+Test Case '-[EchoTests.AppConfigTests testSaveGeminiSettingsEmptyLocationAndModelFallBackToDefaults]' passed (0.001 seconds).
+Test Case '-[EchoTests.AppConfigTests testSaveGeminiSettingsPreservesOtherFields]' started.
+Test Case '-[EchoTests.AppConfigTests testSaveGeminiSettingsPreservesOtherFields]' passed (0.001 seconds).
+Test Case '-[EchoTests.AppConfigTests testSaveGeminiSettingsRejectsEmptyProject]' started.
+Test Case '-[EchoTests.AppConfigTests testSaveGeminiSettingsRejectsEmptyProject]' passed (0.000 seconds).
+Test Case '-[EchoTests.AppConfigTests testSaveProviderPreservesApiKeyAndFields]' started.
+Test Case '-[EchoTests.AppConfigTests testSaveProviderPreservesApiKeyAndFields]' passed (0.001 seconds).
+Test Case '-[EchoTests.AppConfigTests testSaveProviderWorksWithoutAnyApiKey]' started.
+Test Case '-[EchoTests.AppConfigTests testSaveProviderWorksWithoutAnyApiKey]' passed (0.001 seconds).
+Test Suite 'AppConfigTests' passed at 2026-10-29 23:45:21.711.
+	 Executed 12 tests, with 0 failures (0 unexpected) in 0.008 (0.008) seconds
+Test Suite 'AppStoreFlowTests' started at 2026-10-29 23:45:21.711.
+Test Case '-[EchoTests.AppStoreFlowTests testGivenAccessibilityRequestEventWhenSentThenEmitPermissionEffect]' started.
+Test Case '-[EchoTests.AppStoreFlowTests testGivenAccessibilityRequestEventWhenSentThenEmitPermissionEffect]' passed (0.000 seconds).
+Test Case '-[EchoTests.AppStoreFlowTests testGivenConfigAndMicGrantedWhenRefreshThenEmitStartMonitoringEffect]' started.
+Test Case '-[EchoTests.AppStoreFlowTests testGivenConfigAndMicGrantedWhenRefreshThenEmitStartMonitoringEffect]' passed (0.000 seconds).
+Test Case '-[EchoTests.AppStoreFlowTests testGivenDiagnosticsCompletedWhenSentThenUpdateDiagnosticsAndRuntime]' started.
+Test Case '-[EchoTests.AppStoreFlowTests testGivenDiagnosticsCompletedWhenSentThenUpdateDiagnosticsAndRuntime]' passed (0.000 seconds).
+Test Case '-[EchoTests.AppStoreFlowTests testGivenDiagnosticsRequestedWhenSentThenEmitRunDiagnosticsEffect]' started.
+Test Case '-[EchoTests.AppStoreFlowTests testGivenDiagnosticsRequestedWhenSentThenEmitRunDiagnosticsEffect]' passed (0.000 seconds).
+Test Case '-[EchoTests.AppStoreFlowTests testGivenEmptySelectionWhenSpeakRequestedThenNoEffectAndStatusShown]' started.
+Test Case '-[EchoTests.AppStoreFlowTests testGivenEmptySelectionWhenSpeakRequestedThenNoEffectAndStatusShown]' passed (0.000 seconds).
+Test Case '-[EchoTests.AppStoreFlowTests testGivenHotkeyEventsWhenObservedThenCountsAndFallbackTextUpdate]' started.
+Test Case '-[EchoTests.AppStoreFlowTests testGivenHotkeyEventsWhenObservedThenCountsAndFallbackTextUpdate]' passed (0.000 seconds).
+Test Case '-[EchoTests.AppStoreFlowTests testGivenInputMonitoringRequestEventWhenSentThenEmitPermissionEffect]' started.
+Test Case '-[EchoTests.AppStoreFlowTests testGivenInputMonitoringRequestEventWhenSentThenEmitPermissionEffect]' passed (0.000 seconds).
+Test Case '-[EchoTests.AppStoreFlowTests testGivenMicrophoneRequestEventWhenSentThenEmitPermissionEffect]' started.
+Test Case '-[EchoTests.AppStoreFlowTests testGivenMicrophoneRequestEventWhenSentThenEmitPermissionEffect]' passed (0.000 seconds).
+Test Case '-[EchoTests.AppStoreFlowTests testGivenMonitoringAndConfigMissingWhenRefreshThenEmitStopMonitoringEffect]' started.
+Test Case '-[EchoTests.AppStoreFlowTests testGivenMonitoringAndConfigMissingWhenRefreshThenEmitStopMonitoringEffect]' passed (0.000 seconds).
+Test Case '-[EchoTests.AppStoreFlowTests testGivenNonEmptySelectionWhenSpeakRequestedThenEmitSpeakEffect]' started.
+Test Case '-[EchoTests.AppStoreFlowTests testGivenNonEmptySelectionWhenSpeakRequestedThenEmitSpeakEffect]' passed (0.000 seconds).
+Test Case '-[EchoTests.AppStoreFlowTests testGivenOutputTestCompletedWhenSentThenUpdateDiagnosticsAndRuntime]' started.
+Test Case '-[EchoTests.AppStoreFlowTests testGivenOutputTestCompletedWhenSentThenUpdateDiagnosticsAndRuntime]' passed (0.000 seconds).
+Test Case '-[EchoTests.AppStoreFlowTests testGivenOutputTestPreparedWhenSentThenUpdateStateAndEmitExecuteEffect]' started.
+Test Case '-[EchoTests.AppStoreFlowTests testGivenOutputTestPreparedWhenSentThenUpdateStateAndEmitExecuteEffect]' passed (0.000 seconds).
+Test Case '-[EchoTests.AppStoreFlowTests testGivenOutputTestRequestedWhenSentThenEmitPrepareEffect]' started.
+Test Case '-[EchoTests.AppStoreFlowTests testGivenOutputTestRequestedWhenSentThenEmitPrepareEffect]' passed (0.000 seconds).
+Test Case '-[EchoTests.AppStoreFlowTests testGivenReadyEnvironmentWhenMonitoringUpdatedThenRuntimeShowsReady]' started.
+Test Case '-[EchoTests.AppStoreFlowTests testGivenReadyEnvironmentWhenMonitoringUpdatedThenRuntimeShowsReady]' passed (0.000 seconds).
+Test Case '-[EchoTests.AppStoreFlowTests testGivenRuntimeOverrideEventWhenSentThenTextUpdatesWithoutEffects]' started.
+Test Case '-[EchoTests.AppStoreFlowTests testGivenRuntimeOverrideEventWhenSentThenTextUpdatesWithoutEffects]' passed (0.000 seconds).
+Test Case '-[EchoTests.AppStoreFlowTests testGivenRuntimeOverrideWhenRefreshThenOverrideWins]' started.
+Test Case '-[EchoTests.AppStoreFlowTests testGivenRuntimeOverrideWhenRefreshThenOverrideWins]' passed (0.000 seconds).
+Test Suite 'AppStoreFlowTests' passed at 2026-10-29 23:45:21.712.
+	 Executed 16 tests, with 0 failures (0 unexpected) in 0.001 (0.001) seconds
+Test Suite 'DictationBehaviorTests' started at 2026-10-29 23:45:21.712.
+Test Case '-[EchoTests.DictationBehaviorTests testGivenIdleWhenKeyDownDecisionEvaluatedThenStartRecording]' started.
+Test Case '-[EchoTests.DictationBehaviorTests testGivenIdleWhenKeyDownDecisionEvaluatedThenStartRecording]' passed (0.000 seconds).
+Test Case '-[EchoTests.DictationBehaviorTests testGivenMissingAudioWhenKeyUpDecisionEvaluatedThenMissingAudio]' started.
+Test Case '-[EchoTests.DictationBehaviorTests testGivenMissingAudioWhenKeyUpDecisionEvaluatedThenMissingAudio]' passed (0.000 seconds).
+Test Case '-[EchoTests.DictationBehaviorTests testGivenNotRecordingWhenKeyUpDecisionEvaluatedThenIdlePrompt]' started.
+Test Case '-[EchoTests.DictationBehaviorTests testGivenNotRecordingWhenKeyUpDecisionEvaluatedThenIdlePrompt]' passed (0.000 seconds).
+Test Case '-[EchoTests.DictationBehaviorTests testGivenShortHoldWhenKeyUpDecisionEvaluatedThenIgnore]' started.
+Test Case '-[EchoTests.DictationBehaviorTests testGivenShortHoldWhenKeyUpDecisionEvaluatedThenIgnore]' passed (0.000 seconds).
+Test Case '-[EchoTests.DictationBehaviorTests testGivenTranscribingWhenKeyDownDecisionEvaluatedThenBusy]' started.
+Test Case '-[EchoTests.DictationBehaviorTests testGivenTranscribingWhenKeyDownDecisionEvaluatedThenBusy]' passed (0.000 seconds).
+Test Case '-[EchoTests.DictationBehaviorTests testGivenValidRecordingWhenKeyUpDecisionEvaluatedThenTranscribe]' started.
+Test Case '-[EchoTests.DictationBehaviorTests testGivenValidRecordingWhenKeyUpDecisionEvaluatedThenTranscribe]' passed (0.000 seconds).
+Test Suite 'DictationBehaviorTests' passed at 2026-10-29 23:45:21.713.
+	 Executed 6 tests, with 0 failures (0 unexpected) in 0.001 (0.001) seconds
+Test Suite 'DictationControllerBehaviorTests' started at 2026-10-29 23:45:21.713.
+Test Case '-[EchoTests.DictationControllerBehaviorTests testGivenClipboardOnlyOutputWhenKeyUpThenExplainAccessibilityFallback]' started.
+Test Case '-[EchoTests.DictationControllerBehaviorTests testGivenClipboardOnlyOutputWhenKeyUpThenExplainAccessibilityFallback]' passed (0.003 seconds).
+Test Case '-[EchoTests.DictationControllerBehaviorTests testGivenEmptyTranscriptWhenKeyUpThenReportNoTranscription]' started.
+Test Case '-[EchoTests.DictationControllerBehaviorTests testGivenEmptyTranscriptWhenKeyUpThenReportNoTranscription]' passed (0.000 seconds).
+Test Case '-[EchoTests.DictationControllerBehaviorTests testGivenProviderLabelWhenTranscriptionFailsThenStatusNamesProvider]' started.
+Test Case '-[EchoTests.DictationControllerBehaviorTests testGivenProviderLabelWhenTranscriptionFailsThenStatusNamesProvider]' passed (0.001 seconds).
+Test Case '-[EchoTests.DictationControllerBehaviorTests testGivenRecordingWhenKeyDownAgainThenBusyStatus]' started.
+Test Case '-[EchoTests.DictationControllerBehaviorTests testGivenRecordingWhenKeyDownAgainThenBusyStatus]' passed (0.000 seconds).
+Test Case '-[EchoTests.DictationControllerBehaviorTests testGivenShortHoldWhenKeyUpThenIgnoreAndRemoveAudio]' started.
+Test Case '-[EchoTests.DictationControllerBehaviorTests testGivenShortHoldWhenKeyUpThenIgnoreAndRemoveAudio]' passed (0.000 seconds).
+Test Case '-[EchoTests.DictationControllerBehaviorTests testGivenTranscriptionFailureWhenKeyUpThenReportDistinctStatus]' started.
+Test Case '-[EchoTests.DictationControllerBehaviorTests testGivenTranscriptionFailureWhenKeyUpThenReportDistinctStatus]' passed (0.000 seconds).
+Test Case '-[EchoTests.DictationControllerBehaviorTests testGivenValidHoldWhenKeyUpThenTranscribeOutputAndReady]' started.
+Test Case '-[EchoTests.DictationControllerBehaviorTests testGivenValidHoldWhenKeyUpThenTranscribeOutputAndReady]' passed (0.000 seconds).
+Test Suite 'DictationControllerBehaviorTests' passed at 2026-10-29 23:45:21.718.
+	 Executed 7 tests, with 0 failures (0 unexpected) in 0.005 (0.005) seconds
+Test Suite 'EchoMainMenuTests' started at 2026-10-29 23:45:21.718.
+Test Case '-[EchoTests.EchoMainMenuTests testApplicationMenuProvidesQuitShortcut]' started.
+Test Case '-[EchoTests.EchoMainMenuTests testApplicationMenuProvidesQuitShortcut]' passed (0.065 seconds).
+Test Case '-[EchoTests.EchoMainMenuTests testEditMenuBindsPasteToCommandVThroughResponderChain]' started.
+Test Case '-[EchoTests.EchoMainMenuTests testEditMenuBindsPasteToCommandVThroughResponderChain]' passed (0.010 seconds).
+Test Case '-[EchoTests.EchoMainMenuTests testEditMenuProvidesStandardClipboardCommands]' started.
+Test Case '-[EchoTests.EchoMainMenuTests testEditMenuProvidesStandardClipboardCommands]' passed (0.000 seconds).
+Test Suite 'EchoMainMenuTests' passed at 2026-10-29 23:45:21.794.
+	 Executed 3 tests, with 0 failures (0 unexpected) in 0.076 (0.076) seconds
+Test Suite 'GeminiTranscriberTests' started at 2026-10-29 23:45:21.794.
+Test Case '-[EchoTests.GeminiTranscriberTests testApiErrorMapsToApiFailureWithStatus]' started.
+Test Case '-[EchoTests.GeminiTranscriberTests testApiErrorMapsToApiFailureWithStatus]' passed (0.001 seconds).
+Test Case '-[EchoTests.GeminiTranscriberTests testAuthFailureMapsToActionableApiError]' started.
+Test Case '-[EchoTests.GeminiTranscriberTests testAuthFailureMapsToActionableApiError]' passed (0.001 seconds).
+Test Case '-[EchoTests.GeminiTranscriberTests testExtractTextJoinsTextPartsAndIgnoresNonText]' started.
+Test Case '-[EchoTests.GeminiTranscriberTests testExtractTextJoinsTextPartsAndIgnoresNonText]' passed (0.001 seconds).
+Test Case '-[EchoTests.GeminiTranscriberTests testExtractTextReturnsNilWhenNoCandidates]' started.
+Test Case '-[EchoTests.GeminiTranscriberTests testExtractTextReturnsNilWhenNoCandidates]' passed (0.001 seconds).
+Test Case '-[EchoTests.GeminiTranscriberTests testFailureReasonFallsBackToMessageThenStatusCode]' started.
+Test Case '-[EchoTests.GeminiTranscriberTests testFailureReasonFallsBackToMessageThenStatusCode]' passed (0.000 seconds).
+Test Case '-[EchoTests.GeminiTranscriberTests testFailureReasonPrefersStatus]' started.
+Test Case '-[EchoTests.GeminiTranscriberTests testFailureReasonPrefersStatus]' passed (0.000 seconds).
+Test Case '-[EchoTests.GeminiTranscriberTests testMissingAudioReturnsAudioUnreadable]' started.
+Test Case '-[EchoTests.GeminiTranscriberTests testMissingAudioReturnsAudioUnreadable]' passed (0.000 seconds).
+Test Case '-[EchoTests.GeminiTranscriberTests testRequestBodyHasInlineAudioPromptAndThinkingBudgetZero]' started.
+Test Case '-[EchoTests.GeminiTranscriberTests testRequestBodyHasInlineAudioPromptAndThinkingBudgetZero]' passed (0.000 seconds).
+Test Case '-[EchoTests.GeminiTranscriberTests testSuccessReturnsTextAndBuildsCorrectRequest]' started.
+Test Case '-[EchoTests.GeminiTranscriberTests testSuccessReturnsTextAndBuildsCorrectRequest]' passed (0.000 seconds).
+Test Case '-[EchoTests.GeminiTranscriberTests testTransportErrorMapsToTransportUnavailable]' started.
+Test Case '-[EchoTests.GeminiTranscriberTests testTransportErrorMapsToTransportUnavailable]' passed (0.002 seconds).
+Test Suite 'GeminiTranscriberTests' passed at 2026-10-29 23:45:21.802.
+	 Executed 10 tests, with 0 failures (0 unexpected) in 0.007 (0.007) seconds
+Test Suite 'MultipartBodyTests' started at 2026-10-29 23:45:21.802.
+Test Case '-[EchoTests.MultipartBodyTests testMultipartBodyContainsModelAndFileSections]' started.
+Test Case '-[EchoTests.MultipartBodyTests testMultipartBodyContainsModelAndFileSections]' passed (0.000 seconds).
+Test Suite 'MultipartBodyTests' passed at 2026-10-29 23:45:21.802.
+	 Executed 1 test, with 0 failures (0 unexpected) in 0.000 (0.000) seconds
+Test Suite 'OpenAITranscriberTests' started at 2026-10-29 23:45:21.802.
+Test Case '-[EchoTests.OpenAITranscriberTests testGivenMissingAudioFileWhenTranscribeThenReturnsAudioUnreadable]' started.
+Test Case '-[EchoTests.OpenAITranscriberTests testGivenMissingAudioFileWhenTranscribeThenReturnsAudioUnreadable]' passed (0.000 seconds).
+Test Case '-[EchoTests.OpenAITranscriberTests testGivenNon2xxFixtureWhenTranscribeThenReturnsApiFailure]' started.
+Test Case '-[EchoTests.OpenAITranscriberTests testGivenNon2xxFixtureWhenTranscribeThenReturnsApiFailure]' passed (0.001 seconds).
+Test Case '-[EchoTests.OpenAITranscriberTests testGivenQuotaExceededBodyWhenTranscribeThenReasonPrefersSpecificErrorCode]' started.
+Test Case '-[EchoTests.OpenAITranscriberTests testGivenQuotaExceededBodyWhenTranscribeThenReasonPrefersSpecificErrorCode]' passed (0.000 seconds).
+Test Case '-[EchoTests.OpenAITranscriberTests testGivenSuccessFixtureWhenTranscribeThenReturnsDecodedText]' started.
+Test Case '-[EchoTests.OpenAITranscriberTests testGivenSuccessFixtureWhenTranscribeThenReturnsDecodedText]' passed (0.000 seconds).
+Test Case '-[EchoTests.OpenAITranscriberTests testGivenTransportFailureWhenTranscribeThenReturnsTransportError]' started.
+Test Case '-[EchoTests.OpenAITranscriberTests testGivenTransportFailureWhenTranscribeThenReturnsTransportError]' passed (0.000 seconds).
+Test Suite 'OpenAITranscriberTests' passed at 2026-10-29 23:45:21.804.
+	 Executed 5 tests, with 0 failures (0 unexpected) in 0.002 (0.003) seconds
+Test Suite 'PermissionGuidanceTests' started at 2026-10-29 23:45:21.804.
+Test Case '-[EchoTests.PermissionGuidanceTests testGivenAccessibilityMissingWhenResolvingPaneThenAccessibilityPane]' started.
+Test Case '-[EchoTests.PermissionGuidanceTests testGivenAccessibilityMissingWhenResolvingPaneThenAccessibilityPane]' passed (0.000 seconds).
+Test Case '-[EchoTests.PermissionGuidanceTests testGivenEverythingGrantedWhenResolvingPaneThenNoPane]' started.
+Test Case '-[EchoTests.PermissionGuidanceTests testGivenEverythingGrantedWhenResolvingPaneThenNoPane]' passed (0.000 seconds).
+Test Case '-[EchoTests.PermissionGuidanceTests testGivenOnlyInputMonitoringMissingWhenResolvingPaneThenInputMonitoringPane]' started.
+Test Case '-[EchoTests.PermissionGuidanceTests testGivenOnlyInputMonitoringMissingWhenResolvingPaneThenInputMonitoringPane]' passed (0.000 seconds).
+Test Case '-[EchoTests.PermissionGuidanceTests testGivenOnlyPostEventsMissingWhenResolvingPaneThenAccessibilityPane]' started.
+Test Case '-[EchoTests.PermissionGuidanceTests testGivenOnlyPostEventsMissingWhenResolvingPaneThenAccessibilityPane]' passed (0.000 seconds).
+Test Case '-[EchoTests.PermissionGuidanceTests testSettingsURLsUseTheSystemPreferencesScheme]' started.
+Test Case '-[EchoTests.PermissionGuidanceTests testSettingsURLsUseTheSystemPreferencesScheme]' passed (0.000 seconds).
+Test Case '-[EchoTests.PermissionGuidanceTests testStatusMessagesNameTheMissingFix]' started.
+Test Case '-[EchoTests.PermissionGuidanceTests testStatusMessagesNameTheMissingFix]' passed (0.000 seconds).
+Test Suite 'PermissionGuidanceTests' passed at 2026-10-29 23:45:21.805.
+	 Executed 6 tests, with 0 failures (0 unexpected) in 0.000 (0.001) seconds
+Test Suite 'ShellEnvSeedTests' started at 2026-10-29 23:45:21.805.
+Test Case '-[EchoTests.ShellEnvSeedTests testAccessorsPreferHigherPriorityNames]' started.
+Test Case '-[EchoTests.ShellEnvSeedTests testAccessorsPreferHigherPriorityNames]' passed (0.000 seconds).
+Test Case '-[EchoTests.ShellEnvSeedTests testLaterProfileWinsAndProcessEnvironmentOverridesProfiles]' started.
+Test Case '-[EchoTests.ShellEnvSeedTests testLaterProfileWinsAndProcessEnvironmentOverridesProfiles]' passed (0.001 seconds).
+Test Case '-[EchoTests.ShellEnvSeedTests testNeverOverwritesAnExistingConfig]' started.
+Test Case '-[EchoTests.ShellEnvSeedTests testNeverOverwritesAnExistingConfig]' passed (0.001 seconds).
+Test Case '-[EchoTests.ShellEnvSeedTests testParseAssignmentsHandlesExportsCommentsAndQuotes]' started.
+Test Case '-[EchoTests.ShellEnvSeedTests testParseAssignmentsHandlesExportsCommentsAndQuotes]' passed (0.000 seconds).
+Test Case '-[EchoTests.ShellEnvSeedTests testParseAssignmentsSkipsNonAssignments]' started.
+Test Case '-[EchoTests.ShellEnvSeedTests testParseAssignmentsSkipsNonAssignments]' passed (0.000 seconds).
+Test Case '-[EchoTests.ShellEnvSeedTests testSeedsGeminiProjectAndPrefersGemini]' started.
+Test Case '-[EchoTests.ShellEnvSeedTests testSeedsGeminiProjectAndPrefersGemini]' passed (0.001 seconds).
+Test Case '-[EchoTests.ShellEnvSeedTests testSeedsNothingWhenNoCredentialsFound]' started.
+Test Case '-[EchoTests.ShellEnvSeedTests testSeedsNothingWhenNoCredentialsFound]' passed (0.001 seconds).
+Test Case '-[EchoTests.ShellEnvSeedTests testSeedsOpenAIOnly]' started.
+Test Case '-[EchoTests.ShellEnvSeedTests testSeedsOpenAIOnly]' passed (0.001 seconds).
+Test Suite 'ShellEnvSeedTests' passed at 2026-10-29 23:45:21.810.
+	 Executed 8 tests, with 0 failures (0 unexpected) in 0.004 (0.005) seconds
+Test Suite 'SpeechPlaybackTests' started at 2026-10-29 23:45:21.810.
+Test Case '-[EchoTests.SpeechPlaybackTests testClampedTimeClampsAtDuration]' started.
+Test Case '-[EchoTests.SpeechPlaybackTests testClampedTimeClampsAtDuration]' passed (0.000 seconds).
+Test Case '-[EchoTests.SpeechPlaybackTests testClampedTimeClampsAtZero]' started.
+Test Case '-[EchoTests.SpeechPlaybackTests testClampedTimeClampsAtZero]' passed (0.000 seconds).
+Test Case '-[EchoTests.SpeechPlaybackTests testClampedTimeExactBoundaries]' started.
+Test Case '-[EchoTests.SpeechPlaybackTests testClampedTimeExactBoundaries]' passed (0.000 seconds).
+Test Case '-[EchoTests.SpeechPlaybackTests testClampedTimeSeeksForwardWithinBounds]' started.
+Test Case '-[EchoTests.SpeechPlaybackTests testClampedTimeSeeksForwardWithinBounds]' passed (0.000 seconds).
+Test Case '-[EchoTests.SpeechPlaybackTests testHudDeclaresExactlyFourControlsInOrder]' started.
+Test Case '-[EchoTests.SpeechPlaybackTests testHudDeclaresExactlyFourControlsInOrder]' passed (0.000 seconds).
+Test Case '-[EchoTests.SpeechPlaybackTests testHudSkipIntervalIsTenSeconds]' started.
+Test Case '-[EchoTests.SpeechPlaybackTests testHudSkipIntervalIsTenSeconds]' passed (0.000 seconds).
+Test Case '-[EchoTests.SpeechPlaybackTests testPlayerWithNoAudioIsInert]' started.
+Test Case '-[EchoTests.SpeechPlaybackTests testPlayerWithNoAudioIsInert]' passed (0.000 seconds).
+Test Suite 'SpeechPlaybackTests' passed at 2026-10-29 23:45:21.810.
+	 Executed 7 tests, with 0 failures (0 unexpected) in 0.000 (0.001) seconds
+Test Suite 'SpeechServiceTests' started at 2026-10-29 23:45:21.810.
+Test Case '-[EchoTests.SpeechServiceTests testAuthErrorMapsToActionableApiError]' started.
+Test Case '-[EchoTests.SpeechServiceTests testAuthErrorMapsToActionableApiError]' passed (0.000 seconds).
+Test Case '-[EchoTests.SpeechServiceTests testExtractAudioDecodesInlineAudioPart]' started.
+Test Case '-[EchoTests.SpeechServiceTests testExtractAudioDecodesInlineAudioPart]' passed (0.000 seconds).
+Test Case '-[EchoTests.SpeechServiceTests testExtractAudioReturnsNilWhenNoAudioPart]' started.
+Test Case '-[EchoTests.SpeechServiceTests testExtractAudioReturnsNilWhenNoAudioPart]' passed (0.000 seconds).
+Test Case '-[EchoTests.SpeechServiceTests testPipelineEmptyTextReturnsEmptySelection]' started.
+Test Case '-[EchoTests.SpeechServiceTests testPipelineEmptyTextReturnsEmptySelection]' passed (0.000 seconds).
+Test Case '-[EchoTests.SpeechServiceTests testPipelineNotConfiguredWhenProjectEmptyWithoutNetwork]' started.
+Test Case '-[EchoTests.SpeechServiceTests testPipelineNotConfiguredWhenProjectEmptyWithoutNetwork]' passed (0.000 seconds).
+Test Case '-[EchoTests.SpeechServiceTests testPipelineSuccessWritesWavFileAndReturnsURL]' started.
+Test Case '-[EchoTests.SpeechServiceTests testPipelineSuccessWritesWavFileAndReturnsURL]' passed (0.001 seconds).
+Test Case '-[EchoTests.SpeechServiceTests testPipelineSummarizeFailureShortCircuitsSynthesis]' started.
+Test Case '-[EchoTests.SpeechServiceTests testPipelineSummarizeFailureShortCircuitsSynthesis]' passed (0.000 seconds).
+Test Case '-[EchoTests.SpeechServiceTests testSpeakErrorShortReasons]' started.
+Test Case '-[EchoTests.SpeechServiceTests testSpeakErrorShortReasons]' passed (0.000 seconds).
+Test Case '-[EchoTests.SpeechServiceTests testSummarizeApiErrorMapsToApiFailure]' started.
+Test Case '-[EchoTests.SpeechServiceTests testSummarizeApiErrorMapsToApiFailure]' passed (0.000 seconds).
+Test Case '-[EchoTests.SpeechServiceTests testSummarizeAuthFailureMapsToApiError]' started.
+Test Case '-[EchoTests.SpeechServiceTests testSummarizeAuthFailureMapsToApiError]' passed (0.000 seconds).
+Test Case '-[EchoTests.SpeechServiceTests testSummarizeEmptyCandidateMapsToMalformed]' started.
+Test Case '-[EchoTests.SpeechServiceTests testSummarizeEmptyCandidateMapsToMalformed]' passed (0.000 seconds).
+Test Case '-[EchoTests.SpeechServiceTests testSummarizeEmptyTextReturnsEmptySelectionWithoutNetwork]' started.
+Test Case '-[EchoTests.SpeechServiceTests testSummarizeEmptyTextReturnsEmptySelectionWithoutNetwork]' passed (0.000 seconds).
+Test Case '-[EchoTests.SpeechServiceTests testSummarizerConfigInitPinsSummaryModelIgnoringTranscriptionModel]' started.
+Test Case '-[EchoTests.SpeechServiceTests testSummarizerConfigInitPinsSummaryModelIgnoringTranscriptionModel]' passed (0.003 seconds).
+Test Case '-[EchoTests.SpeechServiceTests testSummarizerRequestBodyHasPromptTextAndThinkingBudgetZero]' started.
+Test Case '-[EchoTests.SpeechServiceTests testSummarizerRequestBodyHasPromptTextAndThinkingBudgetZero]' passed (0.000 seconds).
+Test Case '-[EchoTests.SpeechServiceTests testSummarizeSuccessReturnsTrimmedSummaryAndTargetsSummaryModel]' started.
+Test Case '-[EchoTests.SpeechServiceTests testSummarizeSuccessReturnsTrimmedSummaryAndTargetsSummaryModel]' passed (0.000 seconds).
+Test Case '-[EchoTests.SpeechServiceTests testSummarizeTransportErrorMapsToTransportUnavailable]' started.
+Test Case '-[EchoTests.SpeechServiceTests testSummarizeTransportErrorMapsToTransportUnavailable]' passed (0.000 seconds).
+Test Case '-[EchoTests.SpeechServiceTests testSynthesizeMissingAudioMapsToMalformed]' started.
+Test Case '-[EchoTests.SpeechServiceTests testSynthesizeMissingAudioMapsToMalformed]' passed (0.000 seconds).
+Test Case '-[EchoTests.SpeechServiceTests testSynthesizerConfigInitUsesTtsModelAndDefaultVoice]' started.
+Test Case '-[EchoTests.SpeechServiceTests testSynthesizerConfigInitUsesTtsModelAndDefaultVoice]' passed (0.000 seconds).
+Test Case '-[EchoTests.SpeechServiceTests testSynthesizerRequestBodyHasAudioModalityAndVoice]' started.
+Test Case '-[EchoTests.SpeechServiceTests testSynthesizerRequestBodyHasAudioModalityAndVoice]' passed (0.000 seconds).
+Test Case '-[EchoTests.SpeechServiceTests testSynthesizerRequestBodyOmitsSpeechConfigWhenVoiceNil]' started.
+Test Case '-[EchoTests.SpeechServiceTests testSynthesizerRequestBodyOmitsSpeechConfigWhenVoiceNil]' passed (0.000 seconds).
+Test Case '-[EchoTests.SpeechServiceTests testSynthesizeSuccessReturnsAudioBytesAndTargetsTtsModel]' started.
+Test Case '-[EchoTests.SpeechServiceTests testSynthesizeSuccessReturnsAudioBytesAndTargetsTtsModel]' passed (0.000 seconds).
+Test Suite 'SpeechServiceTests' passed at 2026-10-29 23:45:21.817.
+	 Executed 21 tests, with 0 failures (0 unexpected) in 0.006 (0.007) seconds
+Test Suite 'TextPasterTests' started at 2026-10-29 23:45:21.817.
+Test Case '-[EchoTests.TextPasterTests testGivenNoPostEventAccessWhenPastingThenReportsClipboardOnly]' started.
+Test Case '-[EchoTests.TextPasterTests testGivenNoPostEventAccessWhenPastingThenReportsClipboardOnly]' passed (0.025 seconds).
+Test Case '-[EchoTests.TextPasterTests testOutputMethodRawValuesAreStableForDiagnostics]' started.
+Test Case '-[EchoTests.TextPasterTests testOutputMethodRawValuesAreStableForDiagnostics]' passed (0.000 seconds).
+Test Suite 'TextPasterTests' passed at 2026-10-29 23:45:21.842.
+	 Executed 2 tests, with 0 failures (0 unexpected) in 0.025 (0.025) seconds
+Test Suite 'VertexAuthTests' started at 2026-10-29 23:45:21.842.
+Test Case '-[EchoTests.VertexAuthTests testMissingADCThrowsAdcMissing]' started.
+Test Case '-[EchoTests.VertexAuthTests testMissingADCThrowsAdcMissing]' passed (0.001 seconds).
+Test Case '-[EchoTests.VertexAuthTests testRefreshFailureSurfacesReason]' started.
+Test Case '-[EchoTests.VertexAuthTests testRefreshFailureSurfacesReason]' passed (0.001 seconds).
+Test Case '-[EchoTests.VertexAuthTests testRefreshReturnsTokenAndSendsRefreshGrant]' started.
+Test Case '-[EchoTests.VertexAuthTests testRefreshReturnsTokenAndSendsRefreshGrant]' passed (0.001 seconds).
+Test Case '-[EchoTests.VertexAuthTests testTokenIsCachedUntilNearExpiry]' started.
+Test Case '-[EchoTests.VertexAuthTests testTokenIsCachedUntilNearExpiry]' passed (0.001 seconds).
+Test Case '-[EchoTests.VertexAuthTests testUnsupportedCredentialTypeThrows]' started.
+Test Case '-[EchoTests.VertexAuthTests testUnsupportedCredentialTypeThrows]' passed (0.000 seconds).
+Test Suite 'VertexAuthTests' passed at 2026-10-29 23:45:21.846.
+	 Executed 5 tests, with 0 failures (0 unexpected) in 0.003 (0.003) seconds
+Test Suite 'EchoPackageTests.xctest' passed at 2026-10-29 23:45:21.846.
+	 Executed 115 tests, with 0 failures (0 unexpected) in 0.139 (0.145) seconds
+Test Suite 'All tests' passed at 2026-10-29 23:45:21.846.
+	 Executed 115 tests, with 0 failures (0 unexpected) in 0.139 (0.146) seconds
+Recording... (hold right option)
+Transcribing...
+Output transcription with method: clipboard_only
+Recording... (hold right option)
+Transcribing...
+No transcription returned.
+Recording... (hold right option)
+Transcribing...
+Transcription failed: api(statusCode: 403, reason: "PERMISSION_DENIED")
+Recording... (hold right option)
+Recording... (hold right option)
+Ignored: key hold too short.
+Recording... (hold right option)
+Transcribing...
+Transcription failed: api(statusCode: 429, reason: "insufficient_quota")
+Recording... (hold right option)
+Transcribing...
+Output transcription with method: unicode
+Gemini API error (403): {"error":{"code":403,"status":"PERMISSION_DENIED"}}
+OpenAI API error (401): {"error":{"message":"unauthorized"}}
+
+OpenAI API error (429): {"error":{"message":"You have no credits remaining.","type":"insufficient_quota","code":"credit_balance_exhausted"}}
+◇ Test run started.
+↳ Testing Library Version: 1501
+↳ Target Platform: arm64e-apple-macos14.0
+✔ Test run with 0 tests in 0 suites passed after 0.001 seconds.

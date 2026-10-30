@@ -5,10 +5,10 @@
     "name": "Echo",
     "mode": "brownfield",
     "description": "macOS hold-to-talk dictation: hold right option, record mic, transcribe, insert text at the cursor.",
-    "revision": 4,
+    "revision": 6,
     "created_at": "2026-10-01T19:37:28.020879Z",
-    "updated_at": "2026-10-02T15:27:35Z",
-    "repository_revision": "5420addd48686cef0cf1ebe3c251746aedca91fd"
+    "updated_at": "2026-10-30T03:46:00Z",
+    "repository_revision": "6383933dd67055179ee30df315dbdf65ddbb3b18"
   },
   "nodes": [
     {
@@ -1337,6 +1337,50 @@
         ]
       },
       "superseded_by": null
+    },
+    {
+      "id": "int.cap.main_page",
+      "kind": "capability",
+      "label": "Implement captured INT-009 main-page redesign",
+      "description": "Execute INT-009 as already approved in state.yaml: setup remains the main page, non-activating recording feedback, live provider Test/Connected, close-without-quit and Dock reopening, login startup default after setup with a setup toggle. The referenced state records, not this coarse projection, are the normative implementation authority.",
+      "parent_id": null,
+      "resolution": "coarse",
+      "intent": {
+        "status": "intended",
+        "authority": "explicit_human",
+        "source_delta_ids": [
+          "intent.main_page.20261030"
+        ],
+        "note": "Explicit request selects already approved INT-009; no new requirements or human-approved state edits. INT-010 release gating is not included."
+      },
+      "observation": {
+        "status": "partial",
+        "confidence": "high",
+        "evidence": [
+          {
+            "kind": "code",
+            "reference": "Sources/superwhisper/UI/EchoWindowController.swift:5-14",
+            "description": "Existing provider/save/permission callbacks form the baseline setup boundary, but no live Test action or recording HUD exists.",
+            "repository_revision": null,
+            "stance": "supports"
+          },
+          {
+            "kind": "code",
+            "reference": "Sources/superwhisper/AppDelegate.swift:92-94",
+            "description": "Closing the last window currently terminates Echo; INT-009 lifecycle change is pending.",
+            "repository_revision": null,
+            "stance": "supports"
+          },
+          {
+            "kind": "test",
+            "reference": "logs/hai-build-loop/INT-009/baseline-tests.log",
+            "description": "Execution-tree swift build and swift test exit 0 before implementation; baseline only, not acceptance evidence.",
+            "repository_revision": null,
+            "stance": "supports"
+          }
+        ]
+      },
+      "superseded_by": null
     }
   ],
   "relations": [
@@ -1489,6 +1533,8 @@
     "obs.bootstrap.20261001",
     "intent.gemini_provider.20261001",
     "obs.reconcile.gemini.20261001",
-    "obs.refresh.head.20261002"
+    "obs.refresh.head.20261002",
+    "intent.main_page.20261030",
+    "obs.main_page.baseline.20261030"
   ]
 }

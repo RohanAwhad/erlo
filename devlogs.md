@@ -343,3 +343,14 @@ Remaining: verify the keyboard-trigger flow on device; observed-refresh the HAI 
 - App lifecycle: the red X closes only the window and Echo keeps running (today `applicationShouldTerminateAfterLastWindowClosed` returns `true`, so it quits); clicking the Dock icon must reopen the window. Echo starts at login by default, showing the main window, with the login item switchable in the setup view (DEC-038..041). Implementation plan: `SMAppService` with a LaunchAgent fallback.
 - HAI checkpoint: INT-009 (main page, 12 decisions) and INT-010 (gated Speak, 2 decisions) are active; evidence H33–H39, proposals A2/A3, research RES-011..013. Commits `2252f2b` (checkpoint) and `3ac962c` (window-close/login decisions); this phase adds the renders.
 - Remaining: implement INT-009 (setup view + live Test/Connected, recording HUD, window-close/Dock-reopen, login item, remove the Speak button), gate the Speak Service in packaging, observed-refresh the HAI Project IR.
+
+## 2026-10-30
+
+### Phase: INT-009 isolated execution — authority and spec PASS
+
+- Prepared `.hai-worktrees/INT-009-main-page`, branch `hai/INT-009-main-page`, from immutable base `6383933dd67055179ee30df315dbdf65ddbb3b18`; source checkout remains untouched. Active human session: `session-1cc5b908-5351-4702-bc4f-c77e9f208886`.
+- Human selected **Show a ready/hotkey hint instead** for the render's undefined CTA. Captured H40/DEC-043 with exact question-result provenance; removed resolved ASM-007. Setup stays open; no click-to-record or click-to-close action is added.
+- Canonical INT-009 contract is `spec.md`, draft 2, independently PASSed by `spec-review-r1`; exact spec/state hashes and complete build handoff are in `logs/hai-build-loop/INT-009/spec-approved.json`. All 15 requirements trace to actual approved records. The spec's draft status is preserved as reviewed; approval is recorded by the separate reviewer report/handoff, not writer self-approval.
+- Baseline `swift build` and `swift test` passed (115 tests); baseline is not new-feature acceptance. M1 must narrowly isolate existing clipboard/log test effects before the new offline milestone/full-suite gates.
+- Scope: backend/state contracts → actual setup/HUD/lifecycle consumers → reviewer-owned offline integration. Existing renders and other-intent contracts remain intact. Speak UI is excluded; INT-010's Service/release gate is a separate intent.
+- Real provider calls, mic/global-focus/TCC/login/restart checks, installation and releases were not performed or authorized. Offline implementation acceptance must disclose these residual checks rather than claim live success.

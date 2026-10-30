@@ -5,8 +5,8 @@ project:
   root: /Users/rawhad/1_Projects/personal_projects/superwhisper
 
 snapshot:
-  source_session: session-894ea994-e5f4-425e-ad6b-471e66694230
-  captured_through: f9d9c4cf-12b6-437a-86f7-c3a5340f4756
+  source_session: session-1cc5b908-5351-4702-bc4f-c77e9f208886
+  captured_through: 14949c9f-d950-4978-972f-23aab682bf3a
   semantics: current_state_at_capture
   superseded_entries: omitted
   historical_source: git
@@ -369,6 +369,23 @@ evidence:
     quote: |-
       why arent ui-drafts pushed? those are required by the implementer. we need to push and log them
 
+  A4:
+    actor: agent
+    type: proposal
+    source_ref: seq-233
+    summary: >-
+      Asked what the rendered Start dictating CTA should do once setup is ready:
+      close the main window, replace it with a ready/hotkey hint and keep the setup
+      window open, or start recording immediately.
+
+  H40:
+    actor: human
+    type: explicit_selection
+    source_ref: 14949c9f-d950-4978-972f-23aab682bf3a
+    selections:
+      ready_cta: "Show a ready/hotkey hint instead"
+    proposal_ref: A4
+
 human_approved:
   intents:
     - id: INT-001
@@ -631,6 +648,12 @@ human_approved:
             implementation works from.
           evidence: [H39]
 
+        - id: DEC-043
+          statement: >-
+            Replace the rendered Start dictating button with a non-actionable ready/hotkey
+            hint instead; keep the setup window open and retain hold-right-Option dictation.
+          evidence: [H40]
+
     - id: INT-010
       scope: project
       lifecycle: active
@@ -807,15 +830,6 @@ agent_context:
       status: agent_derived
       consequence: >-
         If the audio should be discarded instead, that is a small change in the player's stop path.
-    - id: ASM-007
-      intent_ids: [INT-009]
-      statement: >-
-        The setup render's "Start dictating" CTA still has no defined action; the live
-        "Connected" validation is now approved, but the CTA behavior is not.
-      status: agent_derived
-      consequence: >-
-        The CTA either closes the window, does nothing visible, or has to be dropped from the
-        setup view.
     - id: ASM-008
       intent_ids: [INT-010]
       statement: >-
