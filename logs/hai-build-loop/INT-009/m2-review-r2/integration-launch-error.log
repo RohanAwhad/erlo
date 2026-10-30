@@ -1,8 +1,0 @@
-JOB=bash-72ec3f26d52d45b6
-CWD=/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page
-COMMAND=python3 /Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/integration.py attempt-2
-COLLECTED_AFTER_COMPLETION_NOTIFICATION=true
-RAW_STDERR:
-/opt/homebrew/Cellar/python@3.14/3.14.4_1/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python: can't open file '/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/integration.py': [Errno 2] No such file or directory
-[status: completed, exit code: 2]
-INVESTIGATION: reviewer command duplicated the logs/hai-build-loop/INT-009-main-page segment; Python never opened the runner, compiled Swift, created attempt-2 or executed integration. Retry uses the already existing, audited runner path without that extra segment. This is tooling error, not a failing product check.

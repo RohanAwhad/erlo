@@ -1,3 +1,0 @@
-nil                                                                                                                             
-
-// original-source-range: /Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/Tests/EchoTests/MainPageRuntimeTests.swift:413:50-413:60

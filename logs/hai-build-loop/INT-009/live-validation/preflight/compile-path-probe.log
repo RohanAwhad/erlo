@@ -1,5 +1,0 @@
-ARGV_JSON=["/usr/bin/swiftc", "-module-cache-path", "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/live-validation/preflight/run-5adc1878ff92/module-cache", "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/live-validation/preflight/PathProbe.swift", "-o", "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/live-validation/preflight/run-5adc1878ff92/path-probe"]
-CWD=/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page
-ENV_NAMES=["CFFIXED_USER_HOME", "CLANG_MODULE_CACHE_PATH", "HOME", "LANG", "LC_ALL", "PATH", "SWIFTPM_MODULECACHE_OVERRIDE", "TMPDIR"]
-
-[exit code: 0]

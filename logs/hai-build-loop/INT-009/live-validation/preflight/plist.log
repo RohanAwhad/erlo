@@ -1,6 +1,0 @@
-ARGV_JSON=["/usr/bin/plutil", "-lint", "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/live-validation/preflight/run-5adc1878ff92/Echo INT-009 Live.app/Contents/Info.plist"]
-CWD=/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page
-ENV_NAMES=["CFFIXED_USER_HOME", "CLANG_MODULE_CACHE_PATH", "HOME", "LANG", "LC_ALL", "PATH", "SWIFTPM_MODULECACHE_OVERRIDE", "TMPDIR"]
-/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/live-validation/preflight/run-5adc1878ff92/Echo INT-009 Live.app/Contents/Info.plist: OK
-
-[exit code: 0]

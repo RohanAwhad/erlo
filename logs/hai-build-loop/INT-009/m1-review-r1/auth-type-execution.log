@@ -1,6 +1,0 @@
-CWD: /Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page
-COMMAND: ['/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m1-review-r1/auth-type-probe']
-KNOWN-UNSUPPORTED-ADC service_account actual=failure(main.ConnectionFailure.adcUnreadable), expected=failure(adcUnsupported), http_calls=0
-CLEANUP fixture_removed=true; real credentials/network/OS effects=0
-
-[exit code: 1]

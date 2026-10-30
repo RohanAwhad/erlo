@@ -77,6 +77,9 @@ struct ProviderSetupState: Sendable {
         saved = config
         if changed {
             invalidateConfig()
+            // Revision 1 is the first observed config: seed the draft even though
+            // the empty draft counted as dirty while `saved` was nil (isDirty == true),
+            // or the loaded settings would never reach the editor.
             if !wasDirty || configRevision == 1 { draft = SetupDraft(config: config ?? AppConfig()) }
         }
         if config?.provider == .gemini, authContext != observedContext {

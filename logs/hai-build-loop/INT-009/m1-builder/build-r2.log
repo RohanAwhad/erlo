@@ -1,7 +1,0 @@
-COMMAND cwd=/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page: swift build 
-[0/1] Planning build
-Building for debugging...
-[0/3] Write swift-version--58304C5D6DBC2206.txt
-Build complete! (0.15s)
-
-[exit code: 0]
