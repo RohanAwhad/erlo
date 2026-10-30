@@ -411,3 +411,9 @@ Remaining: verify the keyboard-trigger flow on device; observed-refresh the HAI 
 - Packaged `dist/Echo-0.4.0.rc.1.dmg` (signed, not notarized; `CFBundleVersion` build 6), SHA-256 `052f23ab968c416d40b3f57029830fbf79a449ec415694500ef9a4b078d533d6`; published the GitHub **prerelease** `v0.4.0.rc.1` with the DMG. `v0.3.0` remains Latest.
 - Release-metadata fixes found during audit: [package_release.sh](scripts/package_release.sh) now keeps a numeric `CFBundleVersion` (`ECHO_BUILD`, default 6) and names Input Monitoring in its tester hint; [README](README.md) and [SETUP](docs/SETUP.md) no longer claim no release/install has been published.
 - RC is test-only; final `v0.4.0` after the RC pass. INT-010 (Speak packaging gate) still outstanding. Live checks not covered by this release: actual next-login startup, TCC revoke/re-grant, multi-display/Spaces.
+
+### Phase: Shareable install/uninstall runbooks
+
+- Added [INSTALL.md](<INSTALL.md>) — an agent-facing install/update runbook derived from the manual friend prompt: 3-line paste prompt, version selection (prereleases need an explicit tag), DMG install + quarantine, credentials-first-seeding + merge-don't-clobber config rules, one-at-a-time Microphone/Accessibility/Input Monitoring grants, and verification/report format — updated to the INT-009 setup page (`Grant` buttons, Save→Test→Connected, Start-at-login default).
+- Added [UNINSTALL.md](<UNINSTALL.md>) with a matching 3-line prompt and a safe cleanup order: quit → login item → TCC reset while the bundle is still installed → delete bundle → config/log cleanup → leftover verification.
+- [README](README.md) now points to both; no product code changed.

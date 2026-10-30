@@ -3,6 +3,10 @@
 > **New here (human or AI agent)?** Start with
 > [docs/SETUP.md](docs/SETUP.md) — repo map, installing the macOS release,
 > permissions, and credentials for both OpenAI and Gemini/Vertex.
+>
+> **Installing or removing Echo on someone else's Mac?** Hand them
+> [INSTALL.md](INSTALL.md) or [UNINSTALL.md](UNINSTALL.md) — each starts with a
+> 3-line prompt for their agent and then the full runbook.
 
 Minimal macOS hold-to-talk transcription tool in Swift:
 
