@@ -6,7 +6,7 @@ project:
 
 snapshot:
   source_session: session-894ea994-e5f4-425e-ad6b-471e66694230
-  captured_through: 07d52aa3-622c-4a23-b5ba-cf5f7735f97e
+  captured_through: e0d5cb75-535f-40c0-9bfa-f1bbdc1c7ad8
   semantics: current_state_at_capture
   superseded_entries: omitted
   historical_source: git
@@ -345,6 +345,23 @@ evidence:
       short_selections: "kept open; revisit when working on Speak with Echo"
     proposal_ref: A3
 
+  H37:
+    actor: human
+    type: direct_instruction
+    source_ref: 9a47072a-5a11-438d-b994-0f36d27ead3e
+    quote: |-
+      also on closing the window by clicking on red "x" the window should close, but the app should still remain open. And can we have it open on login? like turn on everytime the system restarts ?
+
+  H38:
+    actor: human
+    type: explicit_selection
+    source_ref: e0d5cb75-535f-40c0-9bfa-f1bbdc1c7ad8
+    quote: |-
+      defaults are fine. commit and push
+    selections:
+      login_window: "show the main window at login"
+      login_item_default: "on by default after setup, switchable in the setup view"
+
 human_approved:
   intents:
     - id: INT-001
@@ -546,7 +563,7 @@ human_approved:
       statement: >-
         Echo's main window is the app's main page: a state-driven surface that shows setup
         when Echo is not ready and live recording feedback while the user dictates.
-      evidence: [H33, H34, H36]
+      evidence: [H33, H34, H36, H37, H38]
       decisions:
         - id: DEC-029
           statement: >-
@@ -583,6 +600,24 @@ human_approved:
             Setup gains a live check: a "Test" action with a "Connected" state backed by a real
             per-provider validation call.
           evidence: [H36]
+        - id: DEC-038
+          statement: >-
+            Clicking the window's close button closes only the window; Echo keeps running so the
+            dictation hotkey stays available.
+          evidence: [H37]
+        - id: DEC-039
+          statement: >-
+            Echo can start at login so it is running again after every system restart.
+          evidence: [H37]
+        - id: DEC-040
+          statement: >-
+            When Echo starts at login it shows its main window.
+          evidence: [H38]
+        - id: DEC-041
+          statement: >-
+            Launch at login is on by default once setup completes, and switchable from the setup
+            view.
+          evidence: [H38]
 
     - id: INT-010
       scope: project
