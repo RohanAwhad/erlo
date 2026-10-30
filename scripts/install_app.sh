@@ -11,6 +11,22 @@ CONFIG_FILE="$CONFIG_DIR/config.json"
 LAUNCH_AGENT_DIR="$HOME/Library/LaunchAgents"
 LAUNCH_AGENT_PLIST="$LAUNCH_AGENT_DIR/${APP_BUNDLE_ID}.plist"
 
+# Write stdin to a target path atomically (mktemp in the same directory + rename)
+# so a running Echo never observes a half-written config or launch agent. Mode
+# defaults to 644; pass 600 for secrets like config.json.
+write_atomic() {
+  local target="$1"
+  local mode="${2:-644}"
+  local tmp
+  mkdir -p "$(dirname "$target")"
+  tmp="$(mktemp "${target}.XXXXXX")"
+  if ! cat > "$tmp" || ! chmod "$mode" "$tmp"; then
+    rm -f "$tmp"
+    return 1
+  fi
+  mv -f "$tmp" "$target"
+}
+
 if ! command -v swift >/dev/null 2>&1; then
   echo "swift not found in PATH"
   exit 1
@@ -32,7 +48,7 @@ mkdir -p "$APP_DIR/Contents/Resources"
 cp "$BUILD_OUTPUT_PATH" "$APP_DIR/Contents/MacOS/$APP_EXECUTABLE_NAME"
 chmod +x "$APP_DIR/Contents/MacOS/$APP_EXECUTABLE_NAME"
 
-cat > "$APP_DIR/Contents/Info.plist" <<EOF
+write_atomic "$APP_DIR/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -107,8 +123,7 @@ else
 fi
 
 if [ -n "${OPENAI_API_KEY:-}" ]; then
-  mkdir -p "$CONFIG_DIR"
-  cat > "$CONFIG_FILE" <<EOF
+  write_atomic "$CONFIG_FILE" 600 <<EOF
 {
   "openai_api_key": "${OPENAI_API_KEY}",
   "openai_transcription_model": "${OPENAI_TRANSCRIPTION_MODEL:-gpt-4o-mini-transcribe}",
@@ -122,8 +137,7 @@ else
 fi
 
 if [ "${1:-}" = "--launch-at-login" ]; then
-  mkdir -p "$LAUNCH_AGENT_DIR"
-  cat > "$LAUNCH_AGENT_PLIST" <<EOF
+  write_atomic "$LAUNCH_AGENT_PLIST" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">

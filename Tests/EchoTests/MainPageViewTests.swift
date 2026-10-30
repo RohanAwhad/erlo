@@ -24,6 +24,20 @@ final class MainPageViewTests: OfflineTestCase {
         }
     }
 
+    func testDefaultWindowFitsTheVisibleFrameAndIsCentered() async throws {
+        try await MainActor.run {
+            let controller = EchoWindowController()
+            let window = try XCTUnwrap(controller.window)
+            guard let visible = NSScreen.main?.visibleFrame else {
+                throw XCTSkip("No screen available to verify window placement")
+            }
+            XCTAssertLessThanOrEqual(window.frame.height, visible.height)
+            XCTAssertLessThanOrEqual(window.frame.width, visible.width)
+            XCTAssertTrue(visible.contains(window.frame), "default window must open fully on screen")
+            XCTAssertEqual(window.frame.midX, visible.midX, accuracy: 2, "window must be centered, not bottom-left")
+        }
+    }
+
     func testRenderIsReadOnlyAndProviderFieldsRetainBothDrafts() async throws {
         try await MainActor.run {
             let controller = EchoWindowController()

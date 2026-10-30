@@ -10,6 +10,7 @@ enum EchoMainMenu {
     static func make(appName: String = "Echo") -> NSMenu {
         let mainMenu = NSMenu()
         mainMenu.addItem(applicationMenuItem(appName: appName))
+        mainMenu.addItem(fileMenuItem())
         mainMenu.addItem(editMenuItem())
         return mainMenu
     }
@@ -50,6 +51,23 @@ enum EchoMainMenu {
             keyEquivalent: "q"
         )
 
+        return item
+    }
+
+    private static func fileMenuItem() -> NSMenuItem {
+        let item = NSMenuItem()
+        let menu = NSMenu(title: "File")
+        item.submenu = menu
+
+        // Close must go through the responder chain so Cmd-W closes the retained
+        // setup window without quitting the process (R-006). performClose: on the
+        // key window is exactly what the red close control does.
+        let close = menu.addItem(
+            withTitle: "Close",
+            action: #selector(NSWindow.performClose(_:)),
+            keyEquivalent: "w"
+        )
+        close.target = nil
         return item
     }
 

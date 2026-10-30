@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 
 enum TranscriptionProvider: String, Codable, CaseIterable, Sendable {
@@ -134,9 +135,11 @@ struct AppConfig: Equatable, Sendable {
             return false
         }
 
-        guard var persisted = try? readPersisted(from: url).get() else { return false }
-        persisted.apiKey = trimmedKey
-        return write(persisted, to: url)
+        return withConfigLock(at: url) {
+            guard var persisted = try? readPersisted(from: url).get() else { return false }
+            persisted.apiKey = trimmedKey
+            return write(persisted, to: url)
+        }
     }
 
     /// Persists the selected provider without disturbing any other field.
@@ -146,9 +149,11 @@ struct AppConfig: Equatable, Sendable {
     }
 
     static func save(provider: TranscriptionProvider, to url: URL) -> Bool {
-        guard var persisted = try? readPersisted(from: url).get() else { return false }
-        persisted.provider = provider.rawValue
-        return write(persisted, to: url)
+        withConfigLock(at: url) {
+            guard var persisted = try? readPersisted(from: url).get() else { return false }
+            persisted.provider = provider.rawValue
+            return write(persisted, to: url)
+        }
     }
 
     /// Persists the Gemini/Vertex settings without disturbing any other field.
@@ -168,28 +173,32 @@ struct AppConfig: Equatable, Sendable {
         let trimmedLocation = geminiLocation.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedModel = geminiModel.trimmingCharacters(in: .whitespacesAndNewlines)
 
-        guard var persisted = try? readPersisted(from: url).get() else { return false }
-        persisted.geminiProject = trimmedProject
-        persisted.geminiLocation = trimmedLocation.isEmpty ? nil : trimmedLocation
-        persisted.geminiModel = trimmedModel.isEmpty ? nil : trimmedModel
-        return write(persisted, to: url)
+        return withConfigLock(at: url) {
+            guard var persisted = try? readPersisted(from: url).get() else { return false }
+            persisted.geminiProject = trimmedProject
+            persisted.geminiLocation = trimmedLocation.isEmpty ? nil : trimmedLocation
+            persisted.geminiModel = trimmedModel.isEmpty ? nil : trimmedModel
+            return write(persisted, to: url)
+        }
     }
 
     static func save(draft: SetupDraft, to url: URL) -> Result<AppConfig, ConfigPersistenceFailure> {
-        readPersisted(from: url).flatMap { persisted in
-            var updated = persisted
-            let normalized = draft.config(preserving: AppConfig(persisted: persisted), normalize: true)
-            guard normalized.isReady else { return .failure(.invalidProviderSettings) }
-            updated.provider = draft.provider.rawValue
-            switch draft.provider {
-            case .openai: updated.apiKey = normalized.apiKey
-            case .gemini:
-                updated.geminiProject = normalized.geminiProject
-                updated.geminiLocation = normalized.geminiLocation
-                updated.geminiModel = normalized.geminiModel
+        withConfigLock(at: url) {
+            readPersisted(from: url).flatMap { persisted in
+                var updated = persisted
+                let normalized = draft.config(preserving: AppConfig(persisted: persisted), normalize: true)
+                guard normalized.isReady else { return .failure(.invalidProviderSettings) }
+                updated.provider = draft.provider.rawValue
+                switch draft.provider {
+                case .openai: updated.apiKey = normalized.apiKey
+                case .gemini:
+                    updated.geminiProject = normalized.geminiProject
+                    updated.geminiLocation = normalized.geminiLocation
+                    updated.geminiModel = normalized.geminiModel
+                }
+                guard write(updated, to: url) else { return .failure(.writeFailed) }
+                return .success(AppConfig(persisted: updated))
             }
-            guard write(updated, to: url) else { return .failure(.writeFailed) }
-            return .success(AppConfig(persisted: updated))
         }
     }
 
@@ -198,11 +207,34 @@ struct AppConfig: Equatable, Sendable {
     }
 
     static func save(launchAtLogin: Bool, to url: URL) -> Result<Void, ConfigPersistenceFailure> {
-        readPersisted(from: url).flatMap { persisted in
-            var updated = persisted
-            updated.launchAtLogin = launchAtLogin
-            return write(updated, to: url) ? .success(()) : .failure(.writeFailed)
+        withConfigLock(at: url) {
+            readPersisted(from: url).flatMap { persisted in
+                var updated = persisted
+                updated.launchAtLogin = launchAtLogin
+                return write(updated, to: url) ? .success(()) : .failure(.writeFailed)
+            }
         }
+    }
+
+    /// Serializes read-modify-write of the shared config file. `.atomic` stops torn
+    /// reads, but without a lock two Echo writers can still lose each other's fields.
+    /// The installer and shell-env seeding bypass this lock (the installer writes
+    /// atomically), so this is not full cross-process coordination. Not reentrant:
+    /// a nested save on the same URL would deadlock, so keep save calls flat.
+    private static func withConfigLock<T>(at url: URL, _ body: () -> T) -> T {
+        let lockURL = url.deletingLastPathComponent().appendingPathComponent(".\(url.lastPathComponent).lock")
+        try? FileManager.default.createDirectory(at: lockURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        // O_CLOEXEC keeps spawned helpers (e.g. launchctl) from inheriting the lock fd.
+        let descriptor = open(lockURL.path, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
+        guard descriptor >= 0 else { return body() }
+        defer {
+            _ = flock(descriptor, LOCK_UN)
+            _ = close(descriptor)
+        }
+        // Fall through unlocked only on non-EINTR errors (e.g. unsupported filesystem);
+        // locking is a best-effort field-preservation guard, not a data-safety gate.
+        while flock(descriptor, LOCK_EX) == -1, errno == EINTR {}
+        return body()
     }
 
     private static func readPersisted(from url: URL) -> Result<PersistedConfig, ConfigPersistenceFailure> {

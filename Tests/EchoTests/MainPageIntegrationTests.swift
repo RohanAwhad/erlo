@@ -865,6 +865,10 @@ private final class ReviewLoginIO {
                 XCTAssertEqual(url, self.plistURL)
                 guard FileManager.default.fileExists(atPath: url.path) else { return .success(nil) }
                 return Result { try Data(contentsOf: url) }.map(Optional.some).mapError { _ in LoginSystemFailure("synthetic plist read failed") }
+            }, removeLegacyPlist: { url in
+                XCTAssertEqual(url, self.plistURL)
+                try? FileManager.default.removeItem(at: url)
+                return .success(())
             }, mainAppStatus: { self.mainStatus }, legacyStatus: { _ in self.legacyStatus },
             registerMainApp: {
                 self.mutations.append("register"); self.ledger.append("register")

@@ -78,7 +78,7 @@ final class EchoWindowController: NSWindowController, NSWindowDelegate, NSTextFi
 
     init() {
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 700, height: 860),
+            contentRect: NSRect(origin: .zero, size: Self.defaultContentSize()),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered,
             defer: false
@@ -86,9 +86,22 @@ final class EchoWindowController: NSWindowController, NSWindowDelegate, NSTextFi
         window.title = "Echo"
         window.isReleasedWhenClosed = false
         window.contentMinSize = NSSize(width: 640, height: 560)
+        // The setup page is tall; keep the default on screen on laptop displays,
+        // then center it instead of leaving AppKit's bottom-left placement.
+        window.center()
         super.init(window: window)
         window.delegate = self
         setupUI()
+    }
+
+    /// Preferred setup-page height, clamped to the current screen's visible frame.
+    static func defaultContentSize() -> NSSize {
+        let width: CGFloat = 700
+        let preferredHeight: CGFloat = 860
+        guard let visible = NSScreen.main?.visibleFrame else {
+            return NSSize(width: width, height: preferredHeight)
+        }
+        return NSSize(width: width, height: min(preferredHeight, max(560, visible.height - 40)))
     }
 
     @available(*, unavailable)
@@ -138,7 +151,7 @@ final class EchoWindowController: NSWindowController, NSWindowDelegate, NSTextFi
             }
         }
         switch setup.saveFailure {
-        case .invalidExistingConfig: saveDetail.stringValue = "Couldn't save — the existing configuration is unreadable. It was not replaced."
+        case .invalidExistingConfig: saveDetail.stringValue = "Couldn't save — the existing configuration is unreadable. It was not replaced. Move it aside to recover (docs/SETUP.md §12.1)."
         case .invalidProviderSettings: saveDetail.stringValue = "Couldn't save — enter an API key or Gemini project for the selected provider."
         case .writeFailed: saveDetail.stringValue = "Couldn't save settings. Check configuration file access, then retry."
         case nil: saveDetail.stringValue = ""

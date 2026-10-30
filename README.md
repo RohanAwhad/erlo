@@ -111,9 +111,12 @@ Login Items; Refresh observes OS state without silently turning it back on.
 
 Installed bundles use the native login service. A recognized existing Echo launch
 agent from the legacy installer is adopted instead of creating a second backend;
-unknown/conflicting registrations are left unchanged. Bare `swift run` cannot
-register a login item and reports that limitation. Normal and login launches both
-show the setup window. See [setup guide](<docs/SETUP.md#51-launch-at-login-and-window-lifecycle>) for details.
+unknown/conflicting registrations are left unchanged. If both Echo's own legacy
+agent and the native item are registered, the native mechanism wins and the next
+toggle removes Echo's own verified legacy agent (foreign agents are untouched).
+Bare `swift run` cannot register a login item and reports that limitation. Normal
+and login launches both show the setup window. See
+[setup guide](<docs/SETUP.md#51-launch-at-login-and-window-lifecycle>) for details.
 
 The legacy installer option is still available (not changed by INT-009):
 
@@ -141,6 +144,11 @@ profiles (`~/.zshenv`, `~/.zprofile`, `~/.zshrc`): `OPENAI_API_KEY`,
 Config file path used by the app:
 
 `~/Library/Application Support/Echo/config.json`
+
+If that file is corrupt, Echo refuses to overwrite it and every save fails closed
+until it is repaired or moved aside. To recover, rename it (for example
+`config.json.corrupt-<date>`) and save the settings again from the setup page; see
+[docs/SETUP.md](docs/SETUP.md) §12.1.
 
 ## Run
 

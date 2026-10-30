@@ -243,15 +243,19 @@ struct LoginBundleInfo: Equatable, Sendable {
 
 enum EchoLoginBundle {
     static func isVerified(_ info: LoginBundleInfo, at url: URL) -> Bool {
-        let bundle = url.standardizedFileURL
-        guard url.isFileURL, bundle.pathExtension.lowercased() == "app",
+        guard url.isFileURL else { return false }
+        // readInfo() returns symlink-resolved URLs; normalize the compared URL the
+        // same way or an install reached through a symlinked path fails verification.
+        let bundle = url.resolvingSymlinksInPath().standardizedFileURL
+        guard bundle.pathExtension.lowercased() == "app",
               !bundle.pathComponents.contains(".build"),
               !bundle.pathComponents.contains(".swiftpm"),
-              info.bundleURL.standardizedFileURL == bundle,
+              info.bundleURL.resolvingSymlinksInPath().standardizedFileURL == bundle,
               info.identifier == "com.echo.app", info.packageType == "APPL",
               info.executableName == "Echo", info.isExecutable else { return false }
         let executable = bundle.appendingPathComponent("Contents/MacOS/Echo")
-        return info.executableURL.isFileURL && info.executableURL.standardizedFileURL == executable
+        return info.executableURL.isFileURL
+            && info.executableURL.resolvingSymlinksInPath().standardizedFileURL == executable
     }
 
     static func readInfo(at url: URL) -> LoginBundleInfo? {
@@ -406,6 +410,7 @@ struct LoginAdapterDependencies {
     let userID: UInt32
     let bundleInfo: (URL) -> LoginBundleInfo?
     let readLegacyPlist: (URL) -> Result<Data?, LoginSystemFailure>
+    let removeLegacyPlist: (URL) -> Result<Void, LoginSystemFailure>
     let mainAppStatus: () -> LoginServiceStatus
     let legacyStatus: (URL) -> LoginServiceStatus
     let registerMainApp: () -> Result<Void, LoginSystemFailure>
@@ -434,6 +439,11 @@ struct LoginAdapterDependencies {
                     return Result { try Data(contentsOf: url) }.map { Optional($0) }
                         .mapError { LoginSystemFailure($0) }
                 }
+            },
+            removeLegacyPlist: { url in
+                guard FileManager.default.fileExists(atPath: url.path) else { return .success(()) }
+                return Result { try FileManager.default.removeItem(at: url) }
+                    .mapError { LoginSystemFailure($0) }
             },
             mainAppStatus: { LoginServiceStatus(SMAppService.mainApp.status) },
             legacyStatus: { LoginServiceStatus(SMAppService.statusForLegacyPlist(at: $0)) },
@@ -471,6 +481,7 @@ final class LoginItemAdapter: LoginItemManaging {
     private let dependencies: LoginAdapterDependencies
     private var lastObserved: LoginObservation?
     private var didAdoptLegacy = false
+    private var pendingLegacyRepair = false
 
     init(legacyPlistURL: URL, dependencies: LoginAdapterDependencies) {
         self.legacyPlistURL = legacyPlistURL
@@ -491,7 +502,19 @@ final class LoginItemAdapter: LoginItemManaging {
 
     func setEnabled(_ enabled: Bool) async -> Result<LoginObservation, LoginFailure> {
         let operation: LoginOperation = enabled ? .enable : .disable
-        let before = remember(observe(operation: operation))
+        var before = remember(observe(operation: operation))
+        guard case .success = before else { return before }
+        if pendingLegacyRepair {
+            // Both mechanisms are registered: remove the verified Echo-owned legacy
+            // agent first so the switch can actually change the native login item.
+            if case .failure(let error) = repairOwnedLegacyConflict() {
+                return .failure(LoginFailure(operation: operation, reason: error.reason, lastObserved: lastObserved))
+            }
+            // The removal was deliberate; without clearing adoption the next observe
+            // would report the missing adopted agent and strand the switch as unavailable.
+            didAdoptLegacy = false
+            before = remember(observe(operation: operation))
+        }
         guard case .success(let current) = before else { return before }
         guard let backend = current.backend else {
             return .failure(LoginFailure(operation: operation, reason: unavailableReason(current), lastObserved: current))
@@ -508,7 +531,7 @@ final class LoginItemAdapter: LoginItemManaging {
         case .mainApp:
             change = enabled ? dependencies.registerMainApp() : dependencies.unregisterMainApp()
         case .legacy(let url):
-            change = execute(.legacySetEnabled(enabled, plistURL: url)).map { _ in () }
+            change = reverifiedLegacyMutation(enabled: enabled, plistURL: url)
         }
         let after = remember(observe(operation: operation))
         if case .failure(let error) = change {
@@ -530,6 +553,7 @@ final class LoginItemAdapter: LoginItemManaging {
     }
 
     private func observe(operation: LoginOperation) -> Result<LoginObservation, LoginFailure> {
+        pendingLegacyRepair = false
         guard isVerifiedBundle(dependencies.currentBundleURL) else {
             return .success(LoginObservation(status: .unavailable("Available from an installed Echo app"), backend: nil))
         }
@@ -562,10 +586,12 @@ final class LoginItemAdapter: LoginItemManaging {
                     return .success(LoginObservation(status: .unavailable("The main-app login state could not be determined; the legacy agent was not changed"), backend: nil))
                 }
                 guard main == .notRegistered || main == .notFound else {
-                    return .success(LoginObservation(
-                        status: .unavailable("Both an Echo legacy agent and a registered main-app login item exist; neither was changed"),
-                        backend: nil
-                    ))
+                    // Both the owned legacy agent and SMAppService.mainApp are registered
+                    // (e.g. the legacy installer ran after the native default). Prefer the
+                    // native mechanism and repair the owned leftover on the next toggle, so
+                    // the switch stays usable instead of being permanently unavailable.
+                    pendingLegacyRepair = true
+                    return .success(LoginObservation(status: main.observation, backend: .mainApp))
                 }
                 didAdoptLegacy = true
                 let native = dependencies.legacyStatus(legacyPlistURL)
@@ -590,6 +616,46 @@ final class LoginItemAdapter: LoginItemManaging {
                 return .failure(LoginSystemFailure("launchctl exited \(reply.exitCode)\(reason.isEmpty ? "" : ": \(reason)")"))
             }
             return .success(reply)
+        }
+    }
+
+    /// Re-reads and re-verifies ownership immediately before launchctl mutates the
+    /// plist. This narrows (but cannot fully close, since launchctl re-reads by path)
+    /// the window in which a swapped file could be redirected.
+    private func reverifiedLegacyMutation(enabled: Bool, plistURL: URL) -> Result<Void, LoginSystemFailure> {
+        dependencies.readLegacyPlist(plistURL).flatMap { data in
+            guard let data else {
+                return .failure(LoginSystemFailure("The Echo launch agent disappeared before it could be changed"))
+            }
+            switch LegacyLoginItem.parse(data, isVerifiedBundle: isVerifiedBundle) {
+            case .failure(let error):
+                return .failure(error)
+            case .success:
+                return execute(.legacySetEnabled(enabled, plistURL: plistURL)).map { _ in () }
+            }
+        }
+    }
+
+    /// Removes only the verified Echo-owned legacy agent when the native main-app
+    /// item is already registered. Foreign or unrecognized files are never touched.
+    private func repairOwnedLegacyConflict() -> Result<Void, LoginSystemFailure> {
+        dependencies.readLegacyPlist(legacyPlistURL).flatMap { data in
+            guard let data else { return .success(()) }
+            switch LegacyLoginItem.parse(data, isVerifiedBundle: isVerifiedBundle) {
+            case .failure(let error):
+                return .failure(error)
+            case .success:
+                // An owned plist can exist without a loaded job (disabled earlier, or
+                // the job already went away); do not let a redundant unload failure
+                // block the deliberate removal. A loaded job is unloaded first so it
+                // cannot re-spawn before the file disappears.
+                let native = dependencies.legacyStatus(legacyPlistURL)
+                guard native == .enabled || native == .requiresApproval else {
+                    return dependencies.removeLegacyPlist(legacyPlistURL)
+                }
+                return execute(.legacySetEnabled(false, plistURL: legacyPlistURL))
+                    .flatMap { _ in dependencies.removeLegacyPlist(legacyPlistURL) }
+            }
         }
     }
 

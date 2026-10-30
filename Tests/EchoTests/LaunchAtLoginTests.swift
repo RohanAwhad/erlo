@@ -552,17 +552,149 @@ final class LaunchAtLoginTests: OfflineTestCase {
     }
 
     @MainActor
-    func testExistingMainAppAndLegacyConflictLeavesBothMechanismsUntouched() async throws {
+    func testExistingMainAppAndLegacyConflictPrefersNativeAndRepairsOnToggle() async throws {
         let fake = LoginAdapterFake()
         fake.mainStatus = .enabled
         fake.legacyData = try LegacyLoginItem(bundleURL: fake.installedBundleURL, disabled: false).plistData().get()
-        let original = fake.legacyData
-        let result = await fake.makeAdapter().setEnabled(false)
-        let failure = try loginFailure(result)
-        XCTAssertTrue(failure.reason.contains("Both an Echo legacy agent"))
-        XCTAssertEqual(fake.legacyData, original)
-        XCTAssertTrue(fake.commands.isEmpty)
+        fake.legacyNativeStatus = .enabled
+        let adapter = fake.makeAdapter()
+
+        let observed = try await adapter.status().get()
+        XCTAssertEqual(observed.status, .enabled)
+        XCTAssertEqual(observed.backend, .mainApp, "the native service must win over the legacy leftover")
+
+        let result = try await adapter.setEnabled(false).get()
+        XCTAssertEqual(result.status, .disabled)
+        XCTAssertEqual(result.backend, .mainApp)
+        XCTAssertEqual(fake.commands, [.legacySetEnabled(false, plistURL: fake.plistURL)], "the loaded owned legacy agent is unloaded once")
+        XCTAssertTrue(fake.ledger.contains("remove-plist"))
+        XCTAssertTrue(fake.ledger.contains("unregister"))
+        XCTAssertNil(fake.legacyData)
+    }
+
+    @MainActor
+    func testExistingMainAppAndLegacyConflictRemovesUnloadedOwnedAgentWithoutUnloadCommand() async throws {
+        let fake = LoginAdapterFake()
+        fake.mainStatus = .enabled
+        fake.legacyData = try LegacyLoginItem(bundleURL: fake.installedBundleURL, disabled: false).plistData().get()
+        fake.legacyNativeStatus = .notRegistered
+
+        let result = try await fake.makeAdapter().setEnabled(false).get()
+        XCTAssertEqual(result.status, .disabled)
+        XCTAssertEqual(result.backend, .mainApp)
+        XCTAssertTrue(fake.commands.isEmpty, "an already-unloaded agent needs no launchctl command")
+        XCTAssertTrue(fake.ledger.contains("remove-plist"))
+        XCTAssertTrue(fake.ledger.contains("unregister"))
+        XCTAssertNil(fake.legacyData)
+    }
+
+    @MainActor
+    func testDualBackendRepairAfterPriorAdoptionDoesNotStrandTheToggle() async throws {
+        let fake = LoginAdapterFake()
+        fake.mainStatus = .notRegistered
+        fake.legacyData = try LegacyLoginItem(bundleURL: fake.installedBundleURL, disabled: false).plistData().get()
+        fake.legacyNativeStatus = .enabled
+        let adapter = fake.makeAdapter()
+
+        // This process adopts the owned legacy agent first...
+        let adopted = try await adapter.status().get()
+        XCTAssertEqual(adopted.backend, .legacy(fake.plistURL))
+        // ...then SMAppService.mainApp becomes registered externally.
+        fake.mainStatus = .enabled
+
+        let result = try await adapter.setEnabled(false).get()
+        XCTAssertEqual(result.status, .disabled)
+        XCTAssertEqual(result.backend, .mainApp)
+        XCTAssertEqual(fake.commands, [.legacySetEnabled(false, plistURL: fake.plistURL)])
+        XCTAssertNil(fake.legacyData, "the deliberate repair must clear the adopted-agent state")
+        XCTAssertTrue(fake.ledger.contains("unregister"))
+    }
+
+    @MainActor
+    func testDualBackendEnableRepairRemovesOwnedAgentWithoutRegisteringDuplicate() async throws {
+        let fake = LoginAdapterFake()
+        fake.mainStatus = .enabled
+        fake.legacyData = try LegacyLoginItem(bundleURL: fake.installedBundleURL, disabled: false).plistData().get()
+        fake.legacyNativeStatus = .enabled
+
+        let result = try await fake.makeAdapter().setEnabled(true).get()
+        XCTAssertEqual(result.status, .enabled)
+        XCTAssertEqual(result.backend, .mainApp)
+        XCTAssertEqual(fake.commands, [.legacySetEnabled(false, plistURL: fake.plistURL)])
+        XCTAssertFalse(fake.ledger.contains("register"), "already On: repairing the leftover must not re-register")
+        XCTAssertNil(fake.legacyData)
+    }
+
+    @MainActor
+    func testDualBackendRepairFailureLeavesNativeRegistrationUntouched() async throws {
+        let fake = LoginAdapterFake()
+        fake.mainStatus = .enabled
+        fake.legacyData = try LegacyLoginItem(bundleURL: fake.installedBundleURL, disabled: false).plistData().get()
+        fake.legacyNativeStatus = .enabled
+        fake.mutationReply = LoginProcessReply(exitCode: 3, standardOutput: "", standardError: "Operation not permitted")
+        let failure = try loginFailure(await fake.makeAdapter().setEnabled(false))
+        XCTAssertTrue(failure.reason.contains("launchctl exited 3"))
         XCTAssertFalse(fake.ledger.contains("unregister"))
+        XCTAssertFalse(fake.ledger.contains("remove-plist"))
+        XCTAssertNotNil(fake.legacyData)
+    }
+
+    @MainActor
+    func testDualBackendRepairRemovalFailureSurfacesAndLeavesNativeUntouched() async throws {
+        let fake = LoginAdapterFake()
+        fake.mainStatus = .enabled
+        fake.legacyData = try LegacyLoginItem(bundleURL: fake.installedBundleURL, disabled: false).plistData().get()
+        fake.legacyNativeStatus = .notRegistered
+        fake.removeFailure = LoginSystemFailure("permission denied removing agent")
+        let failure = try loginFailure(await fake.makeAdapter().setEnabled(false))
+        XCTAssertTrue(failure.reason.contains("permission denied removing agent"))
+        XCTAssertFalse(fake.ledger.contains("unregister"))
+        XCTAssertNotNil(fake.legacyData)
+    }
+
+    @MainActor
+    func testForeignLegacyEntryIsUntouchedEvenWhenMainAppIsRegistered() async throws {
+        let fake = LoginAdapterFake()
+        fake.mainStatus = .enabled
+        fake.legacyData = try legacyDocument(label: "com.foreign.app")
+        let original = fake.legacyData
+
+        let status = try await fake.makeAdapter().status().get()
+        guard case .unavailable(let reason) = status.status else {
+            return XCTFail("a foreign entry must stay unavailable")
+        }
+        XCTAssertTrue(reason.contains("Conflicting launch agent"))
+        let failure = try loginFailure(await fake.makeAdapter().setEnabled(false))
+        XCTAssertTrue(failure.reason.contains("Conflicting launch agent"))
+        XCTAssertEqual(fake.legacyData, original, "foreign bytes must never be deleted")
+        XCTAssertTrue(fake.commands.isEmpty)
+        XCTAssertFalse(fake.ledger.contains("remove-plist"))
+        XCTAssertFalse(fake.ledger.contains("unregister"))
+    }
+
+    @MainActor
+    func testLegacyPlistSwappedAfterObservationIsNotMutated() async throws {
+        let fake = LoginAdapterFake()
+        fake.legacyData = try LegacyLoginItem(bundleURL: fake.installedBundleURL, disabled: false).plistData().get()
+        fake.legacyDataOnLaterReads = try legacyDocument(label: "com.foreign.app")
+        let failure = try loginFailure(await fake.makeAdapter().setEnabled(false))
+        XCTAssertTrue(failure.reason.contains("not the Echo installer entry"))
+        XCTAssertTrue(fake.commands.isEmpty, "a swapped plist must not be handed to launchctl")
+    }
+
+    func testSymlinkedInstallPathVerifiesBundleAfterNormalization() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("echo-symlink-\(UUID().uuidString)")
+        let real = root.appendingPathComponent("Applications/Echo.app")
+        try FileManager.default.createDirectory(at: real, withIntermediateDirectories: true)
+        let link = root.appendingPathComponent("Echo Link.app")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: real)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let info = LoginBundleInfo(
+            bundleURL: real.resolvingSymlinksInPath(), identifier: "com.echo.app", packageType: "APPL",
+            executableName: "Echo", executableURL: real.appendingPathComponent("Contents/MacOS/Echo"), isExecutable: true
+        )
+        XCTAssertTrue(EchoLoginBundle.isVerified(info, at: link))
     }
 
     @MainActor
@@ -737,6 +869,9 @@ private final class LoginAdapterFake {
     var readCommands: [LoginCommand] = []
     var ledger: [String] = []
     var commands: [LoginCommand] = []
+    var removeFailure: LoginSystemFailure?
+    var legacyDataOnLaterReads: Data?
+    private var legacyReadCount = 0
 
     func makeAdapter() -> LoginItemAdapter {
         LoginItemAdapter(legacyPlistURL: plistURL, dependencies: LoginAdapterDependencies(
@@ -747,7 +882,16 @@ private final class LoginAdapterFake {
                 self.ledger.append("read-plist")
                 XCTAssertEqual(url, self.plistURL)
                 if let error = self.readFailure { return .failure(error) }
+                self.legacyReadCount += 1
+                if self.legacyReadCount > 1, let swapped = self.legacyDataOnLaterReads { return .success(swapped) }
                 return .success(self.legacyData)
+            },
+            removeLegacyPlist: { url in
+                self.ledger.append("remove-plist")
+                XCTAssertEqual(url, self.plistURL)
+                if let error = self.removeFailure { return .failure(error) }
+                self.legacyData = nil
+                return .success(())
             },
             mainAppStatus: { self.ledger.append("main-status"); return self.mainStatus },
             legacyStatus: { url in

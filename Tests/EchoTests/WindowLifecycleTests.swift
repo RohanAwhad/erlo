@@ -189,7 +189,8 @@ final class WindowLifecycleTests: OfflineTestCase {
             dependencies: LoginAdapterDependencies(currentBundleURL: bundle, userID: 123,
                 bundleInfo: { url in LoginBundleInfo(bundleURL: url, identifier: "com.echo.app", packageType: "APPL",
                     executableName: "Echo", executableURL: url.appendingPathComponent("Contents/MacOS/Echo"), isExecutable: true) },
-                readLegacyPlist: { _ in .success(nil) }, mainAppStatus: { .notRegistered }, legacyStatus: { _ in .notRegistered },
+                readLegacyPlist: { _ in .success(nil) }, removeLegacyPlist: { _ in .success(()) },
+                mainAppStatus: { .notRegistered }, legacyStatus: { _ in .notRegistered },
                 registerMainApp: { nativeLoginActions.append("register"); return .success(()) },
                 unregisterMainApp: { nativeLoginActions.append("unregister"); return .success(()) },
                 runCommand: { _ in nativeLoginActions.append("command"); return .failure(LoginSystemFailure("unexpected fixture command")) }))

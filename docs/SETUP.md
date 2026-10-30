@@ -151,8 +151,12 @@ ECHO_VERSION=0.3.0 ./scripts/package_release.sh
   you disabled in System Settings. Toggle or Retry is an explicit reconciliation.
 - Verified installed bundles use `SMAppService.mainApp`. A recognized existing Echo
   launch agent from `--launch-at-login` is adopted rather than creating a duplicate.
-  Conflicting/unrecognized agents are left untouched with an explanation. Bare
-  SwiftPM executables cannot register themselves and show Unavailable.
+  Conflicting/unrecognized agents are left untouched with an explanation. If both
+  Echo's own legacy agent and the native main-app item are registered (for example
+  the legacy installer was run after the native default), the native mechanism wins:
+  the next toggle unloads and removes Echo's own verified
+  `com.echo.app.plist` so the switch keeps working. Foreign launch agents are never
+  touched. Bare SwiftPM executables cannot register themselves and show Unavailable.
 - Normal and login launches both open the same setup page. Red X / Cmd-W closes
   only that window: dictation continues. The Dock icon reopens the retained window,
   including while the recording HUD is visible. **Quit Echo** stops monitoring,
@@ -428,7 +432,8 @@ login/TCC, use your clipboard or record microphone audio.
    The HUD should show levels/time/engine without taking focus, then hide on release.
 3. Confirm insertion (or the explicitly reported clipboard fallback). Close the setup
    window, dictate again, and use the Dock icon to reopen the same setup page.
-4. Tail the log to inspect the actual result:
+4. Tail the log to inspect the actual result (the file is created lazily on the
+   first diagnostic line, so dictate once if it does not exist yet):
 
 ```bash
 tail -f ~/logs/echo_diagnostics.log
@@ -462,14 +467,33 @@ copied to the clipboard instead of typed; fix permissions (§6) and relaunch.
 | `gemini auth: ADC missing` | no ADC login | `gcloud auth application-default login` |
 | `gemini auth: unsupported ADC type ...` | ADC is a service account | re-run ADC login as a user |
 | Text copies but doesn't type (`method=clipboard_only`) | Post Events not granted | §6, then relaunch |
+| `Couldn't save — the existing configuration is unreadable` | `config.json` exists but is not valid JSON/Echo config | §12.1 |
 | Permissions lost after reinstalling a locally-built dev copy | ad-hoc signing (cdhash-bound TCC identity) | `docs/troubleshooting-permissions.md` |
 | Hotkey/typing broke after a rebuild | TCC identity changed | `docs/troubleshooting-permissions.md` |
+
+### 12.1 Recovering from an unreadable `config.json`
+
+If the setup page reports **"Couldn't save — the existing configuration is
+unreadable. It was not replaced."**, the app deliberately refuses to overwrite a
+corrupt file: every read-modify-write save path fails closed, so setup cannot
+complete until the file is repaired or moved aside. Recover by backing it up and
+letting Echo create a fresh one:
+
+```bash
+CONFIG="$HOME/Library/Application Support/Echo/config.json"
+mv "$CONFIG" "$CONFIG.corrupt-$(date +%Y%m%d-%H%M%S)"
+```
+
+Then relaunch Echo (or press **Refresh Status**) and save your provider settings
+again from the setup page. The backup keeps the old bytes for inspection; the app
+never silently replaces an unreadable configuration on its own.
 
 ---
 
 ## 13. Where state lives
 
-- Config: `~/Library/Application Support/Echo/config.json`
+- Config: `~/Library/Application Support/Echo/config.json` (its sibling
+  `.config.json.lock` serializes in-app read-modify-write saves; leave it alone)
 - Diagnostics log: `~/logs/echo_diagnostics.log`
 - ADC credentials: `~/.config/gcloud/application_default_credentials.json`
 - Installed app: `~/Applications/Echo.app` (bundle id `com.echo.app`)
