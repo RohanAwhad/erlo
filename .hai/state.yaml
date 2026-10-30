@@ -5,8 +5,8 @@ project:
   root: /Users/rawhad/1_Projects/personal_projects/superwhisper
 
 snapshot:
-  source_session: session-1cc5b908-5351-4702-bc4f-c77e9f208886
-  captured_through: 14949c9f-d950-4978-972f-23aab682bf3a
+  source_session: session-645abfef-68cf-4f65-add9-94e8bf865b27
+  captured_through: seq-1482
   semantics: current_state_at_capture
   superseded_entries: omitted
   historical_source: git
@@ -386,6 +386,104 @@ evidence:
       ready_cta: "Show a ready/hotkey hint instead"
     proposal_ref: A4
 
+  H41:
+    actor: human
+    type: direct_instruction
+    source_ref: 7d1a3850-eebd-403c-a5cc-2c16fea2196f
+    quote: |-
+      the latest PR is merged, and we are behind here on our cwd.
+      can you pull it and create a new release. a new version. v0.4.0.rc.1
+      this way we can test it out with that. before we cut a release, I would like to build and install the app locally from main, first and then if it works, we can cut a release
+
+  H42:
+    actor: human
+    type: direct_instruction
+    source_ref: 732e2b1d-1434-491b-80e2-e3e8adab228a
+    quote: |-
+      this is waht i send to people, but we need to have an install.md where in we could have most of these prompt details, and then a short 3 line prompt for people to post in claude code or their agentic harness.
+
+      can you do that? can we do that?
+      plan it out, and then lets create a quick one and put into main here itself
+      and have an uninstall.md too
+
+  H43:
+    actor: human
+    type: direct_instruction
+    source_ref: f0844d23-807e-4afb-b62b-607c8a999679
+    quote: |-
+      we dont want this to be in the INSTALL.md
+      we want to have it as a separate thing.
+      like i message them personally.
+      i am fine with that for now.
+      later we can add it as a
+
+  H44:
+    actor: human
+    type: direct_instruction
+    source_ref: e19515d7-01d4-4fca-9f95-84e4870c773e
+    quote: |-
+      okay, so the thing is i asked my friend to install it, and she found it difficult in a few places:
+      1. the live test, it says that step is missing every single time. we should not show that in red and as a blocker step. secondly when we open it for the first time, or quit and reopen the state that last time it was tested at so and so time should be persisted. 
+      2. the keyboard access accessibility setting, when we grant it, it doesn't say Granted immediately. It says it on the next restart, so we need to mention that in the description. or on the button on when its clicked or something. or is there a way for us to up date the button text without restart
+      3. the claude install script is a bit confusing. The section 8 Permissions section, it asks the user for weach of the 3 things. it should ask it all in one go. And the app itself asks for quit and reopen so it hsouldnot relauch  section 9. get it out.
+      4. we dont want the user to get stuck in a ask user question loop while verifying. We just want to print the steps on how to get started with using it, and ask the user to "Hold down right option key, and say 'Hi, i am using rohan's echo for speech to text'" and that should be the verification thats it.
+
+      do you understand what i am saying? dont do anything, just reiterate what you understood
+
+  H45:
+    actor: human
+    type: direct_instruction
+    source_ref: 6e57a7b5-790b-404c-b908-d82a97fc9fb5
+    quote: |-
+      for #1, keep the test fully non-blocking.
+      #2: live refresh attempt should be a good idea. 
+      and fold them into rc.2
+
+  H46:
+    actor: human
+    type: direct_instruction
+    source_ref: 729416b2-6565-493e-bed2-54eaec843487
+    quote: |-
+      i gave it to harrison.
+      4 points:
+      1. the input monitorability option needs to be better. Currently it opens up setting page with Echo not already in there. The user needs to intuitively click on the + icon and then understand that they should open applications dir and then select echo from there. We need to fix it somehow, i dont know. Ideally it would already populate the window with Echo, and user just has to toggle it on.
+      2. clipboard stuff: We are updating the clipboard contents, without mentioning that to the user. How can we do this without updating the clipboard contents?
+      3. long running recording (not that important): something where in if we are having like a 20-30 min conversation, we dont have to hold the key, but like click somewhere, or press something or like double press or some way for it.
+      4. default right option key is fine. but user should have the ability to select their shortcut.
+
+      ---
+      these are few things that I noticed and heard as feedback from harrison. would like create issues for all and have the 2 as highest priority, 1 as second highest and 4 as the 3rds highest.
+      add 2, 3,&4 to v1.0.0 milestone
+
+  H49:
+    actor: human
+    type: direct_instruction
+    source_ref: 5ab8d06b-43de-4851-9829-e7e55ac13846
+    quote: |-
+      so instead of clipboard, we can have a history tab/feature where in we could have tiles, or something for user to go through their past transcription texts (1k max text) FIFO, descending time sort.
+
+      what say? this way we never lose the text
+
+  H50:
+    actor: human
+    type: direct_instruction
+    source_ref: a1b341b7-87db-4298-b315-add41ca29bc3
+    quote: |-
+      - 1000 entries (full text preserved)
+      - History saving always on. Clear button to clear everything from past
+      - tab inside the main window
+
+  H51:
+    actor: human
+    type: direct_instruction
+    source_ref: c057697b-437d-486b-8137-b5e6b1d24861
+    quote: |-
+      history does replace the permission missing clipboard only path. We will not interact with the clipboard.
+      the tiles themselves will have a copy button, which user can click, and thats when we copy the text of that tile into the clipboard. This way user is aware of the copy and is intentional about it.
+
+      get rid of int 15, 16,17, 9
+      create an issue for int 018 on github and also add it to milestone
+
 human_approved:
   intents:
     - id: INT-001
@@ -672,6 +770,160 @@ human_approved:
             off the two views.
           evidence: [H34]
 
+    - id: INT-011
+      scope: session_workflow
+      lifecycle: completed
+      statement: >-
+        Cut a testable Echo release candidate from the merged main, only after building and
+        installing the app locally from main and confirming it works.
+      evidence: [H41]
+      decisions:
+        - id: DEC-044
+          statement: >-
+            Pull the merged latest PR before cutting the release.
+          evidence: [H41]
+        - id: DEC-045
+          statement: >-
+            Cut the new version as v0.4.0.rc.1.
+          evidence: [H41]
+        - id: DEC-046
+          statement: >-
+            Build and install the app locally from main first, and cut the release only if that
+            works.
+          evidence: [H41]
+
+    - id: INT-012
+      scope: session_workflow
+      lifecycle: completed
+      statement: >-
+        Give installers and their agents shareable Echo install and uninstall runbooks in the
+        repository.
+      evidence: [H42, H43]
+      decisions:
+        - id: DEC-047
+          statement: >-
+            Add INSTALL.md with the detailed install/agent instructions plus an UNINSTALL.md, and
+            commit them to main.
+          evidence: [H42]
+        - id: DEC-048
+          statement: >-
+            Keep the short copy-paste prompts out of the repository; they are sent to people
+            personally for now.
+          evidence: [H43]
+
+    - id: INT-013
+      scope: project
+      lifecycle: completed
+      statement: >-
+        Tester feedback from the first install round is addressed in the shipped release
+        candidate.
+      evidence: [H44, H45]
+      decisions:
+        - id: DEC-049
+          statement: >-
+            The provider Test never blocks setup: it must not show as a missing step or a
+            blocker.
+          evidence: [H44, H45]
+        - id: DEC-050
+          statement: >-
+            Remember the last successful provider check (provider, model and tested time) across
+            launches instead of resetting to untested.
+          evidence: [H44]
+        - id: DEC-051
+          statement: >-
+            Re-read permission state without a restart: the accessibility and input-monitoring
+            rows should update when the user returns to Echo, and the row guidance must say so
+            when a restart is still needed.
+          evidence: [H44, H45]
+        - id: DEC-052
+          statement: >-
+            The install runbook asks for all three permission grants in one pass and drops its
+            scripted relaunch step, because the app itself asks for a quit-and-reopen when it is
+            required.
+          evidence: [H44]
+        - id: DEC-053
+          statement: >-
+            Verification is the printed getting-started steps plus one dictation: hold right
+            Option and say the given sentence, with no interactive question loop.
+          evidence: [H44]
+        - id: DEC-054
+          statement: >-
+            Fold these fixes into release candidate v0.4.0.rc.2.
+          evidence: [H45]
+
+    - id: INT-014
+      scope: project
+      lifecycle: active
+      statement: >-
+        Dictation does not interact with the clipboard at all; the only clipboard write is the
+        user's explicit Copy action on a history tile.
+      evidence: [H46, H51]
+      decisions:
+        - id: DEC-055
+          statement: >-
+            Transcript output must never silently overwrite the user's clipboard contents.
+          evidence: [H46]
+        - id: DEC-066
+          statement: >-
+            Remove every automatic clipboard interaction from dictation: Echo does not write the
+            pasteboard when inserting text and does not fall back to the clipboard when insertion
+            is unavailable.
+          evidence: [H51]
+        - id: DEC-067
+          statement: >-
+            The only clipboard write is an explicit user action: a Copy button on a transcription
+            history tile copies that tile's text.
+          evidence: [H51]
+
+    - id: INT-018
+      scope: project
+      lifecycle: active
+      statement: >-
+        Echo keeps a transcription history so dictated text is never lost: newest-first tiles in a
+        tab inside the main window, capped at 1000 entries with full text preserved, and a per-tile
+        Copy button as the only clipboard write.
+      evidence: [H49, H50, H51]
+      decisions:
+        - id: DEC-059
+          statement: >-
+            Store up to 1000 history entries, preserving the full text of each entry with no
+            per-entry truncation.
+          evidence: [H50]
+        - id: DEC-060
+          statement: >-
+            Save every transcription to history always, with a Clear control that removes the
+            entire history.
+          evidence: [H50]
+        - id: DEC-061
+          statement: >-
+            Show the history as a tab inside the main window.
+          evidence: [H50]
+        - id: DEC-062
+          statement: >-
+            Order history newest-first by descending time, dropping the oldest entries FIFO once
+            the 1000-entry cap is reached.
+          evidence: [H49]
+        - id: DEC-068
+          statement: >-
+            History replaces the permission-missing clipboard-only fallback: when insertion is
+            unavailable the transcript is kept in history and the user is told, instead of being
+            placed on the clipboard.
+          evidence: [H51]
+        - id: DEC-069
+          statement: >-
+            Each history tile has a Copy button; clicking it copies that tile's text to the
+            clipboard, which is the only clipboard write.
+          evidence: [H51]
+        - id: DEC-070
+          statement: >-
+            Track the transcription history issue in the v1.0.0 milestone.
+          evidence: [H51]
+      instructions:
+        - id: INS-009
+          statement: >-
+            File the transcription history as a GitHub issue and add it to the v1.0.0 milestone.
+          evidence: [H51]
+
 agent_context:
   research:
     - id: RES-001
@@ -786,6 +1038,48 @@ agent_context:
       basis: code_inspection
       source_ref: seq-307
 
+    - id: RES-014
+      intent_ids: [INT-014]
+      statement: >-
+        Every non-empty transcript is copied to the general pasteboard unconditionally before
+        insertion is attempted: TextPaster.pasteAtCursor calls clearContents() and setString()
+        (DictationController.swift:104, :126-130) before branching to Unicode typing, the Cmd+V
+        fallback or the clipboard-only fallback. Only the two fallbacks read the clipboard; a
+        successful Unicode-typing insertion never does. Status text and the output-test
+        diagnostic depend on the copy result, and a failed copy still falls through to Cmd+V,
+        which can paste stale clipboard content.
+      basis: code_inspection
+      source_ref: seq-1184
+    - id: RES-015
+      intent_ids: [INT-014]
+      statement: >-
+        Snapshotting and restoring the previous clipboard is not reliably implementable: there is
+        no paste acknowledgment (a restore races the target app), pasteboard-item snapshots go
+        stale and promised data may not materialize, clipboard managers capture the transcript
+        during the overwrite window before any restore, and macOS 15.4+/26 can gate programmatic
+        pasteboard reads. The recon therefore recommends removing clipboard writes rather than
+        restoring them.
+      basis: platform_evidence_and_code_inspection
+      source_ref: seq-1213
+    - id: RES-018
+      intent_ids: [INT-018]
+      statement: >-
+        Echo has no transcript persistence today: the last DictationOutcome is held in memory and
+        rendered on the setup page, while the only persisted state is the flock-guarded atomic
+        JSON config next to connection-receipt.json. A history tab is therefore a second view on
+        the main window plus a new capped FIFO store.
+      basis: code_inspection
+      source_ref: seq-1275
+    - id: RES-019
+      intent_ids: [INT-013]
+      statement: >-
+        The shipped rc.2 implementation makes readiness independent of a provider Test, persists
+        the last successful receipt in connection-receipt.json with fingerprints of the validated
+        settings and the Vertex ADC file, restores it at launch, and re-reads permissions in the
+        app delegate's applicationDidBecomeActive.
+      basis: code_inspection
+      source_ref: seq-1068
+
   assumptions:
     - id: ASM-001
       intent_ids: [INT-006]
@@ -840,6 +1134,16 @@ agent_context:
       consequence: >-
         Shipping an ungated build would expose the Service in every user's right-click menu.
 
+    - id: ASM-009
+      intent_ids: [INT-014, INT-018]
+      statement: >-
+        Removing all automatic clipboard writes is safe because transcription history will always
+        retain the text for manual recovery, including when insertion is unavailable.
+      status: agent_derived
+      consequence: >-
+        If history persistence fails (disk error, corrupt store, cleared history), the transcript
+        is not recoverable through the app; the user-facing status must still surface the failure.
+
   observations:
     - id: OBS-001
       intent_ids: [INT-002]
@@ -875,6 +1179,27 @@ agent_context:
         in prompts.md; the directory is committed as the implementation reference (DEC-042).
       source_ref: seq-307
 
+    - id: OBS-006
+      intent_ids: [INT-011]
+      statement: >-
+        v0.4.0.rc.1 was published as a GitHub prerelease from commit f24f942 (tag v0.4.0.rc.1)
+        with DMG sha256 052f23ab...f52e94b5, after main was fast-forwarded to the merged PR #1 at
+        a4763dc, 264/264 tests passed, and the locally installed build rendered its setup window.
+      source_ref: seq-375
+    - id: OBS-007
+      intent_ids: [INT-013]
+      statement: >-
+        v0.4.0.rc.2 was published as a GitHub prerelease from commit 012429a (tag v0.4.0.rc.2)
+        with DMG sha256 52ff0afd...8282948, after 269/269 tests passed; the local install reports
+        0.4.0.rc.2 build 7 and the installed app launched with the setup window.
+      source_ref: seq-1068
+    - id: OBS-008
+      intent_ids: [INT-012]
+      statement: >-
+        INSTALL.md and UNINSTALL.md were committed in f4327e2, and the copy-paste prompt sections
+        were removed from both in 71d6b7a; main matches origin/main.
+      source_ref: seq-517
+
   unapproved_actions:
     - id: ACT-001
       intent_ids: [INT-002, INT-003]
@@ -896,6 +1221,14 @@ agent_context:
         were produced beyond the two views the human asked for; the extra variant was an
         agent addition for comparison.
       source_ref: seq-279
+
+    - id: ACT-005
+      intent_ids: [INT-012]
+      statement: >-
+        Ran tccutil reset probes against a nonexistent bundle id while validating the uninstall
+        runbook command syntax; no real app grants were touched, but the command execution was
+        not explicitly authorized.
+      source_ref: seq-447
 
 open_questions:
   - >-
