@@ -1,0 +1,53 @@
+{
+  "accepted_M1_HEAD": "69638897ef2604be2dc149260a78ada82550b7ec",
+  "accepted_M1_test_and_fixture_files_unchanged_count": 24,
+  "accepted_M1_unchanged_files_sha256": {
+    "Tests/EchoTests/AppBehaviorTests.swift": "3fb722484c0c7cfe5bdd2d7f6054f50e18cce27f81380da088da1ca998659639",
+    "Tests/EchoTests/AppConfigTests.swift": "a14aa9732f56e709f2f757bcd59f8058ff383904ef1e69486048d8b31c44c29b",
+    "Tests/EchoTests/AppStoreFlowTests.swift": "ce53b2fa75598d3b6582a20ae579585e77a213e815038a125733446d1e630842",
+    "Tests/EchoTests/DictationBehaviorTests.swift": "ff339bc0680ab1a55319b68120f939f339b18e5bbff34e0cacf251c413920f02",
+    "Tests/EchoTests/DictationControllerBehaviorTests.swift": "789062565316037357fb340269b299553a63a877cce3fd3bff38282a9601917f",
+    "Tests/EchoTests/DictationFeedbackTests.swift": "d7cadf5601899ff4cbb9cca38b57fdd593966400d6150bcd99c7d643280dc8c0",
+    "Tests/EchoTests/EchoMainMenuTests.swift": "b472aff67be08a1b2f79aefd4dcbd54d6b692297df7739af9159c4a1d91f18a1",
+    "Tests/EchoTests/Fixtures/transcription_error.json": "ad9eb0cc1aefe0b7b0cb866babfdb4065cce550e8a8b71711dfce62bb1ab1634",
+    "Tests/EchoTests/Fixtures/transcription_success.json": "4385f232fe34a4f70ea83c066e85ccad63133863e34d8abcb04900955bceee91",
+    "Tests/EchoTests/GeminiTranscriberTests.swift": "fcbf546911976408ff5cc1ac2d7ef5a632ee88606776445413d594c45b0ca80d",
+    "Tests/EchoTests/LaunchAtLoginTests.swift": "65abb730cf0521431061a6ea002306cecc6e83e222439d2747a081b74b7f0769",
+    "Tests/EchoTests/MainPageStateTests.swift": "a73d43e13b859af73c81661e0335a686e7fcdc0e1a56971617e3b34eff2a81f2",
+    "Tests/EchoTests/MultipartBodyTests.swift": "d002db5896946f7c2c9c9242012f617bc0734ae88fcd455a84565e824b755a27",
+    "Tests/EchoTests/OpenAITranscriberTests.swift": "10ab1637414e2a413ab67c39ba9f27eba4561e95258d5d9552d051af22b9af13",
+    "Tests/EchoTests/PermissionGuidanceTests.swift": "a887fa0cde7ad2b06aca4ab8feb350413e744174cf7aa8752d1cc54ac7f81cea",
+    "Tests/EchoTests/ProviderConnectionTests.swift": "b4ad9f62d84f4e3c2c5f05aed46a2691af7c9ea09abc9a864cf22af2bc1f19ad",
+    "Tests/EchoTests/RecordingMeterTests.swift": "b50580182b9b5b48deeeb83393d3699c3df762d5cfd26c720256a590d690d831",
+    "Tests/EchoTests/ShellEnvSeedTests.swift": "ea1f92a445f547b689ec97fca0bb298fe062816bec453ba5b15c86cb0f0de1b9",
+    "Tests/EchoTests/SpeechPlaybackTests.swift": "47f5fb69d934ab75a58d5a16fa96dc252477709131e0d295d987fa8ec13882e1",
+    "Tests/EchoTests/SpeechServiceTests.swift": "cc202ed914c9a4927454804bc374f9318c995d4a0e6cc95faad447b80816d5d7",
+    "Tests/EchoTests/TestPaths.swift": "5910010dbf5dfb75cc81cfda8ee751e7036cdc81b54423325ec515882cf29f2b",
+    "Tests/EchoTests/TestPathsTests.swift": "ab743049b4d45d3083b4644c0eb0267c8e3321bef79b7aafc88dcd28540f834f",
+    "Tests/EchoTests/TextPasterTests.swift": "165adfd62f880594da320f1f146e412c11ea177e93d8cbe51eeb7407aa437362",
+    "Tests/EchoTests/VertexAuthTests.swift": "cff3e92999d94787ee7ac44bfae11d89c1d48c40fcad5385a621d19dbc2382c2"
+  },
+  "new_catch_blocks": [],
+  "new_skip_expected_failure_wallclock_test_controls": [],
+  "package_CI_scripts_images_permission_runbook_Speak_spec_unchanged": true,
+  "removed_revision_assertions_or_test_declarations": [],
+  "tracked_M2_changes": [
+    "M\tAGENTS.md",
+    "M\tREADME.md",
+    "M\tSources/superwhisper/AppDelegate.swift",
+    "M\tSources/superwhisper/AppState.swift",
+    "M\tSources/superwhisper/AppStore.swift",
+    "M\tSources/superwhisper/DictationController.swift",
+    "M\tSources/superwhisper/HotkeyMonitor.swift",
+    "M\tSources/superwhisper/UI/EchoWindowController.swift",
+    "M\tdevlogs.md",
+    "M\tdocs/SETUP.md"
+  ],
+  "untracked_in_scope_code": [
+    "Sources/superwhisper/MainPageRuntime.swift",
+    "Sources/superwhisper/UI/RecordingHudController.swift",
+    "Tests/EchoTests/MainPageRuntimeTests.swift",
+    "Tests/EchoTests/MainPageViewTests.swift",
+    "Tests/EchoTests/WindowLifecycleTests.swift"
+  ]
+}

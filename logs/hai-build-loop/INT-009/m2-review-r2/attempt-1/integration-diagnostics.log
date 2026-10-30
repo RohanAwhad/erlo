@@ -1,0 +1,89 @@
+2026-10-30T06:11:56Z review_diagnostics explicit=true source=fake
+2026-10-30T06:11:57Z review_output_test explicit=true source=fake
+2026-10-30T06:11:57Z review_actor_status Status: recording... (right option is active)
+2026-10-30T06:11:57Z recording_file bytes=37
+2026-10-30T06:11:57Z review_actor_status Status: transcribing... (captured 37 bytes)
+2026-10-30T06:11:57Z text_output review-offline-process-owned-spies post=true
+2026-10-30T06:11:57Z text_output clipboard=true
+2026-10-30T06:11:57Z text_output method=unicode
+2026-10-30T06:11:57Z review_actor_status Status: transcription copied; output via unicode
+2026-10-30T06:11:57Z review_actor_status Status: ready - hold right option
+2026-10-30T06:11:57Z review_actor_status Status: recording... (right option is active)
+2026-10-30T06:11:57Z recording_file bytes=37
+2026-10-30T06:11:57Z review_actor_status Status: transcribing... (captured 37 bytes)
+2026-10-30T06:11:57Z text_output review-offline-process-owned-spies post=true
+2026-10-30T06:11:57Z text_output clipboard=true
+2026-10-30T06:11:57Z text_output method=unicode
+2026-10-30T06:11:57Z review_actor_status Status: transcription copied; output via unicode
+2026-10-30T06:11:57Z review_actor_status Status: ready - hold right option
+2026-10-30T06:11:57Z review_actor_status Status: recording... (right option is active)
+2026-10-30T06:11:57Z recording_file bytes=37
+2026-10-30T06:11:57Z review_actor_status Status: transcribing... (captured 37 bytes)
+2026-10-30T06:11:57Z review_actor_status Status: recording... (right option is active)
+2026-10-30T06:11:57Z recording_file bytes=37
+2026-10-30T06:11:57Z review_actor_status Status: transcribing... (captured 37 bytes)
+2026-10-30T06:11:57Z text_output review-offline-process-owned-spies post=true
+2026-10-30T06:11:57Z text_output clipboard=true
+2026-10-30T06:11:57Z text_output method=unicode
+2026-10-30T06:11:57Z review_actor_status Status: transcription copied; output via unicode
+2026-10-30T06:11:57Z review_actor_status Status: ready - hold right option
+2026-10-30T06:11:58Z review_actor_status Status: recording... (right option is active)
+2026-10-30T06:11:58Z recording_file bytes=37
+2026-10-30T06:11:58Z review_actor_status Status: transcribing... (captured 37 bytes)
+2026-10-30T06:11:58Z review_actor_status Status: recording... (right option is active)
+2026-10-30T06:11:58Z recording_file bytes=37
+2026-10-30T06:11:58Z review_actor_status Status: transcribing... (captured 37 bytes)
+2026-10-30T06:11:58Z review_actor_status Status: recording... (right option is active)
+2026-10-30T06:11:58Z recording_file bytes=37
+2026-10-30T06:11:58Z review_actor_status Status: transcribing... (captured 37 bytes)
+2026-10-30T06:11:58Z review_actor_status Status: recording... (right option is active)
+2026-10-30T06:11:58Z recording_file bytes=37
+2026-10-30T06:11:58Z review_actor_status Status: transcribing... (captured 37 bytes)
+2026-10-30T06:11:58Z review_actor_status Status: recording... (right option is active)
+2026-10-30T06:11:58Z recording_file bytes=37
+2026-10-30T06:11:58Z review_actor_status Status: transcribing... (captured 37 bytes)
+2026-10-30T06:11:58Z review_actor_status Status: recording... (right option is active)
+2026-10-30T06:11:58Z recording_file bytes=37
+2026-10-30T06:11:58Z review_actor_status Status: transcribing... (captured 37 bytes)
+2026-10-30T06:11:58Z text_output review-offline-process-owned-spies post=true
+2026-10-30T06:11:58Z text_output clipboard=true
+2026-10-30T06:11:58Z text_output method=unicode
+2026-10-30T06:11:58Z review_actor_status Status: transcription copied; output via unicode
+2026-10-30T06:11:58Z review_actor_status Status: ready - hold right option
+2026-10-30T06:11:59Z review_actor_status Status: recording... (right option is active)
+2026-10-30T06:11:59Z recording_file bytes=37
+2026-10-30T06:11:59Z review_actor_status Status: transcribing... (captured 37 bytes)
+2026-10-30T06:11:59Z text_output review-offline-process-owned-spies post=true
+2026-10-30T06:11:59Z text_output clipboard=true
+2026-10-30T06:11:59Z text_output method=unicode
+2026-10-30T06:11:59Z review_actor_status Status: transcription copied; output via unicode
+2026-10-30T06:11:59Z review_actor_status Status: ready - hold right option
+2026-10-30T06:11:59Z review_actor_status Status: recording... (right option is active)
+2026-10-30T06:11:59Z recording_file bytes=37
+2026-10-30T06:11:59Z review_actor_status Status: transcribing... (captured 37 bytes)
+2026-10-30T06:11:59Z text_output review-offline-process-owned-spies post=false
+2026-10-30T06:11:59Z text_output clipboard=true
+2026-10-30T06:11:59Z text_output method=clipboard_only reason=post_event_access_missing
+2026-10-30T06:11:59Z review_actor_status Status: copied to clipboard - grant Accessibility to type automatically
+2026-10-30T06:11:59Z review_actor_status Status: ready - hold right option
+2026-10-30T06:11:59Z review_actor_status Status: recording... (right option is active)
+2026-10-30T06:11:59Z recording_file bytes=37
+2026-10-30T06:11:59Z review_actor_status Status: transcribing... (captured 37 bytes)
+2026-10-30T06:11:59Z text_output review-offline-process-owned-spies post=false
+2026-10-30T06:11:59Z text_output clipboard=false
+2026-10-30T06:11:59Z text_output method=clipboard_only reason=post_event_access_missing
+2026-10-30T06:11:59Z review_actor_status Status: output via clipboard_only; clipboard write failed
+2026-10-30T06:11:59Z review_actor_status Status: ready - hold right option
+2026-10-30T06:11:59Z review_actor_status Status: recording... (right option is active)
+2026-10-30T06:11:59Z review_actor_status Status: hold key slightly longer
+2026-10-30T06:11:59Z review_actor_status Status: recording... (right option is active)
+2026-10-30T06:11:59Z recording_file bytes=37
+2026-10-30T06:11:59Z review_actor_status Status: transcribing... (captured 37 bytes)
+2026-10-30T06:11:59Z review_actor_status Status: no transcription returned
+2026-10-30T06:11:59Z review_actor_status Status: ready - hold right option
+2026-10-30T06:11:59Z review_actor_status Status: recording... (right option is active)
+2026-10-30T06:11:59Z recording_file bytes=37
+2026-10-30T06:11:59Z review_actor_status Status: transcribing... (captured 37 bytes)
+2026-10-30T06:11:59Z transcription_failed provider=openai stage=api status=503 reason=service_unavailable body={"error":{"code":"service_unavailable","message":"synthetic audio failure"}}
+2026-10-30T06:11:59Z review_actor_status Status: OpenAI transcription failed - service_unavailable
+2026-10-30T06:11:59Z review_actor_status Status: ready - hold right option

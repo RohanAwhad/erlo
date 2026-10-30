@@ -1,0 +1,12 @@
+ARGV_JSON=["python3", "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r1/snapshot.py", "after"]
+CWD=/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page
+ENV_NAMES=["AI_OBSIDIAN_VAULT_PATH", "ANDROID_HOME", "ANTHROPIC_MODEL", "ANTHROPIC_SMALL_FAST_MODEL", "ANTHROPIC_VERTEX_PROJECT_ID", "BUN_INSTALL", "CLAUDE_CODE_DISABLE_ADAPTIVE_THINKING", "CLAUDE_CODE_USE_VERTEX", "CLOUD_ML_REGION", "COMMAND_MODE", "DSH_HOME", "DSH_PROFILE", "DSH_PROFILE_DIR", "DSH_SESSION_ID", "DSH_SHELL", "DSH_WEB_URL", "ELECTRON_RUN_AS_NODE", "FPATH", "GIT_PAGER", "GOOGLE_CLOUD_PROJECT", "GOOGLE_VERTEX_LOCATION", "HOME", "HOMEBREW_CELLAR", "HOMEBREW_NO_AUTO_UPDATE", "HOMEBREW_PREFIX", "HOMEBREW_REPOSITORY", "INFOPATH", "JAVA_HOME", "JIRA_EMAIL", "LANG", "LOGNAME", "MallocNanoZone", "NO_COLOR", "NVM_DIR", "OPENCODE_SMALL_FAST_MODEL", "OSLogRateLimit", "PAGER", "PATH", "PHONEMIZER_ESPEAK_LIBRARY", "PWD", "ROHAN_OBSIDIAN_VAULT_PATH", "SHELL", "SHLVL", "SSH_AUTH_SOCK", "TERM", "TMPDIR", "USER", "UTILS_DIR", "VAULT_ADDR", "VERTEX_LOCATION", "VIPSHOME", "VPN_USERNAME", "WANDB_BASE_URL", "XPC_FLAGS", "XPC_SERVICE_NAME", "_", "__CFBundleIdentifier", "__CF_USER_TEXT_ENCODING"]
+{
+  "HEAD": "69638897ef2604be2dc149260a78ada82550b7ec",
+  "staged_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "unstaged_diff_sha256": "0dc6f95b8c860733883023515c277efdadfbb152b08f4f590b2b720a25cf5a1e",
+  "status": " M Sources/superwhisper/AppDelegate.swift\n M Sources/superwhisper/AppState.swift\n M Sources/superwhisper/AppStore.swift\n M Sources/superwhisper/HotkeyMonitor.swift\n M Sources/superwhisper/UI/EchoWindowController.swift\n?? .hai/changes/change.main_page/checkpoints/0012-delivery.json\n?? .hai/changes/change.main_page/checkpoints/0013-implementation.json\n?? .hai/changes/change.main_page/checkpoints/0014-implementation.json\n?? Sources/superwhisper/MainPageRuntime.swift\n?? Sources/superwhisper/UI/RecordingHudController.swift\n?? Tests/EchoTests/MainPageRuntimeTests.swift\n?? Tests/EchoTests/MainPageViewTests.swift\n?? Tests/EchoTests/WindowLifecycleTests.swift\n"
+}
+snapshot files: 20 preservation files: 56
+
+[exit code: 0]

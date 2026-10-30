@@ -1,260 +1,479 @@
 import AppKit
 
 @MainActor
-final class EchoWindowController: NSWindowController, NSWindowDelegate {
-    var onSaveAPIKey: ((String) -> Void)?
-    var onSaveGeminiSettings: ((String, String, String) -> Void)?
+final class EchoWindowController: NSWindowController, NSWindowDelegate, NSTextFieldDelegate {
+    var onDraftEdited: ((SetupDraft) -> Void)?
+    var onSaveSettings: (() -> Void)?
+    var onSelectProvider: ((TranscriptionProvider) -> Void)?
+    var onTestConnection: (() -> Void)?
     var onRequestMicrophone: (() -> Void)?
     var onRequestAccessibility: (() -> Void)?
     var onRequestInputMonitoring: (() -> Void)?
-    var onOpenServicesSettings: (() -> Void)?
     var onRefreshStatus: (() -> Void)?
     var onRunDiagnostics: (() -> Void)?
     var onRunOutputTest: (() -> Void)?
-    var onSelectProvider: ((TranscriptionProvider) -> Void)?
+    var onOpenPrivacySettings: (() -> Void)?
+    var onRetryLogin: (() -> Void)?
+    var onLoginEnabled: ((Bool) -> Void)?
+    var onAdvancedChanged: ((Bool) -> Void)?
 
-    private let providerPopUp = NSPopUpButton(frame: .zero, pullsDown: false)
+    private let providerControl = NSSegmentedControl()
     private let apiKeyField = NSSecureTextField()
-    private let geminiProjectField = NSTextField()
-    private let geminiLocationField = NSTextField()
-    private let geminiModelField = NSTextField()
-    private let permissionLabel = NSTextField(labelWithString: "Permissions: checking...")
-    private let runtimeLabel = NSTextField(labelWithString: "Status: starting...")
-    private let diagnosticsLabel = NSTextField(labelWithString: "Diagnostics: not run yet")
+    private let projectField = NSTextField()
+    private let locationField = NSTextField()
+    private let modelField = NSTextField()
+    private let bannerLabel = NSTextField(wrappingLabelWithString: "Checking setup…")
+    private let connectionLabel = NSTextField(labelWithString: "Not tested")
+    private let connectionDetail = NSTextField(wrappingLabelWithString: "Save settings, then test the selected provider.")
+    private let saveDetail = NSTextField(wrappingLabelWithString: "")
+    private let microphoneStatus = NSTextField(labelWithString: "Not requested")
+    private let microphoneDetail = NSTextField(wrappingLabelWithString: "")
+    private let accessibilityStatus = NSTextField(labelWithString: "Needs action")
+    private let accessibilityDetail = NSTextField(wrappingLabelWithString: "")
+    private let inputStatus = NSTextField(labelWithString: "Needs action")
+    private let inputDetail = NSTextField(wrappingLabelWithString: "")
+    private let hotkeyDetail = NSTextField(wrappingLabelWithString: "")
+    private let loginStatus = NSTextField(labelWithString: "Checking…")
+    private let loginDetail = NSTextField(wrappingLabelWithString: "")
+    private let readyHint = NSTextField(wrappingLabelWithString: "Complete the setup checks above, then hold right Option to dictate.")
+    private let runtimeLabel = NSTextField(wrappingLabelWithString: "Status: starting…")
+    private let diagnosticsLabel = NSTextField(wrappingLabelWithString: "Diagnostics: not run yet")
     private let editUndoManager = UndoManager()
+    private var isRendering = false
 
-    private lazy var saveAPIKeyButton = NSButton(
-        title: "Save API Key",
-        target: self,
-        action: #selector(saveAPIKeyPressed)
-    )
-
-    private lazy var saveGeminiButton = NSButton(
-        title: "Save Gemini Settings",
-        target: self,
-        action: #selector(saveGeminiSettingsPressed)
-    )
-
-    private lazy var geminiRow: NSStackView = {
-        geminiProjectField.placeholderString = "GCP project id"
-        geminiLocationField.placeholderString = "location"
-        geminiModelField.placeholderString = "model"
-
-        let label = NSTextField(labelWithString: "Gemini (Vertex):")
-        let row = NSStackView(views: [label, geminiProjectField, geminiLocationField, geminiModelField, saveGeminiButton])
-        row.orientation = .horizontal
-        row.spacing = 10
-        row.alignment = .centerY
-        NSLayoutConstraint.activate([
-            geminiProjectField.widthAnchor.constraint(greaterThanOrEqualToConstant: 140),
-            geminiLocationField.widthAnchor.constraint(greaterThanOrEqualToConstant: 100),
-            geminiModelField.widthAnchor.constraint(greaterThanOrEqualToConstant: 130),
-        ])
-        return row
+    private lazy var saveButton = button("Save API Key", "save-settings", #selector(savePressed))
+    private lazy var testButton = button("Test", "test-connection", #selector(testPressed))
+    private lazy var microphoneButton = button("Grant", "request-microphone", #selector(microphonePressed))
+    private lazy var accessibilityButton = button("Grant", "request-accessibility", #selector(accessibilityPressed))
+    private lazy var inputButton = button("Grant", "request-input-monitoring", #selector(inputPressed))
+    private lazy var retryLoginButton = button("Retry", "retry-login", #selector(retryLoginPressed))
+    private lazy var loginSwitch: NSButton = {
+        let control = NSButton(checkboxWithTitle: "Start Echo at login", target: self, action: #selector(loginPressed))
+        identify(control, "login-enabled", "Desired start at login preference")
+        control.allowsMixedState = false
+        return control
     }()
+    private lazy var advancedButton: NSButton = {
+        let control = NSButton(checkboxWithTitle: "Advanced diagnostics", target: self, action: #selector(advancedPressed))
+        identify(control, "advanced-disclosure", "Advanced diagnostics")
+        return control
+    }()
+    private lazy var openAIRow = vertical([
+        label("API key", secondary: true), apiKeyField,
+    ], alignment: .centerX)
+    private lazy var geminiRows = vertical([
+        fieldRow("Project", projectField), fieldRow("Location", locationField), fieldRow("Model", modelField),
+    ])
+    private lazy var advancedContent = vertical([
+        horizontal([
+            button("Refresh Status", "refresh-status", #selector(refreshPressed)),
+            button("Run Diagnostics", "run-diagnostics", #selector(diagnosticsPressed)),
+        ]),
+        horizontal([
+            button("Run Output Test", "run-output-test", #selector(outputPressed)),
+            button("Open Privacy Settings", "open-privacy-settings", #selector(privacyPressed)),
+        ]),
+        diagnosticsLabel,
+    ])
 
     init() {
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 700, height: 480),
+            contentRect: NSRect(x: 0, y: 0, width: 700, height: 860),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered,
             defer: false
         )
         window.title = "Echo"
-        window.center()
+        window.isReleasedWhenClosed = false
+        window.contentMinSize = NSSize(width: 640, height: 560)
         super.init(window: window)
         window.delegate = self
         setupUI()
     }
 
     @available(*, unavailable)
-    required init?(coder: NSCoder) {
-        return nil
-    }
+    required init?(coder: NSCoder) { nil }
 
-    /// Backs the Edit menu's Undo/Redo items, which are otherwise disabled
-    /// because nothing else vends an undo manager for this window.
-    func windowWillReturnUndoManager(_ window: NSWindow) -> UndoManager? {
-        editUndoManager
-    }
+    func windowWillReturnUndoManager(_ window: NSWindow) -> UndoManager? { editUndoManager }
 
-    func setAPIKey(_ apiKey: String) {
-        apiKeyField.stringValue = apiKey
-    }
-
-    func setGeminiSettings(project: String, location: String, model: String) {
-        geminiProjectField.stringValue = project
-        geminiLocationField.stringValue = location
-        geminiModelField.stringValue = model
-    }
-
-    func setProvider(_ provider: TranscriptionProvider) {
-        if let index = TranscriptionProvider.allCases.firstIndex(of: provider) {
-            providerPopUp.selectItem(at: index)
+    func render(_ state: AppState) {
+        isRendering = true
+        defer { isRendering = false }
+        let setup = state.setup
+        let draft = setup.draft
+        providerControl.selectedSegment = TranscriptionProvider.allCases.firstIndex(of: draft.provider) ?? 0
+        setText(apiKeyField, draft.apiKey)
+        setText(projectField, draft.project)
+        setText(locationField, draft.location)
+        setText(modelField, draft.model)
+        openAIRow.isHidden = draft.provider != .openai
+        geminiRows.isHidden = draft.provider != .gemini
+        saveButton.title = draft.provider == .openai ? "Save API Key" : "Save Gemini Settings"
+        testButton.isEnabled = setup.canTest
+        testButton.title = "Test"
+        connectionLabel.textColor = .secondaryLabelColor
+        if setup.isConnected, case let .connected(receipt) = setup.connection {
+            connectionLabel.stringValue = "Connected"
+            connectionLabel.textColor = .systemGreen
+            connectionDetail.stringValue = "API checked · \(receipt.testedAt.formatted(date: .abbreviated, time: .shortened))\n\(receipt.provider.displayName) · \(receipt.model). This check does not verify audio, billing or cursor insertion."
+        } else if setup.isDirty {
+            connectionLabel.stringValue = "Not tested"
+            connectionDetail.stringValue = "Save changes to test."
+        } else {
+            switch setup.connection {
+            case .testing:
+                connectionLabel.stringValue = "Testing…"
+                connectionDetail.stringValue = "Checking the saved provider settings. No audio is sent."
+                testButton.title = "Testing…"
+            case let .failed(failure):
+                connectionLabel.stringValue = "Check failed"
+                connectionLabel.textColor = .systemOrange
+                connectionDetail.stringValue = failure.message
+                testButton.title = "Retry Test"
+            case .untested, .connected:
+                connectionLabel.stringValue = "Not tested"
+                connectionDetail.stringValue = setup.canTest
+                    ? "Test the saved settings to check this provider's API."
+                    : "Test unavailable — save valid settings and check the selected model or endpoint."
+            }
         }
-        updateProviderVisibility(for: provider)
-    }
-
-    func update(permissionText: String, runtimeText: String) {
-        permissionLabel.stringValue = permissionText
-        runtimeLabel.stringValue = runtimeText
-    }
-
-    func updateDiagnostics(_ text: String) {
-        diagnosticsLabel.stringValue = text
-    }
-
-    @objc private func saveAPIKeyPressed() {
-        onSaveAPIKey?(apiKeyField.stringValue)
-    }
-
-    @objc private func saveGeminiSettingsPressed() {
-        onSaveGeminiSettings?(
-            geminiProjectField.stringValue,
-            geminiLocationField.stringValue,
-            geminiModelField.stringValue
-        )
-    }
-
-    @objc private func requestMicrophonePressed() {
-        onRequestMicrophone?()
-    }
-
-    @objc private func requestAccessibilityPressed() {
-        onRequestAccessibility?()
-    }
-
-    @objc private func requestInputMonitoringPressed() {
-        onRequestInputMonitoring?()
-    }
-
-    @objc private func refreshPressed() {
-        onRefreshStatus?()
-    }
-
-    @objc private func runDiagnosticsPressed() {
-        onRunDiagnostics?()
-    }
-
-    @objc private func runOutputTestPressed() {
-        onRunOutputTest?()
-    }
-
-    @objc private func openPrivacySettingsPressed() {
-        let settingsURL = URL(fileURLWithPath: "/System/Applications/System Settings.app")
-        NSWorkspace.shared.open(settingsURL)
-    }
-
-    @objc private func openServicesSettingsPressed() {
-        onOpenServicesSettings?()
-    }
-
-    @objc private func providerChanged() {
-        let index = providerPopUp.indexOfSelectedItem
-        let providers = TranscriptionProvider.allCases
-        guard providers.indices.contains(index) else {
-            return
+        switch setup.saveFailure {
+        case .invalidExistingConfig: saveDetail.stringValue = "Couldn't save — the existing configuration is unreadable. It was not replaced."
+        case .invalidProviderSettings: saveDetail.stringValue = "Couldn't save — enter an API key or Gemini project for the selected provider."
+        case .writeFailed: saveDetail.stringValue = "Couldn't save settings. Check configuration file access, then retry."
+        case nil: saveDetail.stringValue = ""
         }
-        updateProviderVisibility(for: providers[index])
-        onSelectProvider?(providers[index])
+        saveDetail.isHidden = setup.saveFailure == nil
+
+        let readiness = state.setupReadiness
+        bannerLabel.stringValue = readiness.guidance
+        bannerLabel.superview?.layer?.backgroundColor = (readiness.isSetupComplete
+            ? NSColor.systemGreen.withAlphaComponent(0.13) : NSColor.systemOrange.withAlphaComponent(0.16)).cgColor
+        readyHint.stringValue = readiness.isSetupComplete ? readiness.guidance
+            : "Complete the setup checks above, then hold right Option to dictate. Release to transcribe and insert."
+        microphoneStatus.stringValue = state.microphonePermission.isGranted ? "Granted" : state.microphonePermission.displayText.capitalized
+        microphoneStatus.textColor = state.microphonePermission.isGranted ? .systemGreen : .secondaryLabelColor
+        microphoneButton.isHidden = state.microphonePermission.isGranted
+        switch state.microphonePermission {
+        case .granted: microphoneDetail.stringValue = "Microphone access is granted."
+        case .notRequested: microphoneDetail.stringValue = "Allow microphone access to record dictation."
+        case .denied: microphoneDetail.stringValue = "Enable Echo in Privacy & Security → Microphone, then refresh."
+        case .restricted: microphoneDetail.stringValue = "Microphone access is restricted by system policy."
+        case .unknown: microphoneDetail.stringValue = "Microphone status is unknown. Refresh or check Privacy Settings."
+        }
+        let keyboardGranted = !readiness.blockers.contains(.keyboardOutput)
+        accessibilityStatus.stringValue = keyboardGranted ? "Granted" : "Needs action"
+        accessibilityStatus.textColor = keyboardGranted ? .systemGreen : .secondaryLabelColor
+        accessibilityButton.isHidden = keyboardGranted
+        if keyboardGranted {
+            accessibilityDetail.stringValue = "Accessibility and PostEvent access granted for cursor insertion."
+        } else if state.accessibilityTrusted {
+            accessibilityDetail.stringValue = "Accessibility is granted, but PostEvent access is missing. Enable Echo in Accessibility, then relaunch. Clipboard-only output may still be available."
+        } else {
+            accessibilityDetail.stringValue = "Grant Accessibility for cursor insertion. PostEvent access: \(state.postEventAccess ? "granted" : "missing"). Enable Echo in Accessibility, then relaunch."
+        }
+        inputStatus.stringValue = state.listenEventAccess ? "Granted" : "Needs action"
+        inputStatus.textColor = state.listenEventAccess ? .systemGreen : .secondaryLabelColor
+        inputButton.isHidden = state.listenEventAccess
+        inputDetail.stringValue = state.listenEventAccess ? "Input Monitoring access is granted."
+            : "Enable Echo in Input Monitoring, then relaunch. The polling fallback may still work, with slower release detection."
+        if readiness.isChecking {
+            hotkeyDetail.stringValue = "Checking hotkey availability…"
+        } else if readiness.blockers.contains(.hotkey) {
+            hotkeyDetail.stringValue = "Hotkey unavailable — save valid settings, grant Microphone, then refresh. Check Input Monitoring and relaunch if needed."
+        } else {
+            hotkeyDetail.stringValue = "Hotkey active · backend: \(state.hotkeyBackendDescription). Setup checks and runtime fallback availability are separate."
+        }
+        renderLogin(state.login)
+        advancedButton.state = state.advancedIsExpanded ? .on : .off
+        advancedContent.isHidden = !state.advancedIsExpanded
+        runtimeLabel.stringValue = state.dictationStatus ?? state.runtimeText
+        diagnosticsLabel.stringValue = "\(state.diagnosticsText)\nDefault diagnostics log: ~/logs/echo_diagnostics.log\nBackend: \(state.hotkeyBackendDescription) · down/up: \(state.hotkeyDownCount)/\(state.hotkeyUpCount)\nPostEvent: \(state.postEventAccess ? "granted" : "missing") · Input Monitoring: \(state.listenEventAccess ? "granted" : "missing")\n\(state.permissionText)"
+        window?.contentView?.layoutSubtreeIfNeeded()
     }
 
-    /// The window shows only the selected provider's fields: the OpenAI API
-    /// key box for OpenAI, the Vertex fields for Gemini.
-    private func updateProviderVisibility(for provider: TranscriptionProvider) {
-        let isOpenAI = provider == .openai
-        apiKeyField.isHidden = !isOpenAI
-        saveAPIKeyButton.isHidden = !isOpenAI
-        geminiRow.isHidden = isOpenAI
+    private func renderLogin(_ login: LoginPolicy) {
+        loginSwitch.state = (login.desired ?? true) ? .on : .off
+        let observed: String
+        loginStatus.textColor = .secondaryLabelColor
+        switch login.observed?.status {
+        case .enabled:
+            observed = "On"
+            if login.pending == nil && login.failure == nil { loginStatus.textColor = .systemGreen }
+        case .disabled: observed = "Off"
+        case .requiresApproval: observed = "Needs approval"
+        case .unavailable: observed = "Unavailable"
+        case nil: observed = "Not yet observed"
+        }
+        loginStatus.stringValue = observed
+        var details = ["Actual system status: \(observed)."]
+        if let desired = login.desired { details.append("Requested: \(desired ? "On" : "Off").") }
+        else { details.append("Defaults on after setup is complete; choose Off anytime.") }
+        if let pending = login.pending {
+            switch pending {
+            case .saving: details.append("Saving preference…")
+            case .reconciling: details.append("Updating login registration…")
+            }
+        } else if login.query != nil || login.isLoadingPreference { details.append("Checking…") }
+        if case let .unavailable(reason) = login.observed?.status { details.append(reason) }
+        if login.observed?.status == .requiresApproval { details.append("Approve Echo in System Settings → General → Login Items, then Retry.") }
+        if let failure = login.failure {
+            let action: String
+            switch failure.operation {
+            case .enable: action = "enable"
+            case .disable: action = "disable"
+            case .loadPreference: action = "load preference"
+            case .persistPreference: action = "save preference"
+            case .refresh: action = "check status"
+            }
+            details.append("Couldn't \(action) — \(failure.reason)")
+        }
+        loginDetail.stringValue = details.joined(separator: " ")
+        retryLoginButton.isHidden = login.failure == nil && login.observed?.status != .requiresApproval
+        retryLoginButton.isEnabled = login.pending == nil && !login.isLoadingPreference
+    }
+
+    func controlTextDidChange(_ notification: Notification) {
+        guard !isRendering else { return }
+        var draft = SetupDraft()
+        let index = providerControl.selectedSegment
+        guard TranscriptionProvider.allCases.indices.contains(index) else { return }
+        draft.provider = TranscriptionProvider.allCases[index]
+        draft.apiKey = apiKeyField.stringValue
+        draft.project = projectField.stringValue
+        draft.location = locationField.stringValue
+        draft.model = modelField.stringValue
+        onDraftEdited?(draft)
+    }
+
+    @objc private func savePressed() { onSaveSettings?() }
+    @objc private func testPressed() { onTestConnection?() }
+    @objc private func microphonePressed() { onRequestMicrophone?() }
+    @objc private func accessibilityPressed() { onRequestAccessibility?() }
+    @objc private func inputPressed() { onRequestInputMonitoring?() }
+    @objc private func refreshPressed() { onRefreshStatus?() }
+    @objc private func diagnosticsPressed() { onRunDiagnostics?() }
+    @objc private func outputPressed() { onRunOutputTest?() }
+    @objc private func privacyPressed() { onOpenPrivacySettings?() }
+    @objc private func retryLoginPressed() { onRetryLogin?() }
+    @objc private func loginPressed() { onLoginEnabled?(loginSwitch.state == .on) }
+    @objc private func advancedPressed() { onAdvancedChanged?(advancedButton.state == .on) }
+    @objc private func providerPressed() {
+        let index = providerControl.selectedSegment
+        guard TranscriptionProvider.allCases.indices.contains(index) else { return }
+        onSelectProvider?(TranscriptionProvider.allCases[index])
     }
 
     private func setupUI() {
-        guard let contentView = window?.contentView else {
-            return
-        }
-
-        let titleLabel = NSTextField(labelWithString: "Echo")
-        titleLabel.font = NSFont.systemFont(ofSize: 30, weight: .semibold)
-
-        let subtitleLabel = NSTextField(labelWithString: "Hold right option to record. Release to transcribe and paste.")
-        subtitleLabel.textColor = .secondaryLabelColor
-        subtitleLabel.maximumNumberOfLines = 2
-
-        apiKeyField.placeholderString = "Paste OpenAI API key"
-        // Cap the box width so a long pasted key cannot stretch it.
-        apiKeyField.widthAnchor.constraint(equalToConstant: 460).isActive = true
-
-        let providerLabel = NSTextField(labelWithString: "Transcription provider:")
-        providerPopUp.removeAllItems()
-        providerPopUp.addItems(withTitles: TranscriptionProvider.allCases.map(\.displayName))
-        providerPopUp.target = self
-        providerPopUp.action = #selector(providerChanged)
-        let providerRow = NSStackView(views: [providerLabel, providerPopUp])
-        providerRow.orientation = .horizontal
-        providerRow.spacing = 10
-        providerRow.alignment = .centerY
-
-        let micButton = NSButton(title: "Request Microphone", target: self, action: #selector(requestMicrophonePressed))
-        let accessibilityButton = NSButton(title: "Request Accessibility", target: self, action: #selector(requestAccessibilityPressed))
-        let inputMonitoringButton = NSButton(title: "Request Input Monitoring", target: self, action: #selector(requestInputMonitoringPressed))
-        let openSettingsButton = NSButton(title: "Open Privacy Settings", target: self, action: #selector(openPrivacySettingsPressed))
-        let servicesSettingsButton = NSButton(title: "Open Services Settings", target: self, action: #selector(openServicesSettingsPressed))
-        let refreshButton = NSButton(title: "Refresh Status", target: self, action: #selector(refreshPressed))
-        let diagnosticsButton = NSButton(title: "Run Diagnostics", target: self, action: #selector(runDiagnosticsPressed))
-        let outputTestButton = NSButton(title: "Run Output Test", target: self, action: #selector(runOutputTestPressed))
-
-        let firstRow = NSStackView(views: [saveAPIKeyButton, refreshButton, diagnosticsButton, outputTestButton])
-        firstRow.orientation = .horizontal
-        firstRow.spacing = 10
-        firstRow.alignment = .centerY
-
-        let secondRow = NSStackView(views: [micButton, accessibilityButton, inputMonitoringButton, openSettingsButton])
-        secondRow.orientation = .horizontal
-        secondRow.spacing = 10
-        secondRow.alignment = .centerY
-
-        // Speak with Echo is a macOS Service; it only shows in the right-click
-        // Services menu once enabled under Keyboard Shortcuts > Services.
-        let servicesRow = NSStackView(views: [servicesSettingsButton])
-        servicesRow.orientation = .horizontal
-        servicesRow.spacing = 10
-        servicesRow.alignment = .centerY
-
-        permissionLabel.maximumNumberOfLines = 3
-        permissionLabel.lineBreakMode = .byWordWrapping
-        runtimeLabel.maximumNumberOfLines = 3
-        runtimeLabel.lineBreakMode = .byWordWrapping
-        diagnosticsLabel.maximumNumberOfLines = 6
-        diagnosticsLabel.lineBreakMode = .byWordWrapping
-        diagnosticsLabel.textColor = .secondaryLabelColor
-
-        let stack = NSStackView(views: [
-            titleLabel,
-            subtitleLabel,
-            providerRow,
-            apiKeyField,
-            geminiRow,
-            firstRow,
-            secondRow,
-            servicesRow,
-            permissionLabel,
-            runtimeLabel,
-            diagnosticsLabel,
-        ])
-        stack.orientation = .vertical
-        stack.spacing = 12
-        stack.translatesAutoresizingMaskIntoConstraints = false
-
-        contentView.addSubview(stack)
-
+        guard let content = window?.contentView else { return }
+        content.identifier = NSUserInterfaceItemIdentifier("setup-page")
+        let scroll = NSScrollView()
+        scroll.identifier = NSUserInterfaceItemIdentifier("setup-scroll")
+        scroll.hasVerticalScroller = true
+        scroll.drawsBackground = false
+        scroll.translatesAutoresizingMaskIntoConstraints = false
+        content.addSubview(scroll)
         NSLayoutConstraint.activate([
-            stack.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 20),
-            stack.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -20),
-            stack.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 20),
+            scroll.leadingAnchor.constraint(equalTo: content.leadingAnchor),
+            scroll.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+            scroll.topAnchor.constraint(equalTo: content.topAnchor),
+            scroll.bottomAnchor.constraint(equalTo: content.bottomAnchor),
         ])
+        let document = SetupDocumentView()
+        document.translatesAutoresizingMaskIntoConstraints = false
+        scroll.documentView = document
+        document.widthAnchor.constraint(equalTo: scroll.contentView.widthAnchor).isActive = true
 
-        // Default popup selection is the first item; the app delegate corrects
-        // this from the persisted config before the window is shown.
-        updateProviderVisibility(for: .openai)
+        let title = label("Echo")
+        title.font = .systemFont(ofSize: 32, weight: .bold)
+        title.alignment = .center
+        identify(title, "setup-title", "Echo")
+        let subtitle = label("Hold right Option to dictate. Release to transcribe and insert.", secondary: true)
+        subtitle.alignment = .center
+        identify(subtitle, "setup-subtitle", "Right Option dictation guidance")
+        for field in [bannerLabel, connectionDetail, saveDetail, microphoneDetail, accessibilityDetail,
+                      inputDetail, hotkeyDetail, loginDetail, diagnosticsLabel] {
+            field.preferredMaxLayoutWidth = 528
+            field.maximumNumberOfLines = 0
+            field.lineBreakMode = .byWordWrapping
+        }
+        readyHint.preferredMaxLayoutWidth = 560
+        runtimeLabel.preferredMaxLayoutWidth = 560
+        identify(bannerLabel, "readiness-banner", "Setup readiness")
+        bannerLabel.font = .systemFont(ofSize: 15, weight: .medium)
+        let banner = inset(bannerLabel, id: "readiness-card", color: .systemOrange.withAlphaComponent(0.16))
+
+        providerControl.segmentCount = TranscriptionProvider.allCases.count
+        for (index, provider) in TranscriptionProvider.allCases.enumerated() {
+            providerControl.setLabel(provider.displayName, forSegment: index)
+        }
+        providerControl.trackingMode = .selectOne
+        providerControl.segmentDistribution = .fillEqually
+        providerControl.target = self
+        providerControl.action = #selector(providerPressed)
+        identify(providerControl, "provider-selector", "Transcription provider")
+        configureField(apiKeyField, "openai-api-key", "OpenAI API key", placeholder: "Paste OpenAI API key")
+        apiKeyField.widthAnchor.constraint(equalToConstant: 460).isActive = true
+        configureField(projectField, "gemini-project", "Gemini project", placeholder: "GCP project id")
+        configureField(locationField, "gemini-location", "Gemini location", placeholder: AppConfig.defaultGeminiLocation)
+        configureField(modelField, "gemini-model", "Gemini model", placeholder: AppConfig.defaultGeminiModel)
+        identify(connectionLabel, "connection-status", "Provider connection status")
+        identify(connectionDetail, "connection-detail", "API check details")
+        identify(saveDetail, "save-error", "Settings save error")
+        saveDetail.textColor = .systemOrange
+        let engine = card("AI engine", "engine-card", [
+            horizontal([label("Speech-to-text backend", secondary: true), spacer(), connectionLabel]),
+            providerControl, openAIRow, geminiRows,
+            horizontal([saveButton, spacer(), testButton]), connectionDetail, saveDetail,
+        ])
+        let microphone = card("Microphone", "microphone-card", [
+            horizontal([label("Microphone"), spacer(), microphoneStatus, microphoneButton]), microphoneDetail,
+        ])
+        let keyboard = card("Keyboard access", "keyboard-card", [
+            horizontal([label("Accessibility"), spacer(), accessibilityStatus, accessibilityButton]),
+            accessibilityDetail, separator(),
+            horizontal([label("Input Monitoring"), spacer(), inputStatus, inputButton]), inputDetail,
+            separator(), hotkeyDetail,
+        ])
+        identify(microphoneStatus, "microphone-status", "Microphone permission")
+        identify(microphoneDetail, "microphone-detail", "Microphone guidance")
+        identify(accessibilityStatus, "accessibility-status", "Keyboard output permission")
+        identify(accessibilityDetail, "accessibility-detail", "Accessibility and PostEvent guidance")
+        identify(inputStatus, "input-monitoring-status", "Input Monitoring permission")
+        identify(inputDetail, "input-monitoring-detail", "Input Monitoring guidance")
+        identify(hotkeyDetail, "hotkey-status", "Hotkey availability")
+        identify(loginStatus, "login-status", "Observed login status")
+        identify(loginDetail, "login-detail", "Login preference and system status")
+        let login = card("Launch at login", "login-card", [
+            horizontal([loginSwitch, spacer(), loginStatus, retryLoginButton]), loginDetail,
+        ])
+        identify(readyHint, "ready-hint", "Right Option dictation instruction")
+        readyHint.alignment = .center
+        readyHint.isSelectable = false
+        readyHint.target = nil
+        readyHint.action = nil
+        identify(runtimeLabel, "runtime-feedback", "Latest dictation outcome")
+        identify(advancedContent, "advanced-content", "Advanced diagnostics tools")
+        identify(diagnosticsLabel, "diagnostics-detail", "Diagnostics and backend information")
+        advancedContent.isHidden = true
+        saveDetail.isHidden = true
+        let column = vertical([
+            title, subtitle, banner, engine, microphone, keyboard, login,
+            readyHint, runtimeLabel, advancedButton, advancedContent,
+        ], spacing: 18)
+        identify(column, "setup-column", "Grouped setup")
+        column.translatesAutoresizingMaskIntoConstraints = false
+        document.addSubview(column)
+        NSLayoutConstraint.activate([
+            column.widthAnchor.constraint(equalToConstant: 560),
+            column.centerXAnchor.constraint(equalTo: document.centerXAnchor),
+            column.topAnchor.constraint(equalTo: document.topAnchor, constant: 28),
+            column.bottomAnchor.constraint(equalTo: document.bottomAnchor, constant: -28),
+        ])
     }
+
+    private func configureField(_ field: NSTextField, _ id: String, _ name: String, placeholder: String) {
+        identify(field, id, name)
+        field.placeholderString = placeholder
+        field.delegate = self
+        field.isEditable = true
+        field.isSelectable = true
+        field.usesSingleLineMode = true
+        field.lineBreakMode = .byClipping
+        field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        field.setContentHuggingPriority(.defaultLow, for: .horizontal)
+    }
+
+    private func setText(_ field: NSTextField, _ value: String) {
+        if field.stringValue != value { field.stringValue = value }
+    }
+
+    private func identify(_ view: NSView, _ id: String, _ name: String) {
+        view.identifier = NSUserInterfaceItemIdentifier(id)
+        view.setAccessibilityLabel(name)
+    }
+
+    private func label(_ text: String, secondary: Bool = false) -> NSTextField {
+        let field = NSTextField(wrappingLabelWithString: text)
+        field.textColor = secondary ? .secondaryLabelColor : .labelColor
+        field.maximumNumberOfLines = 0
+        field.lineBreakMode = .byWordWrapping
+        return field
+    }
+
+    private func button(_ title: String, _ id: String, _ action: Selector) -> NSButton {
+        let button = NSButton(title: title, target: self, action: action)
+        button.bezelStyle = .rounded
+        identify(button, id, title)
+        return button
+    }
+
+    private func vertical(_ views: [NSView], alignment: NSLayoutConstraint.Attribute = .leading, spacing: CGFloat = 10) -> NSStackView {
+        let stack = NSStackView(views: views)
+        stack.orientation = .vertical
+        stack.alignment = alignment
+        stack.spacing = spacing
+        if alignment == .leading {
+            for view in views {
+                view.translatesAutoresizingMaskIntoConstraints = false
+                view.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
+            }
+        }
+        return stack
+    }
+
+    private func horizontal(_ views: [NSView]) -> NSStackView {
+        let stack = NSStackView(views: views)
+        stack.orientation = .horizontal
+        stack.alignment = .centerY
+        stack.spacing = 10
+        return stack
+    }
+
+    private func spacer() -> NSView {
+        let view = NSView()
+        view.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        return view
+    }
+
+    private func separator() -> NSView {
+        let line = NSBox()
+        line.boxType = .separator
+        return line
+    }
+
+    private func fieldRow(_ title: String, _ field: NSTextField) -> NSView {
+        let title = label(title, secondary: true)
+        title.widthAnchor.constraint(equalToConstant: 70).isActive = true
+        return horizontal([title, field])
+    }
+
+    private func card(_ title: String, _ id: String, _ views: [NSView]) -> NSView {
+        let heading = label(title)
+        heading.font = .systemFont(ofSize: 17, weight: .semibold)
+        return inset(vertical([heading] + views), id: id, color: .controlBackgroundColor)
+    }
+
+    private func inset(_ view: NSView, id: String, color: NSColor) -> NSView {
+        let container = NSView()
+        identify(container, id, id.replacingOccurrences(of: "-", with: " "))
+        container.wantsLayer = true
+        container.layer?.backgroundColor = color.cgColor
+        container.layer?.cornerRadius = 12
+        container.layer?.borderWidth = 1
+        container.layer?.borderColor = NSColor.separatorColor.cgColor
+        view.translatesAutoresizingMaskIntoConstraints = false
+        container.addSubview(view)
+        NSLayoutConstraint.activate([
+            view.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 16),
+            view.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -16),
+            view.topAnchor.constraint(equalTo: container.topAnchor, constant: 14),
+            view.bottomAnchor.constraint(equalTo: container.bottomAnchor, constant: -14),
+        ])
+        return container
+    }
+}
+
+private final class SetupDocumentView: NSView {
+    override var isFlipped: Bool { true }
 }

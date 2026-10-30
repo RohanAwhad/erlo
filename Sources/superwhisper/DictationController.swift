@@ -357,7 +357,7 @@ actor DictationController {
     }
 
     func handleKeyDown() {
-        guard !isRetired else { return }
+        guard !isRetired, !Task.isCancelled else { return }
         switch DictationBehavior.keyDownDecision(for: state.phase) {
         case .busy:
             onStatus("Status: busy - waiting for previous transcription")
@@ -379,7 +379,7 @@ actor DictationController {
     }
 
     func handleKeyUp() async {
-        guard !isRetired else { return }
+        guard !isRetired, !Task.isCancelled else { return }
         guard state.phase == .recording else {
             if state.phase == .idle {
                 onStatus("Status: hold right option to record")
@@ -426,7 +426,7 @@ actor DictationController {
             let result = await dependencies.transcribe(audioURL)
             // An in-flight consumer owns the file until it returns, even after shutdown.
             dependencies.removeFile(audioURL)
-            guard !isRetired, sessionID == transcribingSession else { return }
+            guard !isRetired, !Task.isCancelled, sessionID == transcribingSession else { return }
 
             let outcome: DictationOutcome
             switch result {

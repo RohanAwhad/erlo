@@ -1,0 +1,46 @@
+{"cwd": "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page", "argv": ["swift", "test", "--filter", "EchoTests.MainPageViewTests"], "environment_names": ["AI_OBSIDIAN_VAULT_PATH", "ANDROID_HOME", "ANTHROPIC_MODEL", "ANTHROPIC_SMALL_FAST_MODEL", "ANTHROPIC_VERTEX_PROJECT_ID", "BUN_INSTALL", "CLAUDE_CODE_DISABLE_ADAPTIVE_THINKING", "CLAUDE_CODE_USE_VERTEX", "CLOUD_ML_REGION", "COMMAND_MODE", "DSH_HOME", "DSH_PROFILE", "DSH_PROFILE_DIR", "DSH_SESSION_ID", "DSH_SHELL", "DSH_WEB_URL", "ECHO_TEST_ROOT", "ELECTRON_RUN_AS_NODE", "FPATH", "GIT_PAGER", "GOOGLE_CLOUD_PROJECT", "GOOGLE_VERTEX_LOCATION", "HOME", "HOMEBREW_CELLAR", "HOMEBREW_NO_AUTO_UPDATE", "HOMEBREW_PREFIX", "HOMEBREW_REPOSITORY", "INFOPATH", "JAVA_HOME", "JIRA_EMAIL", "LANG", "LOGNAME", "MallocNanoZone", "NO_COLOR", "NVM_DIR", "OPENCODE_SMALL_FAST_MODEL", "OSLogRateLimit", "PAGER", "PATH", "PHONEMIZER_ESPEAK_LIBRARY", "PWD", "ROHAN_OBSIDIAN_VAULT_PATH", "SHELL", "SHLVL", "SSH_AUTH_SOCK", "TERM", "TMPDIR", "USER", "UTILS_DIR", "VAULT_ADDR", "VERTEX_LOCATION", "VIPSHOME", "VPN_USERNAME", "WANDB_BASE_URL", "XPC_FLAGS", "XPC_SERVICE_NAME", "_", "__CFBundleIdentifier", "__CF_USER_TEXT_ENCODING"], "fixture_root": "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-builder/coordinator/r1/fixtures"}
+Building for debugging...
+[0/4] Write swift-version--58304C5D6DBC2206.txt
+Build complete! (0.10s)
+Test Suite 'Selected tests' started at 2026-10-30 01:20:35.694.
+Test Suite 'EchoPackageTests.xctest' started at 2026-10-30 01:20:35.696.
+Test Suite 'MainPageViewTests' started at 2026-10-30 01:20:35.696.
+Test Case '-[EchoTests.MainPageViewTests testConnectionAndSaveFailuresAreVisibleWithoutSecretCopy]' started.
+Test Case '-[EchoTests.MainPageViewTests testConnectionAndSaveFailuresAreVisibleWithoutSecretCopy]' passed (0.360 seconds).
+Test Case '-[EchoTests.MainPageViewTests testConnectionRenderingRequiresMatchingReceiptAndQualifiesAPICheck]' started.
+Test Case '-[EchoTests.MainPageViewTests testConnectionRenderingRequiresMatchingReceiptAndQualifiesAPICheck]' passed (0.087 seconds).
+Test Case '-[EchoTests.MainPageViewTests testConstructorBuildsRetainedSetupWithoutPresentingAWindow]' started.
+Test Case '-[EchoTests.MainPageViewTests testConstructorBuildsRetainedSetupWithoutPresentingAWindow]' passed (0.026 seconds).
+Test Case '-[EchoTests.MainPageViewTests testHUDRetirementAndFailedStartNeverShowAndElapsedIsBounded]' started.
+Test Case '-[EchoTests.MainPageViewTests testHUDRetirementAndFailedStartNeverShowAndElapsedIsBounded]' passed (0.010 seconds).
+Test Case '-[EchoTests.MainPageViewTests testHUDUsesNativeNonactivatingPanelAndInjectedPresentationOnly]' started.
+Test Case '-[EchoTests.MainPageViewTests testHUDUsesNativeNonactivatingPanelAndInjectedPresentationOnly]' passed (0.003 seconds).
+Test Case '-[EchoTests.MainPageViewTests testLoginDesiredObservedPendingApprovalFailuresAndRetryStayDistinct]' started.
+/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/Tests/EchoTests/MainPageViewTests.swift:256: error: -[EchoTests.MainPageViewTests testLoginDesiredObservedPendingApprovalFailuresAndRetryStayDistinct] : XCTAssertEqual failed: ("[false]") is not equal to ("[true]")
+Test Case '-[EchoTests.MainPageViewTests testLoginDesiredObservedPendingApprovalFailuresAndRetryStayDistinct]' failed (0.271 seconds).
+Test Case '-[EchoTests.MainPageViewTests testLongKeyAndDynamicCopyStayInsideScrollableMinimumLayout]' started.
+Test Case '-[EchoTests.MainPageViewTests testLongKeyAndDynamicCopyStayInsideScrollableMinimumLayout]' passed (0.092 seconds).
+Test Case '-[EchoTests.MainPageViewTests testNativeFieldDelegateAndProviderSaveTestControlsDispatchTypedActions]' started.
+Test Case '-[EchoTests.MainPageViewTests testNativeFieldDelegateAndProviderSaveTestControlsDispatchTypedActions]' passed (0.067 seconds).
+Test Case '-[EchoTests.MainPageViewTests testPermissionAndAdvancedActionsAreExplicitAndDisclosureHasNoIO]' started.
+Test Case '-[EchoTests.MainPageViewTests testPermissionAndAdvancedActionsAreExplicitAndDisclosureHasNoIO]' passed (0.080 seconds).
+Test Case '-[EchoTests.MainPageViewTests testPermissionBranchesAndAllReadinessCountsUseActualState]' started.
+Test Case '-[EchoTests.MainPageViewTests testPermissionBranchesAndAllReadinessCountsUseActualState]' passed (0.100 seconds).
+Test Case '-[EchoTests.MainPageViewTests testReadyHintIsNonActionable]' started.
+Test Case '-[EchoTests.MainPageViewTests testReadyHintIsNonActionable]' passed (0.079 seconds).
+Test Case '-[EchoTests.MainPageViewTests testRenderIsReadOnlyAndProviderFieldsRetainBothDrafts]' started.
+Test Case '-[EchoTests.MainPageViewTests testRenderIsReadOnlyAndProviderFieldsRetainBothDrafts]' passed (0.079 seconds).
+Test Case '-[EchoTests.MainPageViewTests testTypedRuntimeOutcomeDoesNotReplaceSetupOrLoseClipboardFailureDistinction]' started.
+Test Case '-[EchoTests.MainPageViewTests testTypedRuntimeOutcomeDoesNotReplaceSetupOrLoseClipboardFailureDistinction]' passed (0.091 seconds).
+Test Suite 'MainPageViewTests' failed at 2026-10-30 01:20:37.043.
+	 Executed 13 tests, with 1 failure (0 unexpected) in 1.345 (1.346) seconds
+Test Suite 'EchoPackageTests.xctest' failed at 2026-10-30 01:20:37.043.
+	 Executed 13 tests, with 1 failure (0 unexpected) in 1.345 (1.346) seconds
+Test Suite 'Selected tests' failed at 2026-10-30 01:20:37.043.
+	 Executed 13 tests, with 1 failure (0 unexpected) in 1.345 (1.349) seconds
+◇ Test run started.
+↳ Testing Library Version: 1501
+↳ Target Platform: arm64e-apple-macos14.0
+✔ Test run with 0 tests in 0 suites passed after 0.001 seconds.
+
+EXIT_CODE=1

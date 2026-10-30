@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "id": "checkpoint.change-main-page.0014",
+  "change_id": "change.main_page",
+  "sequence": 14,
+  "phase": "implementation",
+  "status": "in_progress",
+  "summary": "M2 actual setup/HUD/delegate runtime implemented; builder232/0 after preserved checkbox failure+repair. Fresh independent consumer review now owns acceptance.",
+  "actor": "agent",
+  "created_at": "2026-10-30T05:26:01.880664Z",
+  "previous_id": "checkpoint.change-main-page.0013",
+  "repository_revision": "69638897ef2604be2dc149260a78ada82550b7ec",
+  "project_revision": 6,
+  "delta_ids": [],
+  "task_updates": [
+    {
+      "task_id": "task.main_page.consumers",
+      "status": "in_progress",
+      "evidence": []
+    }
+  ],
+  "artifacts": [
+    {
+      "kind": "report",
+      "reference": "logs/hai-build-loop/INT-009/m2-builder/coordinator/handoff.md",
+      "description": null
+    },
+    {
+      "kind": "log",
+      "reference": "logs/hai-build-loop/INT-009/m2-builder/coordinator/r2/regression.log",
+      "description": null
+    },
+    {
+      "kind": "report",
+      "reference": "logs/hai-build-loop/INT-009/quit-cleanup-resolution.md",
+      "description": null
+    }
+  ]
+}

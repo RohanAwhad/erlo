@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "id": "checkpoint.change-main-page.0016",
+  "change_id": "change.main_page",
+  "sequence": 16,
+  "phase": "review",
+  "status": "failed",
+  "summary": "M2-R1 FAIL: C001 actual Quit admission, C002 observed provider reconciliation, W001 centered heading/native stack alignment. Same builder repairs; fresh review required.",
+  "actor": "agent",
+  "created_at": "2026-10-30T05:43:41.956389Z",
+  "previous_id": "checkpoint.change-main-page.0015",
+  "repository_revision": null,
+  "project_revision": 6,
+  "delta_ids": [],
+  "task_updates": [
+    {
+      "task_id": "task.main_page.consumers",
+      "status": "in_progress",
+      "evidence": []
+    }
+  ],
+  "artifacts": [
+    {
+      "kind": "report",
+      "reference": "logs/hai-build-loop/INT-009/m2-review-r1/integration.md",
+      "description": null
+    }
+  ]
+}

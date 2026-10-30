@@ -1,0 +1,531 @@
+import AppKit
+import ApplicationServices
+import AVFoundation
+import Foundation
+
+struct MainPagePermissions {
+    let microphone: MicrophonePermission
+    let accessibility: Bool
+    let postEvents: Bool
+    let listenEvents: Bool
+}
+
+enum MainPagePermissionRequest { case microphone, accessibility, inputMonitoring }
+
+/// These are the production composition boundaries, also supplied explicitly by offline drivers.
+@MainActor
+struct MainPageDependencies {
+    let prepareConfiguration: () -> SetupDraft
+    let readSaved: () -> AppConfig?
+    let saveDraft: (SetupDraft) -> Result<AppConfig, ConfigPersistenceFailure>
+    let saveProvider: (TranscriptionProvider) -> Result<AppConfig, ConfigPersistenceFailure>
+    let authContext: () async -> UUID?
+    let validateConnection: @Sendable (ConnectionRequest) async -> Result<ConnectionReceipt, ConnectionFailure>
+    let permissions: () -> MainPagePermissions
+    let requestPermission: (MainPagePermissionRequest) async -> String?
+    let makeMonitor: (@escaping @MainActor () -> Void, @escaping @MainActor () -> Void) -> any ModifierMonitoring
+    let makeController: (AppConfig, UUID, @escaping @Sendable (DictationUpdate) -> Void) -> DictationController
+    let loadLoginPreference: () -> Result<Bool?, LoginFailure>
+    let persistLoginPreference: (Bool) -> Result<Void, LoginFailure>
+    let login: any LoginItemManaging
+    let diagnostics: () -> String
+    let outputTest: (String) -> OutputTestReport
+    let waitForOutputTest: (TimeInterval) async -> Void
+    let openPrivacySettings: () -> Void
+    let now: () -> Date
+}
+
+/// The app delegate uses this same store/effect runner; tests replace I/O, never its behavior.
+@MainActor
+final class MainPageRuntime {
+    let store: AppStore
+    private let dependencies: MainPageDependencies
+    var onRender: ((AppState) -> Void)?
+    var onSpeak: ((String) -> Void)?
+    private var monitor: (any ModifierMonitoring)?
+    private var controller: DictationController?
+    private var controllerConfig: AppConfig?
+    private var isReplacingController = false
+    private var sessionInFlight = false
+    private var releaseInFlight = false
+    private var downTask: Task<Void, Never>?
+    private var releaseTask: Task<Void, Never>?
+    private var retirementTask: Task<Void, Never>?
+    private var shutdownTask: Task<Void, Never>?
+    private var tasks: [UUID: Task<Void, Never>] = [:]
+    private var audioTasks: [UUID: Task<Void, Never>] = [:]
+    private var observationRevision: UInt64 = 0
+    private(set) var isShutdown = false
+    private var didStart = false
+
+    init(dependencies: MainPageDependencies, store: AppStore = AppStore()) {
+        self.dependencies = dependencies
+        self.store = store
+    }
+
+    var state: AppState { store.state }
+
+    func start() async {
+        guard !didStart, !isShutdown else { return }
+        didStart = true
+        let draft = dependencies.prepareConfiguration()
+        await observeSavedSettings()
+        send(.setupDraftEdited(draft))
+        send(.loginStarted)
+        await refresh()
+    }
+
+    func send(_ event: AppEvent) {
+        guard !isShutdown else { return }
+        let effects = store.send(event)
+        render()
+        apply(effects)
+    }
+
+    func edit(_ draft: SetupDraft) { send(.setupDraftEdited(draft)) }
+
+    func saveSettings() {
+        guard !isShutdown else { return }
+        observationRevision &+= 1
+        send(.providerSettingsSaved(dependencies.saveDraft(state.setup.draft)))
+        reconcileController()
+    }
+
+    func selectProvider(_ provider: TranscriptionProvider) {
+        guard !isShutdown else { return }
+        observationRevision &+= 1
+        var draft = state.setup.draft
+        draft.provider = provider
+        send(.setupDraftEdited(draft))
+        let result = dependencies.saveProvider(provider)
+        // Selection persists independently of unsaved field edits.
+        switch result {
+        case let .success(config): send(.savedSettingsObserved(config, authContext: nil))
+        case let .failure(error): send(.providerSettingsSaved(.failure(error)))
+        }
+        reconcileController()
+    }
+
+    func requestConnectionTest() {
+        if case .testing = state.setup.connection { return }
+        schedule { [weak self] in
+            guard let self else { return }
+            guard await self.observeSavedSettings() else { return }
+            self.send(.connectionTestRequested(UUID()))
+        }
+    }
+
+    func requestRefresh() {
+        schedule { [weak self] in await self?.refresh() }
+    }
+
+    func refresh() async {
+        guard !isShutdown else { return }
+        await observeSavedSettings()
+        guard !isShutdown else { return }
+        let permissions = dependencies.permissions()
+        send(.refreshEnvironment(config: state.setup.saved.flatMap { $0.isReady ? $0 : nil },
+            microphonePermission: permissions.microphone, accessibilityTrusted: permissions.accessibility,
+            postEventAccess: permissions.postEvents, listenEventAccess: permissions.listenEvents,
+            isMonitoring: monitor != nil, backendDescription: monitor?.backendDescription ?? "none",
+            runtimeOverride: state.runtimeOverride))
+        send(.loginRefreshRequested)
+        reconcileController()
+    }
+
+    @discardableResult
+    private func observeSavedSettings() async -> Bool {
+        observationRevision &+= 1
+        let revision = observationRevision
+        let initial = dependencies.readSaved()
+        var context = initial?.provider == .gemini ? await dependencies.authContext() : nil
+        var latest = dependencies.readSaved()
+        if initial?.provider != .gemini, latest?.provider == .gemini {
+            context = await dependencies.authContext()
+            latest = dependencies.readSaved()
+        }
+        guard !isShutdown, revision == observationRevision else { return false }
+        send(.savedSettingsObserved(latest, authContext: latest?.provider == .gemini ? context : nil))
+        // Retire idle ownership before Test can suspend in HTTP with newly observed settings.
+        reconcileController()
+        return true
+    }
+
+    func openPrivacySettings() {
+        guard !isShutdown else { return }
+        dependencies.openPrivacySettings()
+    }
+
+    func hotkeyDown() {
+        guard !isShutdown, let controller, !isReplacingController else { return }
+        send(.hotkeyDownObserved)
+        // Do not queue a down behind a suspended transcription: it would replay after completion.
+        guard !sessionInFlight, !state.dictation.isBusy else {
+            send(.runtimeOverrideUpdated("Status: busy - waiting for previous transcription"))
+            return
+        }
+        sessionInFlight = true
+        let generation = state.dictation.controllerGeneration
+        let taskID = UUID()
+        downTask = Task { [weak self] in
+            defer { self?.audioTasks[taskID] = nil }
+            guard let self, !self.isShutdown, !Task.isCancelled,
+                  self.state.dictation.controllerGeneration == generation else { return }
+            await controller.handleKeyDown()
+            let busy = await controller.isBusy()
+            guard !self.isShutdown, self.state.dictation.controllerGeneration == generation else { return }
+            if !busy, !self.releaseInFlight {
+                self.sessionInFlight = false
+                self.reconcileController()
+            }
+        }
+        audioTasks[taskID] = downTask
+    }
+
+    func hotkeyUp() {
+        guard !isShutdown, let controller, !isReplacingController else { return }
+        send(.hotkeyUpObserved)
+        guard sessionInFlight, !releaseInFlight else { return }
+        releaseInFlight = true
+        let down = downTask
+        let generation = state.dictation.controllerGeneration
+        let taskID = UUID()
+        releaseTask = Task { [weak self] in
+            defer { self?.audioTasks[taskID] = nil }
+            // The down must enter the actor first, even if release arrives before its Task runs.
+            await down?.value
+            guard let self, !self.isShutdown, !Task.isCancelled,
+                  self.state.dictation.controllerGeneration == generation else { return }
+            await controller.handleKeyUp()
+            guard !self.isShutdown, self.state.dictation.controllerGeneration == generation else { return }
+            self.releaseInFlight = false
+            self.sessionInFlight = false
+            self.reconcileController()
+        }
+        audioTasks[taskID] = releaseTask
+    }
+
+    private func accept(_ update: DictationUpdate) {
+        guard !isShutdown, update.controllerGeneration == state.dictation.controllerGeneration else { return }
+        send(.dictationUpdated(update))
+        reconcileController()
+    }
+
+    private func reconcileController(forceStop: Bool = false) {
+        guard !isShutdown, !isReplacingController else { return }
+        let eligible = state.config != nil && state.microphonePermission.isGranted
+        let changed = controllerConfig.map { old in state.config.map { !old.hasSameConnectionSettings(as: $0) } ?? true } ?? false
+        let needsReplacement = forceStop || changed || state.needsControllerReconfiguration
+        if !forceStop, sessionInFlight || state.dictation.isBusy { return }
+        if monitor != nil, !needsReplacement, eligible { return }
+        if monitor == nil, controller == nil, !eligible { return }
+
+        isReplacingController = true
+        if forceStop {
+            downTask?.cancel()
+            releaseTask?.cancel()
+        }
+        monitor?.stop()
+        monitor = nil
+        let retiring = controller
+        controller = nil
+        controllerConfig = nil
+        sessionInFlight = false
+        releaseInFlight = false
+        send(.monitoringUpdated(isMonitoring: false, backendDescription: "none"))
+        if eligible, !forceStop { send(.monitoringStarting) }
+        send(.dictationControllerChanged(nil))
+        retirementTask = schedule(runWhenCancelled: true) { [weak self] in
+            await retiring?.shutdown()
+            guard let self, !self.isShutdown else { return }
+            self.isReplacingController = false
+            // Re-read current state after retirement; saves during await never install an old owner.
+            guard let config = self.state.config, self.state.microphonePermission.isGranted else {
+                self.send(.monitoringUpdated(isMonitoring: false, backendDescription: "none"))
+                return
+            }
+            let generation = UUID()
+            let controller = self.dependencies.makeController(config, generation) { [weak self] update in
+                Task { @MainActor in self?.accept(update) }
+            }
+            self.controller = controller
+            self.controllerConfig = config
+            self.send(.dictationControllerChanged(generation))
+            let monitor = self.dependencies.makeMonitor({ [weak self] in self?.hotkeyDown() }, { [weak self] in self?.hotkeyUp() })
+            if monitor.start() {
+                self.monitor = monitor
+                self.send(.monitoringUpdated(isMonitoring: true, backendDescription: monitor.backendDescription))
+            } else {
+                monitor.stop()
+                self.controller = nil
+                self.controllerConfig = nil
+                self.send(.dictationControllerChanged(nil))
+                self.send(.monitoringUpdated(isMonitoring: false, backendDescription: "none"))
+                await controller.shutdown()
+            }
+        }
+    }
+
+    private func apply(_ effects: [AppEffect]) {
+        for effect in effects {
+            switch effect {
+            case .startMonitoring: reconcileController()
+            case .stopMonitoring:
+                reconcileController(forceStop: !state.microphonePermission.isGranted)
+            case let .validateConnection(request):
+                schedule { [weak self] in
+                    guard let self else { return }
+                    let result = await self.dependencies.validateConnection(request)
+                    // The metadata request may outlive external config/ADC edits. Observe *after* await.
+                    guard await self.observeSavedSettings() else {
+                        self.send(.connectionTestRetired(request.identity))
+                        return
+                    }
+                    self.send(.connectionTestCompleted(request.identity, result))
+                    self.reconcileController()
+                }
+            case let .login(effect): applyLogin(effect)
+            case .requestMicrophonePermission: requestPermission(.microphone)
+            case .requestAccessibilityPermission: requestPermission(.accessibility)
+            case .requestInputMonitoringPermission: requestPermission(.inputMonitoring)
+            case .runDiagnostics: send(.diagnosticsCompleted(dependencies.diagnostics()))
+            case .prepareOutputTest:
+                let token = "echo-output-test-\(Int(dependencies.now().timeIntervalSince1970))"
+                send(.outputTestPrepared(token: token, delaySeconds: 2.5))
+            case let .executeOutputTest(token, delay):
+                schedule { [weak self] in
+                    guard let self else { return }
+                    await self.dependencies.waitForOutputTest(delay)
+                    guard !self.isShutdown, !Task.isCancelled else { return }
+                    self.send(.outputTestCompleted(self.dependencies.outputTest(token)))
+                }
+            case let .speakSelection(text): onSpeak?(text)
+            }
+        }
+    }
+
+    private func requestPermission(_ request: MainPagePermissionRequest) {
+        schedule { [weak self] in
+            guard let self else { return }
+            let message = await self.dependencies.requestPermission(request)
+            if let message { self.send(.runtimeOverrideUpdated(message)) }
+            await self.refresh()
+        }
+    }
+
+    private func applyLogin(_ effect: LoginEffect) {
+        switch effect {
+        case .loadPreference: send(.loginPreferenceLoaded(dependencies.loadLoginPreference()))
+        case let .persistPreference(request):
+            send(.loginPreferencePersisted(request, dependencies.persistLoginPreference(request.enabled)))
+        case let .reconcile(request):
+            schedule { [weak self] in
+                guard let self else { return }
+                let result = await self.dependencies.login.setEnabled(request.enabled)
+                self.send(.loginOperationCompleted(request, result))
+            }
+        case let .query(query):
+            schedule { [weak self] in
+                guard let self else { return }
+                let result = await self.dependencies.login.status()
+                self.send(.loginRefreshCompleted(query, result))
+            }
+        }
+    }
+
+    @discardableResult
+    private func schedule(runWhenCancelled: Bool = false, _ operation: @escaping @MainActor () async -> Void) -> Task<Void, Never>? {
+        guard !isShutdown else { return nil }
+        let id = UUID()
+        let task = Task { [weak self] in
+            defer { self?.tasks[id] = nil }
+            // Cancellation doesn't by itself prevent a queued Task from entering an OS effect.
+            guard runWhenCancelled || (!Task.isCancelled && self?.isShutdown == false) else { return }
+            await operation()
+        }
+        tasks[id] = task
+        return task
+    }
+
+    private func render() { onRender?(state) }
+
+    // Waits for scheduled finite effects, not for an intentionally held hotkey session.
+    func finishEffects() async {
+        while let task = tasks.values.first { await task.value }
+    }
+
+    func finishKeyEvents() async {
+        await downTask?.value
+        await releaseTask?.value
+    }
+
+    /// Revoke admission in the native Quit callback's turn, before any queued effect can run.
+    func beginShutdown() {
+        guard !isShutdown else { return }
+        isShutdown = true
+        observationRevision &+= 1
+        tasks.values.forEach { $0.cancel() }
+        downTask?.cancel()
+        releaseTask?.cancel()
+        monitor?.stop()
+        monitor = nil
+        let retiring = controller
+        controller = nil
+        controllerConfig = nil
+        _ = store.send(.connectionTestCancelled)
+        _ = store.send(.dictationControllerChanged(nil))
+        _ = store.send(.monitoringUpdated(isMonitoring: false, backendDescription: "none"))
+        render()
+        let retirement = retirementTask
+        shutdownTask = Task { [weak self] in
+            await retiring?.shutdown()
+            await retirement?.value
+            // Owned audio files are cleaned after their dependency returns, before authorizing exit.
+            while let task = self?.audioTasks.values.first { await task.value }
+        }
+    }
+
+    func shutdown() async {
+        beginShutdown()
+        await shutdownTask?.value
+    }
+}
+
+extension MainPageDependencies {
+    static func live() -> MainPageDependencies {
+        let configURL = AppConfig.configFileURL
+        let auth = VertexTokenProvider()
+        return MainPageDependencies(
+            prepareConfiguration: {
+                ShellEnvSeed.seedIfConfigMissing()
+                let display = AppConfig.loadForDisplay(from: configURL) ?? AppConfig()
+                let scanned = ShellEnvSeed.scanValuesAtDefaultPaths()
+                var draft = SetupDraft(config: display)
+                if draft.apiKey.isEmpty { draft.apiKey = ShellEnvSeed.openAIKey(in: scanned) ?? "" }
+                if draft.project.isEmpty { draft.project = ShellEnvSeed.geminiProject(in: scanned) ?? "" }
+                return draft
+            },
+            readSaved: { AppConfig.loadForDisplay(from: configURL) },
+            saveDraft: { AppConfig.save(draft: $0, to: configURL) },
+            saveProvider: { provider in
+                AppConfig.loadLoginPreference(from: configURL).flatMap { _ in
+                    guard AppConfig.save(provider: provider, to: configURL),
+                          let saved = AppConfig.loadForDisplay(from: configURL) else { return .failure(.writeFailed) }
+                    return .success(saved)
+                }
+            },
+            authContext: { await auth.credentialContext() },
+            validateConnection: ProviderConnection.liveValidator(auth: auth),
+            permissions: livePermissions,
+            requestPermission: liveRequestPermission,
+            makeMonitor: { down, up in
+                GlobalModifierMonitor(keyCode: rightOptionKeyCode, modifierFlag: .maskAlternate,
+                    onKeyDown: { MainActor.assumeIsolated { down() } },
+                    onKeyUp: { MainActor.assumeIsolated { up() } })
+            },
+            makeController: { config, generation, update in
+                DictationController(transcribe: TranscriberFactory.makeTranscribe(config: config),
+                    providerLabel: config.provider.displayName, controllerGeneration: generation,
+                    engineLabel: config.engineLabel, onUpdate: update,
+                    onStatus: { EchoLogger.log("dictation_status \($0)") })
+            },
+            loadLoginPreference: {
+                AppConfig.loadLoginPreference(from: configURL).mapError { loginFailure($0, operation: .loadPreference) }
+            },
+            persistLoginPreference: {
+                AppConfig.save(launchAtLogin: $0, to: configURL).mapError { loginFailure($0, operation: .persistPreference) }
+            },
+            login: LoginItemAdapter.live(),
+            diagnostics: liveDiagnostics,
+            outputTest: liveOutputTest,
+            waitForOutputTest: { seconds in try? await Task.sleep(for: .seconds(seconds)) },
+            openPrivacySettings: { NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/System Settings.app")) },
+            now: { Date() }
+        )
+    }
+
+    private static func loginFailure(_ failure: ConfigPersistenceFailure, operation: LoginOperation) -> LoginFailure {
+        let reason: String
+        switch failure {
+        case .invalidExistingConfig: reason = "Existing configuration is unreadable; it was not replaced"
+        case .invalidProviderSettings: reason = "Provider settings are invalid"
+        case .writeFailed: reason = "Couldn't save the login preference"
+        }
+        return LoginFailure(operation: operation, reason: reason)
+    }
+
+    private static func livePermissions() -> MainPagePermissions {
+        MainPagePermissions(microphone: MicrophonePermission(authorizationStatus: AVCaptureDevice.authorizationStatus(for: .audio)),
+            accessibility: AXIsProcessTrusted(), postEvents: CGPreflightPostEventAccess(), listenEvents: CGPreflightListenEventAccess())
+    }
+
+    private static func liveRequestPermission(_ request: MainPagePermissionRequest) async -> String? {
+        switch request {
+        case .microphone:
+            if AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined {
+                _ = await AVCaptureDevice.requestAccess(for: .audio)
+            }
+            return nil
+        case .accessibility:
+            if !AXIsProcessTrusted() {
+                _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
+            }
+            _ = CGRequestListenEventAccess()
+            _ = CGRequestPostEventAccess()
+            try? await Task.sleep(for: .milliseconds(750))
+            guard !Task.isCancelled else { return nil }
+            let snapshot = livePermissions()
+            let pane = PermissionGuidance.paneToOpen(accessibilityTrusted: snapshot.accessibility,
+                postEventAccess: snapshot.postEvents, listenEventAccess: snapshot.listenEvents)
+            if let url = pane?.settingsURL { NSWorkspace.shared.open(url) }
+            return PermissionGuidance.statusMessage(for: pane)
+        case .inputMonitoring:
+            _ = CGRequestListenEventAccess()
+            try? await Task.sleep(for: .milliseconds(750))
+            guard !Task.isCancelled else { return nil }
+            if CGPreflightListenEventAccess() { return "Status: Input Monitoring enabled" }
+            if let url = PermissionPane.inputMonitoring.settingsURL { NSWorkspace.shared.open(url) }
+            return "Status: enable Echo in Input Monitoring, then relaunch Echo"
+        }
+    }
+
+    private static func liveOutputTest(token: String) -> OutputTestReport {
+        let frontmost = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "unknown"
+        let snapshot = livePermissions()
+        EchoLogger.log("output_test begin token=\(token) frontmost=\(frontmost) ax=\(snapshot.accessibility) post=\(snapshot.postEvents) listen=\(snapshot.listenEvents)")
+        let result = TextPaster.pasteAtCursor(token)
+        let matches = NSPasteboard.general.string(forType: .string) == token
+        let lines = ["OUTPUT TEST token=\(token)", "INFO frontmost=\(frontmost)",
+            "INFO ax_trusted=\(snapshot.accessibility)", "INFO post_event_access=\(snapshot.postEvents)",
+            "INFO listen_event_access=\(snapshot.listenEvents)", "INFO method=\(result.method.rawValue)",
+            "INFO clipboard_matches=\(matches)", "TIP if token did not appear at cursor, posting keystrokes is blocked for target app"]
+        return OutputTestReport(diagnosticsText: lines.joined(separator: "\n"), method: result.method.rawValue)
+    }
+
+    private static func liveDiagnostics() -> String {
+        let snapshot = livePermissions()
+        var lines = [AppConfig.load() != nil ? "PASS config found" : "FAIL config missing",
+            "INFO microphone status=\(snapshot.microphone.displayText)",
+            "INFO accessibility trusted=\(snapshot.accessibility)", "INFO post-event access=\(snapshot.postEvents)",
+            "INFO listen-event access=\(snapshot.listenEvents)"]
+        let monitor = GlobalModifierMonitor(keyCode: rightOptionKeyCode, modifierFlag: .maskAlternate, onKeyDown: {}, onKeyUp: {})
+        _ = monitor.start()
+        lines.append(monitor.hasEventDrivenBackend ? "PASS hotkey monitor start (event-driven backend active)" : "WARN hotkey monitor start (poll fallback only; release may lag)")
+        lines.append("INFO hotkey backend=\(monitor.backendDescription)")
+        monitor.stop()
+        let recorder = AudioRecorder()
+        let started = recorder.start()
+        usleep(180_000)
+        let url = recorder.stop()
+        if started, let url {
+            let bytes = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? NSNumber)?.intValue ?? 0
+            lines.append(bytes > 0 ? "PASS audio capture probe bytes=\(bytes)" : "FAIL audio capture probe empty")
+            try? FileManager.default.removeItem(at: url)
+        } else { lines.append("FAIL audio capture probe start") }
+        lines.append("INFO log file=\(EchoLogger.logFileURL.path)")
+        lines.append("TIP hold right option for 1s and click Refresh Status")
+        let text = lines.joined(separator: "\n")
+        EchoLogger.log("diagnostics_run \(lines.joined(separator: " | "))")
+        return text
+    }
+}

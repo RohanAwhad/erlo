@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "id": "checkpoint.change-main-page.0015",
+  "change_id": "change.main_page",
+  "sequence": 15,
+  "phase": "verification",
+  "status": "failed",
+  "summary": "Independent M2 component gates232/0 but real-wiring runner repeats2 failures/111 checks: queued effects after actual Quit and stale next-session provider during Test.",
+  "actor": "agent",
+  "created_at": "2026-10-30T05:43:41.825459Z",
+  "previous_id": "checkpoint.change-main-page.0014",
+  "repository_revision": null,
+  "project_revision": 6,
+  "delta_ids": [],
+  "task_updates": [],
+  "artifacts": [
+    {
+      "kind": "report",
+      "reference": "logs/hai-build-loop/INT-009/m2-review-r1/integration.md",
+      "description": null
+    },
+    {
+      "kind": "log",
+      "reference": "logs/hai-build-loop/INT-009/m2-review-r1/attempt-3/execution.log",
+      "description": null
+    }
+  ]
+}

@@ -1,0 +1,85 @@
+[
+  {
+    "label": "build",
+    "argv": [
+      "swift",
+      "build"
+    ],
+    "exit": 0,
+    "discovered": 0,
+    "xctest_totals": null,
+    "log": "logs/hai-build-loop/INT-009/m2-builder-revision/r1/build.log"
+  },
+  {
+    "label": "discovery-prescribed",
+    "argv": [
+      "swift",
+      "test",
+      "--list-tests"
+    ],
+    "exit": 0,
+    "discovered": 238,
+    "xctest_totals": null,
+    "log": "logs/hai-build-loop/INT-009/m2-builder-revision/r1/discovery-prescribed.log"
+  },
+  {
+    "label": "discovery-modern",
+    "argv": [
+      "swift",
+      "test",
+      "list"
+    ],
+    "exit": 0,
+    "discovered": 238,
+    "xctest_totals": null,
+    "log": "logs/hai-build-loop/INT-009/m2-builder-revision/r1/discovery-modern.log"
+  },
+  {
+    "label": "MainPageViewTests",
+    "argv": [
+      "swift",
+      "test",
+      "--filter",
+      "EchoTests.MainPageViewTests"
+    ],
+    "exit": 0,
+    "discovered": 0,
+    "xctest_totals": [
+      "15",
+      "0"
+    ],
+    "log": "logs/hai-build-loop/INT-009/m2-builder-revision/r1/MainPageViewTests.log"
+  },
+  {
+    "label": "MainPageViewTests/testReadyHintIsNonActionable",
+    "argv": [
+      "swift",
+      "test",
+      "--filter",
+      "EchoTests.MainPageViewTests/testReadyHintIsNonActionable"
+    ],
+    "exit": 0,
+    "discovered": 0,
+    "xctest_totals": [
+      "1",
+      "0"
+    ],
+    "log": "logs/hai-build-loop/INT-009/m2-builder-revision/r1/MainPageViewTests-testReadyHintIsNonActionable.log"
+  },
+  {
+    "label": "WindowLifecycleTests",
+    "argv": [
+      "swift",
+      "test",
+      "--filter",
+      "EchoTests.WindowLifecycleTests"
+    ],
+    "exit": 1,
+    "discovered": 0,
+    "xctest_totals": [
+      "9",
+      "2"
+    ],
+    "log": "logs/hai-build-loop/INT-009/m2-builder-revision/r1/WindowLifecycleTests.log"
+  }
+]

@@ -1,0 +1,53 @@
+[
+  {
+    "label": "build",
+    "argv": [
+      "swift",
+      "build"
+    ],
+    "exit": 0,
+    "discovered": 0,
+    "xctest_totals": null,
+    "log": "logs/hai-build-loop/INT-009/m2-builder/coordinator/r1/build.log"
+  },
+  {
+    "label": "discovery-prescribed",
+    "argv": [
+      "swift",
+      "test",
+      "--list-tests"
+    ],
+    "exit": 0,
+    "discovered": 230,
+    "xctest_totals": null,
+    "log": "logs/hai-build-loop/INT-009/m2-builder/coordinator/r1/discovery-prescribed.log"
+  },
+  {
+    "label": "discovery-modern",
+    "argv": [
+      "swift",
+      "test",
+      "list"
+    ],
+    "exit": 0,
+    "discovered": 230,
+    "xctest_totals": null,
+    "log": "logs/hai-build-loop/INT-009/m2-builder/coordinator/r1/discovery-modern.log"
+  },
+  {
+    "label": "MainPageViewTests",
+    "argv": [
+      "swift",
+      "test",
+      "--filter",
+      "EchoTests.MainPageViewTests"
+    ],
+    "exit": 1,
+    "discovered": 0,
+    "xctest_totals": [
+      "13",
+      "1"
+    ],
+    "log": "logs/hai-build-loop/INT-009/m2-builder/coordinator/r1/MainPageViewTests.log"
+  }
+]

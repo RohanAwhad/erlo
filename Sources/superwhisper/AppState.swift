@@ -69,6 +69,24 @@ struct AppState {
     var needsControllerReconfiguration: Bool = false
     var shouldReconfigureController: Bool { needsControllerReconfiguration && !dictation.isBusy }
     var login = LoginPolicy()
+    var advancedIsExpanded = false
+
+    var dictationStatus: String? {
+        if dictation.latest?.phase == .recording { return "Recording — release right Option to transcribe" }
+        if dictation.latest?.phase == .transcribing { return "Transcribing…" }
+        guard let outcome = dictation.outcome else { return nil }
+        switch outcome {
+        case .failedToStart: return "Couldn't start microphone recording"
+        case .shortHold: return "Hold right Option slightly longer"
+        case .missingAudio: return "Captured audio is missing"
+        case .emptyTranscript: return "No transcription returned"
+        case let .transcriptionFailed(reason): return "Transcription failed — \(reason)"
+        case let .output(method, copied):
+            if !copied { return "Output via \(method.rawValue); clipboard write failed" }
+            return method == .clipboardOnly ? "Copied to clipboard — grant Accessibility to type automatically" : "Transcription inserted via \(method.rawValue)"
+        case .cancelled: return "Dictation stopped"
+        }
+    }
 
     var setupReadiness: SetupReadiness {
         SetupReadiness(engineConnected: setup.isConnected, microphoneGranted: microphonePermission.isGranted,

@@ -1,0 +1,30 @@
+2026-10-30T05:34:14Z review_diagnostics explicit=true source=fake
+2026-10-30T05:34:14Z review_output_test explicit=true source=fake
+2026-10-30T05:34:14Z review_actor_status Status: recording... (right option is active)
+2026-10-30T05:34:14Z recording_file bytes=37
+2026-10-30T05:34:14Z review_actor_status Status: transcribing... (captured 37 bytes)
+2026-10-30T05:34:14Z text_output review-offline-process-owned-spies post=true
+2026-10-30T05:34:14Z text_output clipboard=true
+2026-10-30T05:34:14Z text_output method=unicode
+2026-10-30T05:34:14Z review_actor_status Status: transcription copied; output via unicode
+2026-10-30T05:34:14Z review_actor_status Status: ready - hold right option
+2026-10-30T05:34:14Z review_actor_status Status: recording... (right option is active)
+2026-10-30T05:34:14Z recording_file bytes=37
+2026-10-30T05:34:14Z review_actor_status Status: transcribing... (captured 37 bytes)
+2026-10-30T05:34:14Z text_output review-offline-process-owned-spies post=true
+2026-10-30T05:34:14Z text_output clipboard=true
+2026-10-30T05:34:14Z text_output method=unicode
+2026-10-30T05:34:14Z review_actor_status Status: transcription copied; output via unicode
+2026-10-30T05:34:14Z review_actor_status Status: ready - hold right option
+2026-10-30T05:34:15Z review_actor_status Status: recording... (right option is active)
+2026-10-30T05:34:15Z recording_file bytes=37
+2026-10-30T05:34:15Z review_actor_status Status: transcribing... (captured 37 bytes)
+2026-10-30T05:34:15Z review_output_test explicit=true source=fake
+2026-10-30T05:34:15Z review_actor_status Status: recording... (right option is active)
+2026-10-30T05:34:15Z recording_file bytes=37
+2026-10-30T05:34:15Z review_actor_status Status: transcribing... (captured 37 bytes)
+2026-10-30T05:34:15Z text_output review-offline-process-owned-spies post=true
+2026-10-30T05:34:15Z text_output clipboard=true
+2026-10-30T05:34:15Z text_output method=unicode
+2026-10-30T05:34:15Z review_actor_status Status: transcription copied; output via unicode
+2026-10-30T05:34:15Z review_actor_status Status: ready - hold right option

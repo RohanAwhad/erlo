@@ -1,0 +1,441 @@
+{
+  "verdict": "FAIL",
+  "created_at": "2026-10-30T05:43:00.781657+00:00",
+  "HEAD": "69638897ef2604be2dc149260a78ada82550b7ec",
+  "report_links_checked": 83,
+  "artifact_count": 72,
+  "artifacts": [
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/ReviewFixtures.swift",
+      "sha256": "2ef1d7429be286e21418a6d9851e37be75c95aef174d7bd0428242dbc3889ed1",
+      "bytes": 28704,
+      "mode": "0600"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/ReviewIntegration.swift",
+      "sha256": "dacb89f030fbdacc9ba9a7e343e28c26db11cde3c1344029e8ce2ce554ebbaf0",
+      "bytes": 32394,
+      "mode": "0600"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/after-snapshot.log",
+      "sha256": "05d2b57bccdad2bb1accdfce4693218a7b58b0dccc36954051a3df7f35852e56",
+      "bytes": 2262,
+      "mode": "0644"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/after-staged.diff",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0,
+      "mode": "0644"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/after-unstaged.diff",
+      "sha256": "0dc6f95b8c860733883023515c277efdadfbb152b08f4f590b2b720a25cf5a1e",
+      "bytes": 71522,
+      "mode": "0644"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/after-worktree.log",
+      "sha256": "c0233977b3090e241fee8c16d4dc5e1eac8fdd942b56b4d6f6737821aaad5f3b",
+      "bytes": 2000,
+      "mode": "0644"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/after.json",
+      "sha256": "5ad2fb7c42b629fe83dc657d1f66c7d27e91f59296a3a8e1f4caa9d0d4a78fd0",
+      "bytes": 15881,
+      "mode": "0644"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/app-config.log",
+      "sha256": "68568c48fdf0f7ffedf39ecee6b8604dd34c4595e29916866d21001fd78283d5",
+      "bytes": 4783,
+      "mode": "0644"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/attempt-1/ReviewFixtures.swift",
+      "sha256": "4ca3d2f6dfcd90275538cdc3eeee26cfcc570e47f24fb7146843efaa692a854d",
+      "bytes": 27809,
+      "mode": "0644"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/attempt-1/ReviewIntegration.swift",
+      "sha256": "553597193a052b97df6b734a7ec91305b907d2cc0cffc6227c897c63fb5574d2",
+      "bytes": 31059,
+      "mode": "0644"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/attempt-1/compile.log",
+      "sha256": "1b18fbfcaaba73aac3ad01f1a5df6d586c33421868d675358992978b48a2de0d",
+      "bytes": 8040,
+      "mode": "0644"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/attempt-2/ReviewFixtures.swift",
+      "sha256": "63ce025494134bf6e1ec4c1b2fa3ec0a87b514c3807e0659da86425bc3f69648",
+      "bytes": 27855,
+      "mode": "0644"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/attempt-2/ReviewIntegration.swift",
+      "sha256": "5c59ad1655c6d5ab40592e25d05886805855a11044e08924b00dfa95924e9747",
+      "bytes": 31127,
+      "mode": "0644"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/attempt-2/compile.log",
+      "sha256": "513e451e289b42c2b5fcf511a3fe8f0765aac05f4f0ef7f5eb80ab55478b8c8f",
+      "bytes": 6632,
+      "mode": "0644"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/attempt-2/execution.log",
+      "sha256": "50cf6419cbcab46cba53e4113afc1428af0b805d65ec43d1d41e35ea992b6d9b",
+      "bytes": 32768,
+      "mode": "0644"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/attempt-2/integration-diagnostics.log",
+      "sha256": "3b6af9d6cd0dcdaf31d1b4127d739ec4a0b1b4d339ac64e2431a6b29a164a868",
+      "bytes": 2083,
+      "mode": "0644"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/attempt-2/integration-result.json",
+      "sha256": "f51e1db2da303384f6359b1d14b5406456f9dd1982ea8a7aab86289b1109dd14",
+      "bytes": 321,
+      "mode": "0644"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/attempt-2/review-integration",
+      "sha256": "319c95765443c70b4f7ec9a88fde87a973781243f2f09272e5663d5f6ae015fb",
+      "bytes": 3141232,
+      "mode": "0755"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/attempt-2/synthetic-recording-hud.png",
+      "sha256": "e33068d739a17f1b08c0b9308ad5b4222386f073229cb2b2badf8cadf4c2cd0d",
+      "bytes": 35193,
+      "mode": "0644"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/attempt-2/synthetic-setup-gemini-advanced-minimum.png",
+      "sha256": "84763917f6326112a1f7444974f8c7b15564458bb25954cdb85f54d8ec76a821",
+      "bytes": 351839,
+      "mode": "0644"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/attempt-2/synthetic-setup-gemini-ready.png",
+      "sha256": "6290a1cef28d3c84c597eb8c30aadbf25453b08413884ab462ae29b92bf6e408",
+      "bytes": 253996,
+      "mode": "0644"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/attempt-3/ReviewFixtures.swift",
+      "sha256": "2ef1d7429be286e21418a6d9851e37be75c95aef174d7bd0428242dbc3889ed1",
+      "bytes": 28704,
+      "mode": "0644"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/attempt-3/ReviewIntegration.swift",
+      "sha256": "dacb89f030fbdacc9ba9a7e343e28c26db11cde3c1344029e8ce2ce554ebbaf0",
+      "bytes": 32394,
+      "mode": "0644"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/attempt-3/compile.log",
+      "sha256": "c015143daf281c15a4eccee3ce144d074d0b533db2ccbc003382e5290fa270f5",
+      "bytes": 6632,
+      "mode": "0644"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/attempt-3/execution.log",
+      "sha256": "db96a8527c6ade376c95ea12a498f2b0818ecd748e38f536ed1b42bc228d84c3",
+      "bytes": 34507,
+      "mode": "0644"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/attempt-3/integration-diagnostics.log",
+      "sha256": "81660ab8d10ec13c030dd6cf01642471c2ee53155332506b7f99ab2a796d5bc0",
+      "bytes": 2083,
+      "mode": "0644"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/attempt-3/integration-result.json",
+      "sha256": "a873eb456f165ed6266da538d434b6f4b4df64f04a28966aa22b7537292931da",
+      "bytes": 321,
+      "mode": "0644"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/attempt-3/review-integration",
+      "sha256": "37e78ce83f8424008923a7c1889c696ccb30851134ccc7f822b678ee30888007",
+      "bytes": 3145424,
+      "mode": "0755"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/attempt-3/synthetic-recording-hud.png",
+      "sha256": "05eeaa931a8495dab954f125d3ddf025fb757432f9d5828bafe9c759c6686306",
+      "bytes": 32478,
+      "mode": "0644"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/attempt-3/synthetic-setup-gemini-advanced-minimum.png",
+      "sha256": "2b0916eed31faacd31b9abdef61ef61208b072a92cc787240ecd168f455741f1",
+      "bytes": 348570,
+      "mode": "0644"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/attempt-3/synthetic-setup-gemini-ready.png",
+      "sha256": "e121f90fc6515651aedb0356f3255c7c8d99480dd6e5d603180b7830e89175cd",
+      "bytes": 266748,
+      "mode": "0644"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/before-staged.diff",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0,
+      "mode": "0644"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/before-unstaged.diff",
+      "sha256": "0dc6f95b8c860733883023515c277efdadfbb152b08f4f590b2b720a25cf5a1e",
+      "bytes": 71522,
+      "mode": "0644"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/before.json",
+      "sha256": "5ad2fb7c42b629fe83dc657d1f66c7d27e91f59296a3a8e1f4caa9d0d4a78fd0",
+      "bytes": 15881,
+      "mode": "0644"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/build.log",
+      "sha256": "40f68fb3af6238969d033227d5c19c54666635363d3a2815701abb7581eb143d",
+      "bytes": 2644,
+      "mode": "0644"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/dictation-controller.log",
+      "sha256": "b11fc86a01c1f5a5bb83e57599e41e2dba5a8e4ec31718fbd4d8b5b3d8de8f4b",
+      "bytes": 4379,
+      "mode": "0644"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/dictation-feedback.log",
+      "sha256": "2c88ea5108f8043a1005effe6481f448bf25e6114cd2b917705a0a19c16ab7f1",
+      "bytes": 4829,
+      "mode": "0644"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/diff-check.log",
+      "sha256": "f0858f7a423f909303dd854831cfa9b57c9cc04ebafdbe6f44d98d0a54d18360",
+      "bytes": 1150,
+      "mode": "0644"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/discovery-modern.log",
+      "sha256": "72a86f589eccf836287448fbb906ee6425eb49aa0be8274a8717ae8b164b1e4e",
+      "bytes": 22050,
+      "mode": "0644"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/discovery-prescribed.log",
+      "sha256": "1e5db0ca16e8825159257aac362341c6a3c4fb7a28acf2aef3d349b52b7f6a69",
+      "bytes": 24081,
+      "mode": "0644"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/fixtures/echo-tests-54D703E9-AE6E-4227-9864-253D5320687F.log",
+      "sha256": "bf7c9c6a3989e96e452fe7acfaff9a98265c1f5d58270e6cca6570a026785084",
+      "bytes": 46,
+      "mode": "0644"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/fixtures/echo-tests-58CA7A49-B599-407D-B74E-CF2D3071DA1F.log",
+      "sha256": "10ec7420b803607c42804e45e2b9e8a4ba0c52431da7ca3d6161a50c8bea911a",
+      "bytes": 94,
+      "mode": "0644"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/fixtures/echo-tests-64CC296A-819F-464A-84ED-EA757C6B2615.log",
+      "sha256": "45790fc2a75ea2f2f8b2f446b34f01c7870305bdda3afe621d91ee8ad57ecebf",
+      "bytes": 46,
+      "mode": "0644"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/fixtures/echo-tests-7300A780-4101-4123-96B5-DC6C1E6D621B.log",
+      "sha256": "04c3f32ac369f7189e6a9a64c627218bae5ad77b08910f8c6f3a3b271b7f1b7f",
+      "bytes": 47,
+      "mode": "0644"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/fixtures/echo-tests-C2E0B3F9-38AC-4CFA-8E12-299A1C706D3F.log",
+      "sha256": "564a3354edededfea6e0509389c3f6a706432fb4592c748523e4d60bdc484e51",
+      "bytes": 470,
+      "mode": "0644"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/fixtures/echo-tests-C9AE52AC-048A-4D5A-8502-A199E1D914E6.log",
+      "sha256": "7a662c2e9a596c47310e5ae1a0719c20d07147e62c0dfc5d1480547c1ba23912",
+      "bytes": 3646,
+      "mode": "0644"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/fixtures/echo-tests-DAEB02AD-2683-49F9-AF26-EFD98BB91D3C.log",
+      "sha256": "dd56ee2cdcd9069abfe0281f85451cc4502d5ae68dad5810c3249adec2bf3ba1",
+      "bytes": 94,
+      "mode": "0644"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/fixtures/echo-tests-F7CC9B87-8652-4087-9B0B-9604B6542800.log",
+      "sha256": "c3f15d9336731663c402c924a55dc1a2ea5ba74d91e2e3e42318a48d3ae2e2d4",
+      "bytes": 233,
+      "mode": "0644"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/freeze.py",
+      "sha256": "aa16e8c0eadffac788c455d66c4132b45931e8ae44689bbe0c0472816b2271f5",
+      "bytes": 4148,
+      "mode": "0600"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/full-regression.log",
+      "sha256": "dfa9444bba6e5e3b5f6ad49039f340727c5118ca943d82ac67f1d1dfe327b452",
+      "bytes": 63072,
+      "mode": "0644"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/gate-results.json",
+      "sha256": "3a8d87a5edacc44d8e4f0748bf60488a8d6a02c29d7de7c30b30d2f33de3d2b0",
+      "bytes": 4516,
+      "mode": "0644"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/gates.py",
+      "sha256": "7eaad9a53bbd60d133c6dab1ba475d63d361e396e41c104af44482e7d86fc1d4",
+      "bytes": 4947,
+      "mode": "0600"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/integration.md",
+      "sha256": "ba5373cd64891c9f561be27a02272ce98325df8a5de03849b65c958456290292",
+      "bytes": 24595,
+      "mode": "0600"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/integration.py",
+      "sha256": "2a72b848463c05b000c2c409dfbdd63393b6a23d241324fe85929b412ff1c147",
+      "bytes": 2201,
+      "mode": "0600"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/launch-at-login.log",
+      "sha256": "be4fee14677ebafce3c7e527ede29be2631fd8282c9c34af2655647a2dc39da1",
+      "bytes": 12229,
+      "mode": "0644"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/main-page-runtime.log",
+      "sha256": "68f55b1dfbb6fc089b6c6de57cc64d0c90e8263130ea1acbecac2949c6060324",
+      "bytes": 4540,
+      "mode": "0644"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/main-page-state.log",
+      "sha256": "d85826ff093f8861cfcda0ee589e0df57c807fd5ac8fe3bbfd3043937acfd1d2",
+      "bytes": 4967,
+      "mode": "0644"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/main-page-view.log",
+      "sha256": "994eb27370e57702324212bd81ac5511d14c57b2b894ee47b87a56cbc12cc27a",
+      "bytes": 5816,
+      "mode": "0644"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/provider-connection.log",
+      "sha256": "0442214b2013c93f21f081fe3a8624a22b57b7b099b4ef2e6d4b95dcfa22ee32",
+      "bytes": 6275,
+      "mode": "0644"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/ready-hint-exact.log",
+      "sha256": "036be4616bca9882c49df8075d3439904d2acd7c1551bb63719e922567f69a43",
+      "bytes": 2660,
+      "mode": "0644"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/recording-meter.log",
+      "sha256": "aeab8dc6550c685376886c84eb4fd0b41ea66ad18ed3720d2110b166f78d7f26",
+      "bytes": 3983,
+      "mode": "0644"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/retention.json",
+      "sha256": "affe518a3f39618a47e39dedbe08190aa529ca142a22f473edd15150e97278a7",
+      "bytes": 303,
+      "mode": "0644"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/safety-audit.md",
+      "sha256": "46182007395c6d621959c0088c594efdb94fbf00d4770a726659f1881550b4b8",
+      "bytes": 4530,
+      "mode": "0600"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/snapshot.py",
+      "sha256": "bab9b7e02439491f968a807009c473b460b3690dc0a5b0a0d2755a3d4dc1f0a6",
+      "bytes": 2662,
+      "mode": "0600"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/staged-diff-check.log",
+      "sha256": "1e10b34c09709055f53bf405eb8663f6bce02c91280fe9c039147c3fc946cd57",
+      "bytes": 1162,
+      "mode": "0644"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/state-validation.log",
+      "sha256": "b3e951b36165debdb5c21caa26620b20872a2fccddb429f7d74bda40d859b8ad",
+      "bytes": 2082,
+      "mode": "0644"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/verified-summary.json",
+      "sha256": "e384addae0e7bff7f4d5352bce80185aa97767013664794d26523044e225c24c",
+      "bytes": 2144,
+      "mode": "0644"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/verify-evidence.py",
+      "sha256": "8c8ae03b204db6d1982cace4f9cb1ad0bae578fd58810827cc425ccb521b6be6",
+      "bytes": 5453,
+      "mode": "0600"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/versions.log",
+      "sha256": "f2e179dbea245036f6e6d759c01df1c5f41bfe31e328e6a6c10d2b9abdddac5d",
+      "bytes": 1652,
+      "mode": "0644"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/vertex-auth.log",
+      "sha256": "a8fcda735a63f6f9f32d39c6e64c7668ec7105c7eddbaeff9972b537324ec25f",
+      "bytes": 4767,
+      "mode": "0644"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/window-lifecycle.log",
+      "sha256": "52dfc8b71955f93d55c4c4e053619521b9b0261fdcb135c0720fbfb2fa87104c",
+      "bytes": 3612,
+      "mode": "0644"
+    },
+    {
+      "path": "logs/hai-build-loop/INT-009/m2-review-r1/worktree.log",
+      "sha256": "c2d64e228d027d12f766a04d090490862dc5faa26354cda3b1e341f75a74cba4",
+      "bytes": 2376,
+      "mode": "0644"
+    }
+  ]
+}

@@ -1,0 +1,562 @@
+ARGV_JSON=["/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r1/attempt-2/review-integration"]
+CWD=/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page
+ENV_NAMES=["AI_OBSIDIAN_VAULT_PATH", "ANDROID_HOME", "ANTHROPIC_MODEL", "ANTHROPIC_SMALL_FAST_MODEL", "ANTHROPIC_VERTEX_PROJECT_ID", "BUN_INSTALL", "CLAUDE_CODE_DISABLE_ADAPTIVE_THINKING", "CLAUDE_CODE_USE_VERTEX", "CLOUD_ML_REGION", "COMMAND_MODE", "DSH_HOME", "DSH_PROFILE", "DSH_PROFILE_DIR", "DSH_SESSION_ID", "DSH_SHELL", "DSH_WEB_URL", "ECHO_TEST_ROOT", "ELECTRON_RUN_AS_NODE", "FPATH", "GIT_PAGER", "GOOGLE_CLOUD_PROJECT", "GOOGLE_VERTEX_LOCATION", "HOME", "HOMEBREW_CELLAR", "HOMEBREW_NO_AUTO_UPDATE", "HOMEBREW_PREFIX", "HOMEBREW_REPOSITORY", "INFOPATH", "JAVA_HOME", "JIRA_EMAIL", "LANG", "LOGNAME", "MallocNanoZone", "NO_COLOR", "NVM_DIR", "OPENCODE_SMALL_FAST_MODEL", "OSLogRateLimit", "PAGER", "PATH", "PHONEMIZER_ESPEAK_LIBRARY", "PWD", "REVIEW_ATTEMPT_NAME", "ROHAN_OBSIDIAN_VAULT_PATH", "SHELL", "SHLVL", "SSH_AUTH_SOCK", "SWIFTPM_BUILD_DIR", "TERM", "TMPDIR", "USER", "UTILS_DIR", "VAULT_ADDR", "VERTEX_LOCATION", "VIPSHOME", "VPN_USERNAME", "WANDB_BASE_URL", "XPC_FLAGS", "XPC_SERVICE_NAME", "_", "__CFBundleIdentifier", "__CF_USER_TEXT_ENCODING"]
+ISOLATION={"ECHO_TEST_ROOT": "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r1/fixtures", "SWIFTPM_BUILD_DIR": "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r1/fresh-build", "REVIEW_ATTEMPT_NAME": "attempt-2"}
+SOURCE_SHA256={"ReviewFixtures.swift": "63ce025494134bf6e1ec4c1b2fa3ec0a87b514c3807e0659da86425bc3f69648", "ReviewIntegration.swift": "5c59ad1655c6d5ab40592e25d05886805855a11044e08924b00dfa95924e9747"}
+EVENT 1 mode=offline; native-controls=true; presentation=spy; physical-UX=NOT_RUN; external-requests=0
+EVENT 2 SCENARIO UC001/002/003/009/010/011 native providers, controls and render
+PASS CHECK 1 providers injected delegate construction has no prefill or Service effect
+EVENT 3 service.registration-spy
+EVENT 4 config.prepare-fixture
+EVENT 5 main.show-spy
+EVENT 6 login.read-fixture
+EVENT 7 login.native-status:notRegistered
+EVENT 8 controller.make:openai:review-openai-a
+EVENT 9 monitor.start
+PASS CHECK 2 actual launch uses exactly one injected presentation, Service and prefill boundary
+PASS CHECK 3 launch does not automatically probe or register default login
+PASS CHECK 4 nil login preference displays intended On separately from observed Off; no mixed state
+PASS CHECK 5 ready hint has no action, editor, selectable or gesture behavior
+PASS CHECK 6 native ready-hint region click never records, closes, changes setup or outputs
+EVENT 10 native.click:login-enabled
+EVENT 11 login.persist:false
+EVENT 12 login.read-fixture
+EVENT 13 login.native-status:notRegistered
+PASS CHECK 7 one real checkbox click nil/default→Off persists explicit false
+PASS CHECK 8 native draft edit clears receipt and disables Test without hidden save
+PASS CHECK 9 synthetic long secure key remains fixed 460-point field at minimum window width
+EVENT 14 native.click:save-settings
+EVENT 15 config.save-draft
+EVENT 16 monitor.stop
+EVENT 17 controller.make:openai:review-openai-a
+EVENT 18 monitor.start
+PASS CHECK 10 native selected-provider Save persists key and preserves Gemini sibling
+EVENT 19 native.click:test-connection
+EVENT 20 probe.request:1:GET:https://review.invalid/proxy/v1/models/review-openai-a:timeout=15.0
+EVENT 21 probe.reply:1
+PASS CHECK 11 actual OpenAI request retains custom base/model and bearer key; metadata-only GET
+PASS CHECK 12 HTTP parser receipt reaches actual Connected label with limited-proof wording
+PASS CHECK 13 setup completion respects explicit Off; no default registration
+PASS CHECK 14 ready hint has no action, editor, selectable or gesture behavior
+PASS CHECK 15 native ready-hint region click never records, closes, changes setup or outputs
+PASS CHECK 16 actual native hierarchy contains no Speak, Services or Start dictating UI
+EVENT 22 config.save-provider:gemini
+EVENT 23 monitor.stop
+EVENT 24 controller.make:gemini:gemini-3.5-flash
+EVENT 25 monitor.start
+PASS CHECK 17 native provider selection persists and changes only selected field visibility
+EVENT 26 native.click:save-settings
+EVENT 27 config.save-draft
+EVENT 28 monitor.stop
+EVENT 29 controller.make:gemini:gemini-3.5-flash
+EVENT 30 monitor.start
+PASS CHECK 18 Gemini Save normalizes defaults and preserves OpenAI key
+EVENT 31 native.click:test-connection
+EVENT 32 adc.observe:1
+EVENT 33 probe.request:2:POST:https://oauth2.googleapis.com/token:timeout=15.0
+EVENT 34 probe.reply:2
+EVENT 35 probe.request:3:POST:https://aiplatform.googleapis.com/v1/projects/review-project-2/locations/global/publishers/google/models/gemini-3.5-flash:countTokens:timeout=15.0
+EVENT 36 probe.reply:3
+EVENT 37 adc.observe:2
+PASS CHECK 19 real Vertex auth refresh executes through isolated ADC and URLSession protocol boundary
+PASS CHECK 20 actual Vertex countTokens builder is project/model scoped and text-only, not generation/audio
+PASS CHECK 21 Vertex parser result flows through real runtime into native Connected
+EVENT 38 native.click:test-connection
+EVENT 39 adc.observe:3
+EVENT 40 probe.request:4:POST:https://aiplatform.googleapis.com/v1/projects/review-project-2/locations/global/publishers/google/models/gemini-3.5-flash:countTokens:timeout=15.0
+EVENT 41 probe.reply:4
+EVENT 42 adc.observe:4
+PASS CHECK 22 actual HTTP adapter/parser failure reaches timely visible retryable state: HTTP 403
+EVENT 43 native.click:test-connection
+EVENT 44 adc.observe:5
+EVENT 45 probe.request:5:POST:https://aiplatform.googleapis.com/v1/projects/review-project-2/locations/global/publishers/google/models/gemini-3.5-flash:countTokens:timeout=15.0
+EVENT 46 probe.reply:5
+EVENT 47 adc.observe:6
+PASS CHECK 23 actual HTTP adapter/parser failure reaches timely visible retryable state: unreadable
+EVENT 48 native.click:test-connection
+EVENT 49 adc.observe:7
+EVENT 50 probe.request:6:POST:https://aiplatform.googleapis.com/v1/projects/review-project-2/locations/global/publishers/google/models/gemini-3.5-flash:countTokens:timeout=15.0
+EVENT 51 probe.reply:6
+EVENT 52 adc.observe:8
+PASS CHECK 24 actual HTTP adapter/parser failure reaches timely visible retryable state: timed out after 15 seconds
+EVENT 53 native.click:test-connection
+EVENT 54 adc.observe:9
+EVENT 55 probe.request:7:POST:https://aiplatform.googleapis.com/v1/projects/review-project-2/locations/global/publishers/google/models/gemini-3.5-flash:countTokens:timeout=15.0
+EVENT 56 probe.reply:7
+EVENT 57 adc.observe:10
+PASS CHECK 25 explicit native retry reconnects selected provider
+EVENT 58 adc.observe:11
+EVENT 59 monitor.stop
+EVENT 60 login.read-fixture
+EVENT 61 login.native-status:notRegistered
+PASS CHECK 26 permission loss renders differentiated guidance and removes ready claim
+EVENT 62 native.click:advanced-disclosure
+PASS CHECK 27 Advanced disclosure alone has no I/O effects
+EVENT 63 native.click:request-microphone
+EVENT 64 native.click:request-accessibility
+EVENT 65 native.click:request-input-monitoring
+EVENT 66 native.click:run-diagnostics
+EVENT 67 diagnostics.spy
+EVENT 68 native.click:run-output-test
+EVENT 69 native.click:open-privacy-settings
+EVENT 70 privacy.spy
+EVENT 71 permission.spy:microphone
+EVENT 72 permission.spy:accessibility
+EVENT 73 permission.spy:inputMonitoring
+EVENT 74 output-test.delay-spy:2.5
+EVENT 75 output-test.spy:echo-output-test-1700000000
+EVENT 76 adc.observe:12
+EVENT 77 adc.observe:13
+EVENT 78 adc.observe:14
+EVENT 79 login.read-fixture
+EVENT 80 login.native-status:notRegistered
+PASS CHECK 28 actual Grant/Advanced buttons reach only explicit injected boundaries
+PASS CHECK 29 setup/Test/diagnostic-spy paths never start recorder or emit dictation output
+PASS CHECK 30 actual minimum-width layout bounds: engine-card
+PASS CHECK 31 actual minimum-width layout bounds: microphone-card
+PASS CHECK 32 actual minimum-width layout bounds: keyboard-card
+PASS CHECK 33 actual minimum-width layout bounds: login-card
+PASS CHECK 34 actual minimum-width layout bounds: ready-hint
+PASS CHECK 35 actual minimum-width layout bounds: diagnostics-detail
+EVENT 81 synthetic.offscreen-render:synthetic-setup-gemini-advanced-minimum:640x1339
+EVENT 82 adc.observe:15
+EVENT 83 controller.make:gemini:gemini-3.5-flash
+EVENT 84 monitor.start
+EVENT 85 login.read-fixture
+EVENT 86 login.native-status:notRegistered
+EVENT 87 native.click:advanced-disclosure
+EVENT 88 synthetic.offscreen-render:synthetic-setup-gemini-ready:700x1000
+EVENT 89 monitor.stop
+PASS CHECK 36 providers fake recorder stopped at cleanup
+PASS CHECK 37 providers no native window ever presented
+PASS CHECK 38 providers all owned audio fixtures removed before cleanup
+EVENT 90 cleanup.owned-directory:/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r1/fixtures/review-providers-CC526805-7E9A-43B3-AEF9-693D740241CB
+EVENT 91 SCENARIO UC006/007 login default/failure/latest-intent/observed truth
+PASS CHECK 39 login-default injected delegate construction has no prefill or Service effect
+EVENT 92 service.registration-spy
+EVENT 93 config.prepare-fixture
+EVENT 94 main.show-spy
+EVENT 95 login.read-fixture
+EVENT 96 login.native-status:notRegistered
+EVENT 97 controller.make:openai:review-openai-a
+EVENT 98 monitor.start
+EVENT 99 native.click:test-connection
+EVENT 100 probe.request:1:GET:https://review.invalid/proxy/v1/models/review-openai-a:timeout=15.0
+EVENT 101 probe.reply:1
+EVENT 102 login.persist:true
+EVENT 103 login.read-fixture
+EVENT 104 login.native-status:notRegistered
+PASS CHECK 40 first completed setup persistence failure blocks actual login adapter registration
+EVENT 105 native.click:retry-login
+EVENT 106 login.persist:true
+EVENT 107 login.read-fixture
+EVENT 108 login.native-status:notRegistered
+EVENT 109 login.register-spy
+EVENT 110 login.read-fixture
+EVENT 111 login.native-status:enabled
+PASS CHECK 41 explicit Retry persists true before actual login adapter register and observed On
+EVENT 112 login.read-fixture
+EVENT 113 login.native-status:enabled
+EVENT 114 login.read-fixture
+EVENT 115 login.native-status:enabled
+EVENT 116 login.read-fixture
+EVENT 117 login.native-status:enabled
+EVENT 118 login.read-fixture
+EVENT 119 login.native-status:enabled
+EVENT 120 login.read-fixture
+EVENT 121 login.native-status:enabled
+PASS CHECK 42 repeated refresh/readiness never repeats once-only default login operation
+EVENT 122 login.read-fixture
+EVENT 123 login.native-status:notRegistered
+PASS CHECK 43 Refresh reports OS-disabled truth without countermanding it or changing requested On
+EVENT 124 native.click:login-enabled
+EVENT 125 login.persist:false
+EVENT 126 login.read-fixture
+EVENT 127 login.native-status:enabled
+EVENT 128 login.unregister-spy
+EVENT 129 login.read-fixture
+EVENT 130 login.native-status:enabled
+PASS CHECK 44 failed native-adapter disable honestly shows requested Off versus actual On with reason
+EVENT 131 native.click:retry-login
+EVENT 132 login.persist:false
+EVENT 133 login.read-fixture
+EVENT 134 login.native-status:enabled
+EVENT 135 login.unregister-spy
+EVENT 136 login.read-fixture
+EVENT 137 login.native-status:notRegistered
+PASS CHECK 45 explicit disable Retry reconciles actual Off
+EVENT 138 monitor.stop
+PASS CHECK 46 login-default fake recorder stopped at cleanup
+PASS CHECK 47 login-default no native window ever presented
+PASS CHECK 48 login-default all owned audio fixtures removed before cleanup
+EVENT 139 cleanup.owned-directory:/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r1/fixtures/review-login-default-EBCAECBD-06AF-49C1-A082-C3C332C3B26F
+PASS CHECK 49 login-latest injected delegate construction has no prefill or Service effect
+EVENT 140 service.registration-spy
+EVENT 141 config.prepare-fixture
+EVENT 142 main.show-spy
+EVENT 143 login.read-fixture
+EVENT 144 login.native-status:notRegistered
+EVENT 145 controller.make:openai:review-openai-a
+EVENT 146 monitor.start
+EVENT 147 native.click:login-enabled
+EVENT 148 login.persist:true
+EVENT 149 login.read-fixture
+EVENT 150 login.native-status:notRegistered
+EVENT 151 login.register-spy
+EVENT 152 login.read-fixture
+EVENT 153 login.native-status:enabled
+EVENT 154 native.click:login-enabled
+PASS CHECK 50 new native Off remains desired while previous enable completion is held
+EVENT 155 login.persist:false
+EVENT 156 login.read-fixture
+EVENT 157 login.native-status:enabled
+EVENT 158 login.unregister-spy
+EVENT 159 login.read-fixture
+EVENT 160 login.native-status:notRegistered
+PASS CHECK 51 latest login intent serialized through real adapter; old On completion cannot win
+EVENT 161 monitor.stop
+PASS CHECK 52 login-latest fake recorder stopped at cleanup
+PASS CHECK 53 login-latest no native window ever presented
+PASS CHECK 54 login-latest all owned audio fixtures removed before cleanup
+EVENT 162 cleanup.owned-directory:/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r1/fixtures/review-login-latest-6ED9BCDA-5CF2-4EC8-8492-EF3725DCCB60
+PASS CHECK 55 login-legacy injected delegate construction has no prefill or Service effect
+EVENT 163 service.registration-spy
+EVENT 164 config.prepare-fixture
+EVENT 165 main.show-spy
+EVENT 166 login.read-fixture
+EVENT 167 login.native-status:notRegistered
+EVENT 168 login.command-spy:print-disabled,gui/12345
+EVENT 169 controller.make:openai:review-openai-a
+EVENT 170 monitor.start
+EVENT 171 native.click:test-connection
+EVENT 172 probe.request:1:GET:https://review.invalid/proxy/v1/models/review-openai-a:timeout=15.0
+EVENT 173 probe.reply:1
+EVENT 174 login.persist:true
+EVENT 175 login.read-fixture
+EVENT 176 login.native-status:notRegistered
+EVENT 177 login.command-spy:print-disabled,gui/12345
+PASS CHECK 56 actual login adapter adopts verified legacy fixture without second backend
+EVENT 178 native.click:login-enabled
+EVENT 179 login.persist:false
+EVENT 180 login.read-fixture
+EVENT 181 login.native-status:notRegistered
+EVENT 182 login.command-spy:print-disabled,gui/12345
+EVENT 183 login.command-spy:unload,-w,/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r1/fixtures/review-login-legacy-70FA7582-C2B4-48D1-BE0A-4E40E5E69AA9/com.echo.app.plist
+EVENT 184 login.read-fixture
+EVENT 185 login.native-status:notRegistered
+EVENT 186 login.command-spy:print-disabled,gui/12345
+PASS CHECK 57 legacy Off uses pure launchctl command through fake boundary; durable Off visible
+EVENT 187 monitor.stop
+PASS CHECK 58 login-legacy fake recorder stopped at cleanup
+PASS CHECK 59 login-legacy no native window ever presented
+PASS CHECK 60 login-legacy all owned audio fixtures removed before cleanup
+EVENT 188 cleanup.owned-directory:/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r1/fixtures/review-login-legacy-70FA7582-C2B4-48D1-BE0A-4E40E5E69AA9
+EVENT 189 SCENARIO UC002/003 stale config, identity and ADC observations
+PASS CHECK 61 stale injected delegate construction has no prefill or Service effect
+EVENT 190 service.registration-spy
+EVENT 191 config.prepare-fixture
+EVENT 192 main.show-spy
+EVENT 193 login.read-fixture
+EVENT 194 login.native-status:notRegistered
+EVENT 195 controller.make:openai:review-openai-a
+EVENT 196 monitor.start
+EVENT 197 native.click:test-connection
+EVENT 198 probe.request:1:GET:https://review.invalid/proxy/v1/models/review-openai-a:timeout=15.0
+EVENT 199 native.click:save-settings
+EVENT 200 config.save-draft
+EVENT 201 monitor.stop
+EVENT 202 native.click:test-connection
+EVENT 203 controller.make:openai:review-openai-a
+EVENT 204 monitor.start
+EVENT 205 probe.request:2:GET:https://review.invalid/proxy/v1/models/review-openai-a:timeout=15.0
+EVENT 206 probe.reply:2
+EVENT 207 login.persist:true
+EVENT 208 login.read-fixture
+EVENT 209 login.native-status:notRegistered
+EVENT 210 login.register-spy
+EVENT 211 login.read-fixture
+EVENT 212 login.native-status:enabled
+EVENT 213 probe.reply:1
+PASS CHECK 62 late old provider completion cannot overwrite newest saved-config receipt
+PASS CHECK 63 edit then exact revert does not resurrect prior receipt
+EVENT 214 config.save-provider:gemini
+EVENT 215 monitor.stop
+EVENT 216 controller.make:gemini:gemini-3.5-flash
+EVENT 217 monitor.start
+EVENT 218 native.click:test-connection
+EVENT 219 adc.observe:1
+EVENT 220 probe.request:3:POST:https://oauth2.googleapis.com/token:timeout=15.0
+EVENT 221 probe.reply:3
+EVENT 222 probe.request:4:POST:https://aiplatform.googleapis.com/v1/projects/review-project/locations/global/publishers/google/models/gemini-3.5-flash:countTokens:timeout=15.0
+EVENT 223 probe.reply:4
+EVENT 224 adc.observe:2
+PASS CHECK 64 ADC mutation during metadata request invalidates old receipt before native green state
+EVENT 225 native.click:test-connection
+EVENT 226 adc.observe:3
+EVENT 227 probe.request:5:POST:https://oauth2.googleapis.com/token:timeout=15.0
+EVENT 228 probe.reply:5
+EVENT 229 probe.request:6:POST:https://aiplatform.googleapis.com/v1/projects/review-project/locations/global/publishers/google/models/gemini-3.5-flash:countTokens:timeout=15.0
+EVENT 230 probe.reply:6
+EVENT 231 adc.observe:4
+PASS CHECK 65 next Test refreshes actual token cache under new isolated ADC and reaches Connected
+EVENT 232 monitor.stop
+PASS CHECK 66 stale fake recorder stopped at cleanup
+PASS CHECK 67 stale no native window ever presented
+PASS CHECK 68 stale all owned audio fixtures removed before cleanup
+EVENT 233 cleanup.owned-directory:/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r1/fixtures/review-stale-C8C41A98-0E9C-4149-8333-7FBC8E26EC29
+EVENT 234 SCENARIO UC002/003 repeated Test scheduling and superseded async observations
+PASS CHECK 69 test-races injected delegate construction has no prefill or Service effect
+EVENT 235 service.registration-spy
+EVENT 236 config.prepare-fixture
+EVENT 237 adc.observe:1
+EVENT 238 login.read-fixture
+EVENT 239 login.native-status:notRegistered
+EVENT 240 adc.observe:2
+EVENT 241 main.show-spy
+EVENT 242 controller.make:gemini:gemini-3.5-flash
+EVENT 243 monitor.start
+EVENT 244 login.read-fixture
+EVENT 245 login.native-status:notRegistered
+EVENT 246 native.click:test-connection
+EVENT 247 native.click:test-connection
+EVENT 248 adc.observe:3
+EVENT 249 adc.observe:4
+EVENT 250 probe.request:1:POST:https://oauth2.googleapis.com/token:timeout=15.0
+EVENT 251 probe.reply:1
+EVENT 252 probe.request:2:POST:https://aiplatform.googleapis.com/v1/projects/review-project/locations/global/publishers/google/models/gemini-3.5-flash:countTokens:timeout=15.0
+EVENT 253 probe.reply:2
+EVENT 254 adc.observe:5
+PASS CHECK 70 two native taps queued before preflight completion coalesce to one provider check
+EVENT 255 native.click:test-connection
+EVENT 256 adc.observe:6
+EVENT 257 probe.request:3:POST:https://aiplatform.googleapis.com/v1/projects/review-project/locations/global/publishers/google/models/gemini-3.5-flash:countTokens:timeout=15.0
+EVENT 258 probe.reply:3
+EVENT 259 adc.observe:7
+EVENT 260 adc.observe:8
+EVENT 261 login.read-fixture
+EVENT 262 login.native-status:notRegistered
+PASS CHECK 71 superseded postflight observation exits Testing without blessing stale result
+EVENT 263 native.click:test-connection
+EVENT 264 adc.observe:9
+EVENT 265 probe.request:4:POST:https://aiplatform.googleapis.com/v1/projects/review-project/locations/global/publishers/google/models/gemini-3.5-flash:countTokens:timeout=15.0
+EVENT 266 probe.reply:4
+EVENT 267 adc.observe:10
+PASS CHECK 72 native explicit retry works after observation retirement
+EVENT 268 monitor.stop
+PASS CHECK 73 test-races fake recorder stopped at cleanup
+PASS CHECK 74 test-races no native window ever presented
+PASS CHECK 75 test-races all owned audio fixtures removed before cleanup
+EVENT 269 cleanup.owned-directory:/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r1/fixtures/review-test-races-E34E4660-DABC-4DD5-9901-5C7CCA57DB64
+EVENT 270 SCENARIO UC004/005/008 recording, busy configuration, no replay, native lifecycle
+PASS CHECK 76 recording injected delegate construction has no prefill or Service effect
+EVENT 271 service.registration-spy
+EVENT 272 config.prepare-fixture
+EVENT 273 main.show-spy
+EVENT 274 login.read-fixture
+EVENT 275 login.native-status:notRegistered
+EVENT 276 controller.make:openai:review-openai-a
+EVENT 277 monitor.start
+PASS CHECK 77 actual native close/delegate callback retains runtime and monitor
+EVENT 278 audio.start:openai:review-openai-a:cancelled=false
+EVENT 279 dictation.update:recording:1:OpenAI · review-openai-a
+EVENT 280 hud.show-spy
+EVENT 281 dictation.update:recording:2:OpenAI · review-openai-a
+EVENT 282 dictation.update:recording:3:OpenAI · review-openai-a
+EVENT 283 dictation.update:recording:4:OpenAI · review-openai-a
+EVENT 284 dictation.update:recording:5:OpenAI · review-openai-a
+EVENT 285 dictation.update:recording:6:OpenAI · review-openai-a
+EVENT 286 dictation.update:recording:7:OpenAI · review-openai-a
+EVENT 287 dictation.update:recording:8:OpenAI · review-openai-a
+EVENT 288 dictation.update:recording:9:OpenAI · review-openai-a
+EVENT 289 dictation.update:recording:10:OpenAI · review-openai-a
+EVENT 290 dictation.update:recording:11:OpenAI · review-openai-a
+EVENT 291 dictation.update:recording:12:OpenAI · review-openai-a
+EVENT 292 dictation.update:recording:13:OpenAI · review-openai-a
+EVENT 293 dictation.update:recording:14:OpenAI · review-openai-a
+EVENT 294 dictation.update:recording:15:OpenAI · review-openai-a
+EVENT 295 dictation.update:recording:16:OpenAI · review-openai-a
+EVENT 296 dictation.update:recording:17:OpenAI · review-openai-a
+EVENT 297 dictation.update:recording:18:OpenAI · review-openai-a
+EVENT 298 dictation.update:recording:19:OpenAI · review-openai-a
+EVENT 299 dictation.update:recording:20:OpenAI · review-openai-a
+EVENT 300 dictation.update:recording:21:OpenAI · review-openai-a
+EVENT 301 dictation.update:recording:22:OpenAI · review-openai-a
+EVENT 302 dictation.update:recording:23:OpenAI · review-openai-a
+EVENT 303 dictation.update:recording:24:OpenAI · review-openai-a
+EVENT 304 dictation.update:recording:25:OpenAI · review-openai-a
+EVENT 305 dictation.update:recording:26:OpenAI · review-openai-a
+EVENT 306 dictation.update:recording:27:OpenAI · review-openai-a
+EVENT 307 dictation.update:recording:28:OpenAI · review-openai-a
+EVENT 308 dictation.update:recording:29:OpenAI · review-openai-a
+EVENT 309 dictation.update:recording:30:OpenAI · review-openai-a
+EVENT 310 dictation.update:recording:31:OpenAI · review-openai-a
+EVENT 311 dictation.update:recording:32:OpenAI · review-openai-a
+EVENT 312 dictation.update:recording:33:OpenAI · review-openai-a
+EVENT 313 dictation.update:recording:34:OpenAI · review-openai-a
+EVENT 314 dictation.update:recording:35:OpenAI · review-openai-a
+EVENT 315 dictation.update:recording:36:OpenAI · review-openai-a
+EVENT 316 dictation.update:recording:37:OpenAI · review-openai-a
+EVENT 317 dictation.update:recording:38:OpenAI · review-openai-a
+EVENT 318 dictation.update:recording:39:OpenAI · review-openai-a
+EVENT 319 dictation.update:recording:40:OpenAI · review-openai-a
+EVENT 320 dictation.update:recording:41:OpenAI · review-openai-a
+PASS CHECK 78 recording/meter render changes neither setup presentation/content nor process-owned responder
+PASS CHECK 79 actual actor ticks feed bounded 40-level waveform; not decorative data
+PASS CHECK 80 real panel is nonactivating/nonkey/floating; structural not OS focus proof
+EVENT 321 synthetic.offscreen-render:synthetic-recording-hud:430x140
+EVENT 322 config.save-provider:gemini
+PASS CHECK 81 busy selection saves new provider but pins active recorder/config/engine
+EVENT 323 audio.meter-terminated
+EVENT 324 audio.stop:openai
+EVENT 325 dictation.update:transcribing:42:OpenAI · review-openai-a
+EVENT 326 audio.consume:openai:review-openai-a
+EVENT 327 hud.hide-spy
+PASS CHECK 82 release stops recorder/HUD before awaited real-parser consumer; file still owned
+EVENT 328 audio.consumer-return:openai
+EVENT 329 audio.remove:synthetic-audio-14C39C9F-C87B-4348-9AAE-9D61A78C6B2A.m4a
+EVENT 330 output.copy:review openai transcript
+EVENT 331 output.type-spy
+EVENT 332 dictation.update:idle:43:OpenAI · review-openai-a
+EVENT 333 monitor.stop
+EVENT 334 controller.make:gemini:gemini-3.5-flash
+EVENT 335 monitor.start
+PASS CHECK 83 busy hotkey rejected without replay; old result completes then new owner uses saved provider
+PASS CHECK 84 previous actual actor retired before replacement and rejects late calls
+EVENT 336 main.show-spy
+PASS CHECK 85 Dock reopen ignores visible-HUD flag and reuses retained setup window
+EVENT 337 audio.start:gemini:gemini-3.5-flash:cancelled=false
+EVENT 338 dictation.update:recording:1:Gemini (Vertex) · gemini-3.5-flash
+EVENT 339 hud.show-spy
+EVENT 340 dictation.update:recording:2:Gemini (Vertex) · gemini-3.5-flash
+EVENT 341 audio.meter-terminated
+EVENT 342 audio.stop:gemini
+EVENT 343 dictation.update:transcribing:3:Gemini (Vertex) · gemini-3.5-flash
+EVENT 344 audio.consume:gemini:gemini-3.5-flash
+EVENT 345 probe.request:1:POST:https://oauth2.googleapis.com/token:timeout=15.0
+EVENT 346 hud.hide-spy
+EVENT 347 probe.reply:1
+EVENT 348 audio.consumer-return:gemini
+EVENT 349 audio.remove:synthetic-audio-ECFE049D-6EB3-4636-80AF-D7F9D3FFC0C0.m4a
+EVENT 350 output.copy:review vertex transcript
+EVENT 351 output.type-spy
+EVENT 352 dictation.update:idle:4:Gemini (Vertex) · gemini-3.5-flash
+PASS CHECK 86 future session invokes actual new Vertex transcriber/token/request/parser through fake URLSession
+PASS CHECK 87 both owned audio files cleaned and no recording-triggered setup show
+EVENT 353 monitor.stop
+PASS CHECK 88 recording fake recorder stopped at cleanup
+PASS CHECK 89 recording no native window ever presented
+PASS CHECK 90 recording all owned audio fixtures removed before cleanup
+EVENT 354 cleanup.owned-directory:/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r1/fixtures/review-recording-18A4D518-C702-4292-89D6-524DF2FE0BB7
+EVENT 355 SCENARIO UC005/008 permission-retired consumer and explicit Quit cleanup
+PASS CHECK 91 retired-quit injected delegate construction has no prefill or Service effect
+EVENT 356 service.registration-spy
+EVENT 357 config.prepare-fixture
+EVENT 358 main.show-spy
+EVENT 359 login.read-fixture
+EVENT 360 login.native-status:notRegistered
+EVENT 361 controller.make:openai:review-openai-a
+EVENT 362 monitor.start
+EVENT 363 audio.start:openai:review-openai-a:cancelled=false
+EVENT 364 dictation.update:recording:1:OpenAI · review-openai-a
+EVENT 365 hud.show-spy
+EVENT 366 dictation.update:recording:2:OpenAI · review-openai-a
+EVENT 367 audio.meter-terminated
+EVENT 368 audio.stop:openai
+EVENT 369 dictation.update:transcribing:3:OpenAI · review-openai-a
+EVENT 370 audio.consume:openai:review-openai-a
+EVENT 371 hud.hide-spy
+EVENT 372 monitor.stop
+EVENT 373 dictation.update:idle:4:OpenAI · review-openai-a
+EVENT 374 login.read-fixture
+EVENT 375 login.native-status:notRegistered
+PASS CHECK 92 permission loss retires owner and feedback but keeps suspended consumer file until return
+PASS CHECK 93 actual Quit callback requests deferred termination
+PASS CHECK 94 termination reply waits for previously permission-retired audio consumer
+EVENT 376 audio.consumer-return:openai
+EVENT 377 audio.remove:synthetic-audio-3E29328A-8250-4FFB-A875-2BCF85575B23.m4a
+EVENT 378 termination.reply:true:removed=1
+PASS CHECK 95 Quit reply follows consumer/file cleanup and suppresses late transcript output
+PASS CHECK 96 terminating delegate rejects Dock reopen
+PASS CHECK 97 retired-quit fake recorder stopped at cleanup
+PASS CHECK 98 retired-quit no native window ever presented
+PASS CHECK 99 retired-quit all owned audio fixtures removed before cleanup
+EVENT 379 cleanup.owned-directory:/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r1/fixtures/review-retired-quit-01FC176E-3FC5-471A-85BC-CD867F088568
+EVENT 380 SCENARIO UC005/008 queued native effects cancelled by actual delegate Quit
+PASS CHECK 100 queued-quit injected delegate construction has no prefill or Service effect
+EVENT 381 service.registration-spy
+EVENT 382 config.prepare-fixture
+EVENT 383 main.show-spy
+EVENT 384 login.read-fixture
+EVENT 385 login.native-status:notRegistered
+EVENT 386 native.click:test-connection
+EVENT 387 native.click:login-enabled
+EVENT 388 login.persist:true
+EVENT 389 native.click:request-microphone
+EVENT 390 native.click:request-accessibility
+EVENT 391 native.click:request-input-monitoring
+EVENT 392 native.click:advanced-disclosure
+EVENT 393 native.click:run-output-test
+EVENT 394 quit.request-boundary
+EVENT 395 login.read-fixture
+EVENT 396 login.native-status:notRegistered
+EVENT 397 login.register-spy
+EVENT 398 login.read-fixture
+EVENT 399 login.native-status:enabled
+EVENT 400 permission.spy:microphone
+EVENT 401 permission.spy:accessibility
+EVENT 402 permission.spy:inputMonitoring
+EVENT 403 output-test.delay-spy:2.5
+EVENT 404 output-test.spy:echo-output-test-1700000000
+EVENT 405 termination.reply:true:removed=0
+FAIL CHECK 101 actual delegate Quit cancels all queued OS/output effects before entering injected boundary
+PASS CHECK 102 actual delegate Quit prevents queued Test from entering HTTP/auth boundary
+EVENT 406 queued-quit.observed registrations=1 permissionRequests=3 actions=["permission:microphone", "permission:accessibility", "permission:inputMonitoring", "wait-output", "output"]
+PASS CHECK 103 queued-quit fake recorder stopped at cleanup
+PASS CHECK 104 queued-quit no native window ever presented
+PASS CHECK 105 queued-quit all owned audio fixtures removed before cleanup
+EVENT 407 cleanup.owned-directory:/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r1/fixtures/review-queued-quit-11E3DC03-451C-43E3-948C-7E489B551D2A
+EVENT 408 SCENARIO UC002/008 Test observes external config before next dictation
+PASS CHECK 106 observed-config injected delegate construction has no prefill or Service effect
+EVENT 409 service.registration-spy
+EVENT 410 config.prepare-fixture
+EVENT 411 main.show-spy
+EVENT 412 login.read-fixture
+EVENT 413 login.native-status:notRegistered
+EVENT 414 controller.make:openai:review-openai-a
+EVENT 415 monitor.start
+EVENT 416 native.click:test-connection
+EVENT 417 adc.observe:1
+EVENT 418 probe.request:1:POST:https://oauth2.googleapis.com/token:timeout=15.0
+EVENT 419 probe.reply:1
+EVENT 420 probe.request:2:POST:https://aiplatform.googleapis.com/v1/projects/review-external-project/locations/global/publishers/google/models/review-new-model:countTokens:timeout=15.0
+PASS CHECK 107 Test preflight actually observes external selected-provider change and rerenders it
+EVENT 421 audio.start:openai:review-openai-a:cancelled=false
+EVENT 422 dictation.update:recording:1:OpenAI · review-openai-a
+EVENT 423 hud.show-spy
+EVENT 424 observed-config.recording-engine:OpenAI · review-openai-a
+FAIL CHECK 108 next idle dictation uses newly observed effective config without waiting for Test network completion
+EVENT 425 dictation.update:recording:2:OpenAI · review-openai-a
+EVENT 426 audio.meter-terminated
+EVENT 427 audio.stop:openai
+EVENT 428 dictation.update:transcribing:3:OpenAI · review-openai-a
+EVENT 429 audio.consume:openai:review-openai-a
+EVENT 430 hud.hide-spy
+EVENT 431 audio.consumer-return:openai
+EVENT 432 audio.remove:synthetic-audio-6CE0D236-5C74-4386-9CE5-FDEEC2112AF0.m4a
+EVENT 433 output.copy:review openai transcript
+EVENT 434 output.type-spy
+EVENT 435 dictation.update:idle:4:OpenAI · review-openai-a
+EVENT 436 monitor.stop
+EVENT 437 controller.make:gemini:review-new-model
+EVENT 438 monitor.start
+EVENT 439 probe.reply:2
+EVENT 440 adc.observe:2
+EVENT 441 monitor.stop
+PASS CHECK 109 observed-config fake recorder stopped at cleanup
+PASS CHECK 110 observed-config no native window ever presented
+PASS CHECK 111 observed-config all owned audio fixtures removed before cleanup
+EVENT 442 cleanup.owned-directory:/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r1/fixtures/review-observed-config-57595CC7-4F49-453B-9099-3B504C02317F
+SUMMARY checks=111 failures=2 events=442
+[exit code: 1]
+
+[exit code: 1]

@@ -1,0 +1,604 @@
+[
+  {
+    "name": "versions",
+    "prescribed_argv": [
+      "swift",
+      "--version"
+    ],
+    "argv": [
+      "swift",
+      "--version"
+    ],
+    "exit": 0,
+    "executed": 0,
+    "passed": 0,
+    "discovered": 0,
+    "elapsed_seconds": 0.513,
+    "raw_sha256": "3a5243a03a24d04aa3fb3e881d7db0a44c861bd9254d5fbc05b990a4f5269461"
+  },
+  {
+    "name": "state-validation",
+    "prescribed_argv": [
+      "npm",
+      "--prefix",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/.hai",
+      "run",
+      "validate-state",
+      "--",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/.hai/state.yaml"
+    ],
+    "argv": [
+      "npm",
+      "--prefix",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/.hai",
+      "run",
+      "validate-state",
+      "--",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/.hai/state.yaml"
+    ],
+    "exit": 0,
+    "executed": 0,
+    "passed": 0,
+    "discovered": 0,
+    "elapsed_seconds": 0.807,
+    "raw_sha256": "03e3e6db1c0a4f3a85e3a5f98058ffede0522aefb41589be86977cf5b4485655"
+  },
+  {
+    "name": "build",
+    "prescribed_argv": [
+      "swift",
+      "build"
+    ],
+    "argv": [
+      "swift",
+      "build",
+      "--scratch-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/fresh-build",
+      "--cache-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/swift-cache",
+      "--config-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/swift-config",
+      "--security-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/swift-security",
+      "--disable-keychain",
+      "--disable-netrc"
+    ],
+    "exit": 0,
+    "executed": 0,
+    "passed": 0,
+    "discovered": 0,
+    "elapsed_seconds": 9.469,
+    "raw_sha256": "a1d8bd522b50b0e5fcd37b2c4974db22d840d4e1f1bef4907d4522aae66e564b"
+  },
+  {
+    "name": "discovery-prescribed",
+    "prescribed_argv": [
+      "swift",
+      "test",
+      "--list-tests"
+    ],
+    "argv": [
+      "swift",
+      "test",
+      "--list-tests",
+      "--scratch-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/fresh-build",
+      "--cache-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/swift-cache",
+      "--config-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/swift-config",
+      "--security-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/swift-security",
+      "--disable-keychain",
+      "--disable-netrc"
+    ],
+    "exit": 0,
+    "executed": 0,
+    "passed": 0,
+    "discovered": 240,
+    "elapsed_seconds": 11.12,
+    "raw_sha256": "ce9ce3b1c895bbac75e57b5b1d4dcf63d43d61dd5589dd00d9112254f6287b81"
+  },
+  {
+    "name": "discovery-modern",
+    "prescribed_argv": [
+      "swift",
+      "test",
+      "list"
+    ],
+    "argv": [
+      "swift",
+      "test",
+      "list",
+      "--scratch-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/fresh-build",
+      "--cache-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/swift-cache",
+      "--config-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/swift-config",
+      "--security-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/swift-security",
+      "--disable-keychain",
+      "--disable-netrc"
+    ],
+    "exit": 0,
+    "executed": 0,
+    "passed": 0,
+    "discovered": 240,
+    "elapsed_seconds": 0.542,
+    "raw_sha256": "e1e44ebedd768482bb47decf8b63065226c2b25b692775c0339166131cbe4bf1"
+  },
+  {
+    "name": "main-page-view",
+    "prescribed_argv": [
+      "swift",
+      "test",
+      "--filter",
+      "EchoTests.MainPageViewTests"
+    ],
+    "argv": [
+      "swift",
+      "test",
+      "--filter",
+      "EchoTests.MainPageViewTests",
+      "--scratch-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/fresh-build",
+      "--cache-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/swift-cache",
+      "--config-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/swift-config",
+      "--security-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/swift-security",
+      "--disable-keychain",
+      "--disable-netrc"
+    ],
+    "exit": 0,
+    "executed": 15,
+    "passed": 15,
+    "discovered": 0,
+    "elapsed_seconds": 2.126,
+    "raw_sha256": "d76210ccb210e6702fead3fcf4d395eeb682b6f487dffe0511597fedc1d7b9b1"
+  },
+  {
+    "name": "ready-hint-exact",
+    "prescribed_argv": [
+      "swift",
+      "test",
+      "--filter",
+      "EchoTests.MainPageViewTests/testReadyHintIsNonActionable"
+    ],
+    "argv": [
+      "swift",
+      "test",
+      "--filter",
+      "EchoTests.MainPageViewTests/testReadyHintIsNonActionable",
+      "--scratch-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/fresh-build",
+      "--cache-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/swift-cache",
+      "--config-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/swift-config",
+      "--security-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/swift-security",
+      "--disable-keychain",
+      "--disable-netrc"
+    ],
+    "exit": 0,
+    "executed": 1,
+    "passed": 1,
+    "discovered": 0,
+    "elapsed_seconds": 0.788,
+    "raw_sha256": "6c3d59c760e5e28756275d8e03cb3d456bda2b288379c32601ab1a7c737aba8c"
+  },
+  {
+    "name": "window-lifecycle",
+    "prescribed_argv": [
+      "swift",
+      "test",
+      "--filter",
+      "EchoTests.WindowLifecycleTests"
+    ],
+    "argv": [
+      "swift",
+      "test",
+      "--filter",
+      "EchoTests.WindowLifecycleTests",
+      "--scratch-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/fresh-build",
+      "--cache-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/swift-cache",
+      "--config-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/swift-config",
+      "--security-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/swift-security",
+      "--disable-keychain",
+      "--disable-netrc"
+    ],
+    "exit": 0,
+    "executed": 10,
+    "passed": 10,
+    "discovered": 0,
+    "elapsed_seconds": 1.843,
+    "raw_sha256": "5c55497ed358edb606bc9c532e7587ae2ff66914a7363aa94c0d96b24c02ebcc"
+  },
+  {
+    "name": "main-page-runtime",
+    "prescribed_argv": [
+      "swift",
+      "test",
+      "--filter",
+      "EchoTests.MainPageRuntimeTests"
+    ],
+    "argv": [
+      "swift",
+      "test",
+      "--filter",
+      "EchoTests.MainPageRuntimeTests",
+      "--scratch-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/fresh-build",
+      "--cache-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/swift-cache",
+      "--config-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/swift-config",
+      "--security-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/swift-security",
+      "--disable-keychain",
+      "--disable-netrc"
+    ],
+    "exit": 0,
+    "executed": 9,
+    "passed": 9,
+    "discovered": 0,
+    "elapsed_seconds": 0.641,
+    "raw_sha256": "16a37d7ad3f7189fb10aef4b66ee9d35308f862494fa4677629621952bd2040f"
+  },
+  {
+    "name": "main-page-state",
+    "prescribed_argv": [
+      "swift",
+      "test",
+      "--filter",
+      "EchoTests.MainPageStateTests"
+    ],
+    "argv": [
+      "swift",
+      "test",
+      "--filter",
+      "EchoTests.MainPageStateTests",
+      "--scratch-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/fresh-build",
+      "--cache-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/swift-cache",
+      "--config-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/swift-config",
+      "--security-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/swift-security",
+      "--disable-keychain",
+      "--disable-netrc"
+    ],
+    "exit": 0,
+    "executed": 10,
+    "passed": 10,
+    "discovered": 0,
+    "elapsed_seconds": 0.627,
+    "raw_sha256": "d4b21a06f30abce728f0a486b96532dbcc77eae82502787ebe171bb1a9b214c5"
+  },
+  {
+    "name": "provider-connection",
+    "prescribed_argv": [
+      "swift",
+      "test",
+      "--filter",
+      "EchoTests.ProviderConnectionTests"
+    ],
+    "argv": [
+      "swift",
+      "test",
+      "--filter",
+      "EchoTests.ProviderConnectionTests",
+      "--scratch-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/fresh-build",
+      "--cache-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/swift-cache",
+      "--config-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/swift-config",
+      "--security-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/swift-security",
+      "--disable-keychain",
+      "--disable-netrc"
+    ],
+    "exit": 0,
+    "executed": 15,
+    "passed": 15,
+    "discovered": 0,
+    "elapsed_seconds": 0.654,
+    "raw_sha256": "929fa72d797ff20949d90f653efc318ae8d50d6225e24afe9e245bc17b7f0fa1"
+  },
+  {
+    "name": "dictation-feedback",
+    "prescribed_argv": [
+      "swift",
+      "test",
+      "--filter",
+      "EchoTests.DictationFeedbackTests"
+    ],
+    "argv": [
+      "swift",
+      "test",
+      "--filter",
+      "EchoTests.DictationFeedbackTests",
+      "--scratch-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/fresh-build",
+      "--cache-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/swift-cache",
+      "--config-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/swift-config",
+      "--security-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/swift-security",
+      "--disable-keychain",
+      "--disable-netrc"
+    ],
+    "exit": 0,
+    "executed": 9,
+    "passed": 9,
+    "discovered": 0,
+    "elapsed_seconds": 0.629,
+    "raw_sha256": "53b584294b8688cf75352820bc067261cb89cde94fca48c18843143a43ee9a27"
+  },
+  {
+    "name": "recording-meter",
+    "prescribed_argv": [
+      "swift",
+      "test",
+      "--filter",
+      "EchoTests.RecordingMeterTests"
+    ],
+    "argv": [
+      "swift",
+      "test",
+      "--filter",
+      "EchoTests.RecordingMeterTests",
+      "--scratch-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/fresh-build",
+      "--cache-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/swift-cache",
+      "--config-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/swift-config",
+      "--security-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/swift-security",
+      "--disable-keychain",
+      "--disable-netrc"
+    ],
+    "exit": 0,
+    "executed": 6,
+    "passed": 6,
+    "discovered": 0,
+    "elapsed_seconds": 0.641,
+    "raw_sha256": "77d80f05a1d172fff7010110ea81e32e803887b5b25e94b98b9841bf07c71898"
+  },
+  {
+    "name": "launch-at-login",
+    "prescribed_argv": [
+      "swift",
+      "test",
+      "--filter",
+      "EchoTests.LaunchAtLoginTests"
+    ],
+    "argv": [
+      "swift",
+      "test",
+      "--filter",
+      "EchoTests.LaunchAtLoginTests",
+      "--scratch-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/fresh-build",
+      "--cache-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/swift-cache",
+      "--config-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/swift-config",
+      "--security-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/swift-security",
+      "--disable-keychain",
+      "--disable-netrc"
+    ],
+    "exit": 0,
+    "executed": 38,
+    "passed": 38,
+    "discovered": 0,
+    "elapsed_seconds": 0.623,
+    "raw_sha256": "9c0895166fa6b6ffe19dd18c6cfd9ed9677736bbda3eb280f0ccf28594e57fe7"
+  },
+  {
+    "name": "app-config",
+    "prescribed_argv": [
+      "swift",
+      "test",
+      "--filter",
+      "EchoTests.AppConfigTests"
+    ],
+    "argv": [
+      "swift",
+      "test",
+      "--filter",
+      "EchoTests.AppConfigTests",
+      "--scratch-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/fresh-build",
+      "--cache-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/swift-cache",
+      "--config-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/swift-config",
+      "--security-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/swift-security",
+      "--disable-keychain",
+      "--disable-netrc"
+    ],
+    "exit": 0,
+    "executed": 12,
+    "passed": 12,
+    "discovered": 0,
+    "elapsed_seconds": 0.618,
+    "raw_sha256": "c495362bbadc76596584cc9b49d8da1bab9ff5af90eed698d5c2bc438457d6fb"
+  },
+  {
+    "name": "vertex-auth",
+    "prescribed_argv": [
+      "swift",
+      "test",
+      "--filter",
+      "EchoTests.VertexAuthTests"
+    ],
+    "argv": [
+      "swift",
+      "test",
+      "--filter",
+      "EchoTests.VertexAuthTests",
+      "--scratch-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/fresh-build",
+      "--cache-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/swift-cache",
+      "--config-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/swift-config",
+      "--security-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/swift-security",
+      "--disable-keychain",
+      "--disable-netrc"
+    ],
+    "exit": 0,
+    "executed": 11,
+    "passed": 11,
+    "discovered": 0,
+    "elapsed_seconds": 0.623,
+    "raw_sha256": "9a34c758eba7de5ca8e57752553ae56acd87e94e766df9f9ba7463877e319076"
+  },
+  {
+    "name": "dictation-controller",
+    "prescribed_argv": [
+      "swift",
+      "test",
+      "--filter",
+      "EchoTests.DictationControllerBehaviorTests"
+    ],
+    "argv": [
+      "swift",
+      "test",
+      "--filter",
+      "EchoTests.DictationControllerBehaviorTests",
+      "--scratch-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/fresh-build",
+      "--cache-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/swift-cache",
+      "--config-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/swift-config",
+      "--security-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/swift-security",
+      "--disable-keychain",
+      "--disable-netrc"
+    ],
+    "exit": 0,
+    "executed": 7,
+    "passed": 7,
+    "discovered": 0,
+    "elapsed_seconds": 0.616,
+    "raw_sha256": "2b73032d8d9ba6296b3a0ba07a214b9a7cc012c5247ffa448bdc977f532772d1"
+  },
+  {
+    "name": "full-regression",
+    "prescribed_argv": [
+      "swift",
+      "test"
+    ],
+    "argv": [
+      "swift",
+      "test",
+      "--scratch-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/fresh-build",
+      "--cache-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/swift-cache",
+      "--config-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/swift-config",
+      "--security-path",
+      "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/swift-security",
+      "--disable-keychain",
+      "--disable-netrc"
+    ],
+    "exit": 0,
+    "executed": 240,
+    "passed": 240,
+    "discovered": 0,
+    "elapsed_seconds": 3.018,
+    "raw_sha256": "4084e9e315c54dde75980c18b08111779fe8c9731e4abab8eb73fa69a57707be"
+  },
+  {
+    "name": "tracked-whitespace",
+    "prescribed_argv": [
+      "git",
+      "diff",
+      "--check",
+      "HEAD",
+      "--",
+      "Sources",
+      "Tests",
+      "docs",
+      "README.md",
+      "AGENTS.md",
+      "devlogs.md",
+      "Package.swift"
+    ],
+    "argv": [
+      "git",
+      "diff",
+      "--check",
+      "HEAD",
+      "--",
+      "Sources",
+      "Tests",
+      "docs",
+      "README.md",
+      "AGENTS.md",
+      "devlogs.md",
+      "Package.swift"
+    ],
+    "exit": 0,
+    "executed": 0,
+    "passed": 0,
+    "discovered": 0,
+    "elapsed_seconds": 0.037,
+    "raw_sha256": "16ae39432b1bda8cde3f5ff527b0e240e3205888e34c720668d649fe04254261"
+  },
+  {
+    "name": "staged-whitespace",
+    "prescribed_argv": [
+      "git",
+      "diff",
+      "--cached",
+      "--check",
+      "--",
+      "Sources",
+      "Tests",
+      "docs",
+      "README.md",
+      "AGENTS.md",
+      "devlogs.md",
+      "Package.swift"
+    ],
+    "argv": [
+      "git",
+      "diff",
+      "--cached",
+      "--check",
+      "--",
+      "Sources",
+      "Tests",
+      "docs",
+      "README.md",
+      "AGENTS.md",
+      "devlogs.md",
+      "Package.swift"
+    ],
+    "exit": 0,
+    "executed": 0,
+    "passed": 0,
+    "discovered": 0,
+    "elapsed_seconds": 0.024,
+    "raw_sha256": "cf683f6e543ea8c6090655206b30b2617b059b0f282d864ca6a77c4173fa9643"
+  }
+]

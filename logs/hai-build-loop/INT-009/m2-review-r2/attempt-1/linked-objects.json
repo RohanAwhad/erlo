@@ -1,0 +1,22 @@
+{
+  "gates-attempt-2/fresh-build/arm64-apple-macosx/debug/Echo.build/AppDelegate.swift.o": "ff0ff8415fd048f41f74acc80eb9224ddda8248f3337db4b69295c8839bd6a05",
+  "gates-attempt-2/fresh-build/arm64-apple-macosx/debug/Echo.build/AppState.swift.o": "86ee95e34b9e52e551e37f2f23d395a81b9249923fa58aa25be47f1c6074e067",
+  "gates-attempt-2/fresh-build/arm64-apple-macosx/debug/Echo.build/AppStore.swift.o": "d4f703886fcb6026ccdfd3fefa04e654839d3451b7df55d1ab840b9e49ddee7f",
+  "gates-attempt-2/fresh-build/arm64-apple-macosx/debug/Echo.build/DictationController.swift.o": "664cea534b7e7bb14e321abb7b16d22ee8410c1feea5233c3ba1ab72e48def11",
+  "gates-attempt-2/fresh-build/arm64-apple-macosx/debug/Echo.build/EchoMainMenu.swift.o": "7d568dca9c06624db12104a34d8b84b3d42679437875091de1d274669d6ccbce",
+  "gates-attempt-2/fresh-build/arm64-apple-macosx/debug/Echo.build/EchoWindowController.swift.o": "a453214ad7c553fde29afed0836b742121ed558beb57895d58fa227df23dbe26",
+  "gates-attempt-2/fresh-build/arm64-apple-macosx/debug/Echo.build/GeminiTranscriber.swift.o": "4dfe0947a03158c8eeb6b1025fd0e21c7b2deaafa4fef58b75675f20f39f5108",
+  "gates-attempt-2/fresh-build/arm64-apple-macosx/debug/Echo.build/HotkeyMonitor.swift.o": "4a7189be658e30603a10e2908e189a32e36086ea289752974b06653b655ad9f5",
+  "gates-attempt-2/fresh-build/arm64-apple-macosx/debug/Echo.build/LaunchAtLogin.swift.o": "61707c18d3413abfd4bf626ac7a89eb29037bee2fb06092436f47a141756ccb6",
+  "gates-attempt-2/fresh-build/arm64-apple-macosx/debug/Echo.build/Logging.swift.o": "e594a321fb273aa6656480f268d81bdcbb9e1fd83afb795f2e58c51a8c1a669b",
+  "gates-attempt-2/fresh-build/arm64-apple-macosx/debug/Echo.build/MainPageRuntime.swift.o": "1e07ae3ae98e5a7478fabc4e87d9a5814905c3bc5e58f68891daab5c994d771f",
+  "gates-attempt-2/fresh-build/arm64-apple-macosx/debug/Echo.build/ProviderConnection.swift.o": "244d8dbd067c3f34ce1c30a4f23b4526422dd217378667882fb003a9a0fe5e2a",
+  "gates-attempt-2/fresh-build/arm64-apple-macosx/debug/Echo.build/RecordingHudController.swift.o": "cc3a915909facfbdec61fbafccd71477574989116278420bfe7d04191e4d8e09",
+  "gates-attempt-2/fresh-build/arm64-apple-macosx/debug/Echo.build/SetupState.swift.o": "96893e466a41522e690378368dd2fed45487e63a5a930e339d3075b602d4a341",
+  "gates-attempt-2/fresh-build/arm64-apple-macosx/debug/Echo.build/ShellEnvSeed.swift.o": "accf47d178c4696aa2bcac8575264f9712d81375d2bfa296b809e02816fa4214",
+  "gates-attempt-2/fresh-build/arm64-apple-macosx/debug/Echo.build/SpeechHudController.swift.o": "be5fab8e6ff2deffd62cd081a95f42b2496cb5caebac46a4f146979a85fc8416",
+  "gates-attempt-2/fresh-build/arm64-apple-macosx/debug/Echo.build/SpeechPlayback.swift.o": "6a0a50c543359fe890393e4a542442a75cb901d364b233acc5ee7d7938eea596",
+  "gates-attempt-2/fresh-build/arm64-apple-macosx/debug/Echo.build/SpeechService.swift.o": "518c80cde18fd52a3d8c138421edd19e537b187089cd607cd956325cd696c27c",
+  "gates-attempt-2/fresh-build/arm64-apple-macosx/debug/Echo.build/Transcriber.swift.o": "cf01c515f9d5c6be64cc07ea2786b5093f77e870019f0720071a3350f19408f8",
+  "gates-attempt-2/fresh-build/arm64-apple-macosx/debug/Echo.build/VertexAuth.swift.o": "6c009cbde2789d074246025b8f2e64daa9885f0c1279d50c4fc9af098d66c956"
+}

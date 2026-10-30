@@ -1,0 +1,9 @@
+{
+  "checks" : 111,
+  "events" : 442,
+  "failures" : [
+    "actual delegate Quit cancels all queued OS\/output effects before entering injected boundary",
+    "next idle dictation uses newly observed effective config without waiting for Test network completion"
+  ],
+  "mode" : "offline-native-with-injected-boundaries"
+}

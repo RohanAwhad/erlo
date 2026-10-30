@@ -1,0 +1,18 @@
+[
+  {
+    "label": "WindowLifecycleTests",
+    "argv": [
+      "swift",
+      "test",
+      "--filter",
+      "EchoTests.WindowLifecycleTests"
+    ],
+    "exit": 1,
+    "discovered": 0,
+    "xctest_totals": [
+      "10",
+      "1"
+    ],
+    "log": "logs/hai-build-loop/INT-009/m2-builder-revision/permission-probe-r1/WindowLifecycleTests.log"
+  }
+]

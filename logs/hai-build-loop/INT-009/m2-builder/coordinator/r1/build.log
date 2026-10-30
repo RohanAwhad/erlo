@@ -1,0 +1,19 @@
+{"cwd": "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page", "argv": ["swift", "build"], "environment_names": ["AI_OBSIDIAN_VAULT_PATH", "ANDROID_HOME", "ANTHROPIC_MODEL", "ANTHROPIC_SMALL_FAST_MODEL", "ANTHROPIC_VERTEX_PROJECT_ID", "BUN_INSTALL", "CLAUDE_CODE_DISABLE_ADAPTIVE_THINKING", "CLAUDE_CODE_USE_VERTEX", "CLOUD_ML_REGION", "COMMAND_MODE", "DSH_HOME", "DSH_PROFILE", "DSH_PROFILE_DIR", "DSH_SESSION_ID", "DSH_SHELL", "DSH_WEB_URL", "ECHO_TEST_ROOT", "ELECTRON_RUN_AS_NODE", "FPATH", "GIT_PAGER", "GOOGLE_CLOUD_PROJECT", "GOOGLE_VERTEX_LOCATION", "HOME", "HOMEBREW_CELLAR", "HOMEBREW_NO_AUTO_UPDATE", "HOMEBREW_PREFIX", "HOMEBREW_REPOSITORY", "INFOPATH", "JAVA_HOME", "JIRA_EMAIL", "LANG", "LOGNAME", "MallocNanoZone", "NO_COLOR", "NVM_DIR", "OPENCODE_SMALL_FAST_MODEL", "OSLogRateLimit", "PAGER", "PATH", "PHONEMIZER_ESPEAK_LIBRARY", "PWD", "ROHAN_OBSIDIAN_VAULT_PATH", "SHELL", "SHLVL", "SSH_AUTH_SOCK", "TERM", "TMPDIR", "USER", "UTILS_DIR", "VAULT_ADDR", "VERTEX_LOCATION", "VIPSHOME", "VPN_USERNAME", "WANDB_BASE_URL", "XPC_FLAGS", "XPC_SERVICE_NAME", "_", "__CFBundleIdentifier", "__CF_USER_TEXT_ENCODING"], "fixture_root": "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-builder/coordinator/r1/fixtures"}
+[0/1] Planning build
+Building for debugging...
+[0/5] Write sources
+[1/5] Write swift-version--58304C5D6DBC2206.txt
+[3/13] Compiling Echo RecordingHudController.swift
+[4/13] Emitting module Echo
+[5/13] Compiling Echo AppStore.swift
+[6/13] Compiling Echo HotkeyMonitor.swift
+[7/13] Compiling Echo AppState.swift
+[8/13] Compiling Echo AppDelegate.swift
+[9/13] Compiling Echo EchoWindowController.swift
+[10/13] Compiling Echo MainPageRuntime.swift
+[10/13] Write Objects.LinkFileList
+[11/13] Linking Echo
+[12/13] Applying Echo
+Build complete! (2.22s)
+
+EXIT_CODE=0

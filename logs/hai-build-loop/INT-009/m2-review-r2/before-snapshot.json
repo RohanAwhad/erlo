@@ -1,0 +1,426 @@
+{
+  "files": {
+    ".hai/changes/change.main_page/checkpoints/0001-intent.json": {
+      "mode": "0600",
+      "sha256": "0d41bd8c3c9e60fb77db0c9517bff7352c4a89b581da2b5afb5daa9b571193df",
+      "tracked": true
+    },
+    ".hai/changes/change.main_page/checkpoints/0002-reconciliation.json": {
+      "mode": "0600",
+      "sha256": "8368f4c282c96dda8f7075d08cff55432a04e2d9273cd0f337837b2e9dab5cd8",
+      "tracked": true
+    },
+    ".hai/changes/change.main_page/checkpoints/0003-intent.json": {
+      "mode": "0600",
+      "sha256": "efb26dc69c34d6339503fdc8f1d82707f5a5cf41df133d0e53d64866768f1064",
+      "tracked": true
+    },
+    ".hai/changes/change.main_page/checkpoints/0004-review.json": {
+      "mode": "0600",
+      "sha256": "30af49f3b198dc97b5cdea994b44e2228cb341d0b4e1ef94c4d7f30338e530df",
+      "tracked": true
+    },
+    ".hai/changes/change.main_page/checkpoints/0005-contract.json": {
+      "mode": "0600",
+      "sha256": "1c52b246be49066278d991329566a5a8d44fe0271e6822d1d7e53087ab23c0a2",
+      "tracked": true
+    },
+    ".hai/changes/change.main_page/checkpoints/0006-implementation.json": {
+      "mode": "0600",
+      "sha256": "d4f04838f866da6c94d4973c8bcc010aa05cdcb8162dd70711e3faa73b1a87d8",
+      "tracked": true
+    },
+    ".hai/changes/change.main_page/checkpoints/0007-verification.json": {
+      "mode": "0600",
+      "sha256": "00142042ebcd9b85a0e807067438ae80886c6a0787e07518aa82547df4d19153",
+      "tracked": true
+    },
+    ".hai/changes/change.main_page/checkpoints/0008-review.json": {
+      "mode": "0600",
+      "sha256": "1ce5a38b28d1c169180441fdc93a2b4f3710235f1cf9c7fdeb934420fda0424b",
+      "tracked": true
+    },
+    ".hai/changes/change.main_page/checkpoints/0009-implementation.json": {
+      "mode": "0600",
+      "sha256": "bc426e3422bd53f329debc23885f7e81a142abc2682f04cbd34851ab5cca83f5",
+      "tracked": true
+    },
+    ".hai/changes/change.main_page/checkpoints/0010-verification.json": {
+      "mode": "0600",
+      "sha256": "992be2e923c420f08e1df450eb525881d5bde7af34e7606f8035b1ced4818997",
+      "tracked": true
+    },
+    ".hai/changes/change.main_page/checkpoints/0011-review.json": {
+      "mode": "0600",
+      "sha256": "5c0f2faf356ebd5b7970bef84f5d919bd21c95d2ccc094291d8129d9aef81ced",
+      "tracked": true
+    },
+    ".hai/changes/change.main_page/checkpoints/0012-delivery.json": {
+      "mode": "0600",
+      "sha256": "2948c238c96c804b659b9f1ed85dcefc5754a7eb9a3a50a6144af9a2c7f82602",
+      "tracked": false
+    },
+    ".hai/changes/change.main_page/checkpoints/0013-implementation.json": {
+      "mode": "0600",
+      "sha256": "aaecfc428c9e374b6cfcc38da63a6e4cf83aa6182466422cea6f575a3f677063",
+      "tracked": false
+    },
+    ".hai/changes/change.main_page/checkpoints/0014-implementation.json": {
+      "mode": "0600",
+      "sha256": "9a8c86684e64f31ab39191bb7508c9766e01a731ce36d8b5d32ac2092ef1c163",
+      "tracked": false
+    },
+    ".hai/changes/change.main_page/checkpoints/0015-verification.json": {
+      "mode": "0600",
+      "sha256": "5aee2922de2d40a502b88ba5737df131de20317c027882e99f833bf7f1004ff1",
+      "tracked": false
+    },
+    ".hai/changes/change.main_page/checkpoints/0016-review.json": {
+      "mode": "0600",
+      "sha256": "e3eaa7da4393dda4dd56b534c89b9256a478f95e115660f1b1071008643a56c8",
+      "tracked": false
+    },
+    ".hai/changes/change.main_page/checkpoints/0017-implementation.json": {
+      "mode": "0600",
+      "sha256": "f3f7d9f2cc2320537baafc7367a85ee87714172132513be32ca468780bf81422",
+      "tracked": false
+    },
+    ".hai/state.yaml": {
+      "mode": "0644",
+      "sha256": "bf07998fa3c3848a26d940663e69955701e2095b1f8b15b221b60ef777a5f0cb",
+      "tracked": true
+    },
+    "AGENTS.md": {
+      "mode": "0644",
+      "sha256": "aeae89dacd8e2fbe594276f584f878dea505a7f100474eaaac9d19884ba6c719",
+      "tracked": true
+    },
+    "Package.swift": {
+      "mode": "0644",
+      "sha256": "cb41243325e7cbe218f26ffeada746bd9112f640440a2027d5e4f732105befbe",
+      "tracked": true
+    },
+    "README.md": {
+      "mode": "0644",
+      "sha256": "f119d0bbc0db8af2dec6b566adb91d2beb346dc941504cc73a562bf8cc1bad10",
+      "tracked": true
+    },
+    "Sources/superwhisper/AppDelegate.swift": {
+      "mode": "0644",
+      "sha256": "721ea6590de9daef256ebd03a579d68a480ca62ca1f0f46c7cea273e5371c366",
+      "tracked": true
+    },
+    "Sources/superwhisper/AppState.swift": {
+      "mode": "0644",
+      "sha256": "4abeed036db0a23ce720d2028fedc9e96abc88fb5a3710b7c26bb72a92bdfe15",
+      "tracked": true
+    },
+    "Sources/superwhisper/AppStore.swift": {
+      "mode": "0644",
+      "sha256": "1b41c2999402c3861fd4b24c36492bcafde9ac512b62ad00f4f288ca1b57b47c",
+      "tracked": true
+    },
+    "Sources/superwhisper/DictationController.swift": {
+      "mode": "0644",
+      "sha256": "be0b520d5a63f955d21789b832cd4d7d843cc4a7f538e09ec3fb93a490ca235a",
+      "tracked": true
+    },
+    "Sources/superwhisper/GeminiTranscriber.swift": {
+      "mode": "0644",
+      "sha256": "ca82c876090f343f8dc61790c48376665eab4b6a139250b97cfe099820266132",
+      "tracked": true
+    },
+    "Sources/superwhisper/HotkeyMonitor.swift": {
+      "mode": "0644",
+      "sha256": "92121c08d3531deff72daa6298183494ae1e4312f75167ec2a71f68d0f928bc2",
+      "tracked": true
+    },
+    "Sources/superwhisper/LaunchAtLogin.swift": {
+      "mode": "0600",
+      "sha256": "9d4d0360a4e8b1093736b49b7014d97e528c66c8c5e8ef8ed046ad1b0d4251d1",
+      "tracked": true
+    },
+    "Sources/superwhisper/Logging.swift": {
+      "mode": "0644",
+      "sha256": "56e77eab8aadd6d9fbbd0d9c6373d0edb87aa8f68b37728b3458fd0ad4b6dfc9",
+      "tracked": true
+    },
+    "Sources/superwhisper/MainPageRuntime.swift": {
+      "mode": "0600",
+      "sha256": "1f1040837a7c1914686e41a25817764821b2fb6c96828411a3d3b9de07a75fd8",
+      "tracked": false
+    },
+    "Sources/superwhisper/ProviderConnection.swift": {
+      "mode": "0600",
+      "sha256": "b6ea5d06988c61ab5605d67f374564a7d2c7434a041886f02f3e24a54d405389",
+      "tracked": true
+    },
+    "Sources/superwhisper/SetupState.swift": {
+      "mode": "0600",
+      "sha256": "76ecc328f0d74128e742fa96088796425556ed7587d1ffb11a73df8a6bd93a33",
+      "tracked": true
+    },
+    "Sources/superwhisper/ShellEnvSeed.swift": {
+      "mode": "0644",
+      "sha256": "9be5850743aa446fecc42f3ebd0fb1e167bc430fcec124c39dd8a72ae1639e3c",
+      "tracked": true
+    },
+    "Sources/superwhisper/SpeechPlayback.swift": {
+      "mode": "0644",
+      "sha256": "3c62acdb3129fb38fed95523e8544c8a4e2af4c23b21efc9cfaf4f60c992efb4",
+      "tracked": true
+    },
+    "Sources/superwhisper/SpeechService.swift": {
+      "mode": "0644",
+      "sha256": "8bfeeff876d9ea97fa1779f3e0e33b1a7103449577edee62af68e3ecba75324c",
+      "tracked": true
+    },
+    "Sources/superwhisper/Transcriber.swift": {
+      "mode": "0644",
+      "sha256": "0f11bbd9c24b0e7622c0cf0c925cb2b0d47d5486cc1d6ff0fd887f767bdd165c",
+      "tracked": true
+    },
+    "Sources/superwhisper/UI/EchoMainMenu.swift": {
+      "mode": "0644",
+      "sha256": "d8bc09cfadbf5554acc6962f978463015af6aa6c5bf9d097ce3ce15645ff7a7e",
+      "tracked": true
+    },
+    "Sources/superwhisper/UI/EchoWindowController.swift": {
+      "mode": "0644",
+      "sha256": "b35a98b90d520b3acc3910771006dad785611e9bd79b69e7f51abd88a6b4a38d",
+      "tracked": true
+    },
+    "Sources/superwhisper/UI/RecordingHudController.swift": {
+      "mode": "0600",
+      "sha256": "56e41ca7976f92dcd19c7aa26a62f07cd32f6bbda9978a6508caf01ad280f8fc",
+      "tracked": false
+    },
+    "Sources/superwhisper/UI/SpeechHudController.swift": {
+      "mode": "0644",
+      "sha256": "60189d0586e3bd5d06ed0ae656daadb5af4db8764011ee458550b968632aa893",
+      "tracked": true
+    },
+    "Sources/superwhisper/VertexAuth.swift": {
+      "mode": "0644",
+      "sha256": "4d584543ce8f0e4e645eaedbb2459a60f265d5e56298f8e0c79e518a9cc30d9d",
+      "tracked": true
+    },
+    "Tests/EchoTests/AppBehaviorTests.swift": {
+      "mode": "0644",
+      "sha256": "3fb722484c0c7cfe5bdd2d7f6054f50e18cce27f81380da088da1ca998659639",
+      "tracked": true
+    },
+    "Tests/EchoTests/AppConfigTests.swift": {
+      "mode": "0644",
+      "sha256": "a14aa9732f56e709f2f757bcd59f8058ff383904ef1e69486048d8b31c44c29b",
+      "tracked": true
+    },
+    "Tests/EchoTests/AppStoreFlowTests.swift": {
+      "mode": "0644",
+      "sha256": "ce53b2fa75598d3b6582a20ae579585e77a213e815038a125733446d1e630842",
+      "tracked": true
+    },
+    "Tests/EchoTests/DictationBehaviorTests.swift": {
+      "mode": "0644",
+      "sha256": "ff339bc0680ab1a55319b68120f939f339b18e5bbff34e0cacf251c413920f02",
+      "tracked": true
+    },
+    "Tests/EchoTests/DictationControllerBehaviorTests.swift": {
+      "mode": "0644",
+      "sha256": "789062565316037357fb340269b299553a63a877cce3fd3bff38282a9601917f",
+      "tracked": true
+    },
+    "Tests/EchoTests/DictationFeedbackTests.swift": {
+      "mode": "0600",
+      "sha256": "d7cadf5601899ff4cbb9cca38b57fdd593966400d6150bcd99c7d643280dc8c0",
+      "tracked": true
+    },
+    "Tests/EchoTests/EchoMainMenuTests.swift": {
+      "mode": "0644",
+      "sha256": "b472aff67be08a1b2f79aefd4dcbd54d6b692297df7739af9159c4a1d91f18a1",
+      "tracked": true
+    },
+    "Tests/EchoTests/Fixtures/transcription_error.json": {
+      "mode": "0644",
+      "sha256": "ad9eb0cc1aefe0b7b0cb866babfdb4065cce550e8a8b71711dfce62bb1ab1634",
+      "tracked": true
+    },
+    "Tests/EchoTests/Fixtures/transcription_success.json": {
+      "mode": "0644",
+      "sha256": "4385f232fe34a4f70ea83c066e85ccad63133863e34d8abcb04900955bceee91",
+      "tracked": true
+    },
+    "Tests/EchoTests/GeminiTranscriberTests.swift": {
+      "mode": "0644",
+      "sha256": "fcbf546911976408ff5cc1ac2d7ef5a632ee88606776445413d594c45b0ca80d",
+      "tracked": true
+    },
+    "Tests/EchoTests/LaunchAtLoginTests.swift": {
+      "mode": "0600",
+      "sha256": "65abb730cf0521431061a6ea002306cecc6e83e222439d2747a081b74b7f0769",
+      "tracked": true
+    },
+    "Tests/EchoTests/MainPageRuntimeTests.swift": {
+      "mode": "0600",
+      "sha256": "b57c806045929c8aa94bc8ab3f885140e304dd0482bcdd0244c5de02b1a7d477",
+      "tracked": false
+    },
+    "Tests/EchoTests/MainPageStateTests.swift": {
+      "mode": "0600",
+      "sha256": "a73d43e13b859af73c81661e0335a686e7fcdc0e1a56971617e3b34eff2a81f2",
+      "tracked": true
+    },
+    "Tests/EchoTests/MainPageViewTests.swift": {
+      "mode": "0600",
+      "sha256": "35ba00d6f560d96e2b44980f2c814457585028233efc91155f885b443ac4dbd3",
+      "tracked": false
+    },
+    "Tests/EchoTests/MultipartBodyTests.swift": {
+      "mode": "0644",
+      "sha256": "d002db5896946f7c2c9c9242012f617bc0734ae88fcd455a84565e824b755a27",
+      "tracked": true
+    },
+    "Tests/EchoTests/OpenAITranscriberTests.swift": {
+      "mode": "0644",
+      "sha256": "10ab1637414e2a413ab67c39ba9f27eba4561e95258d5d9552d051af22b9af13",
+      "tracked": true
+    },
+    "Tests/EchoTests/PermissionGuidanceTests.swift": {
+      "mode": "0644",
+      "sha256": "a887fa0cde7ad2b06aca4ab8feb350413e744174cf7aa8752d1cc54ac7f81cea",
+      "tracked": true
+    },
+    "Tests/EchoTests/ProviderConnectionTests.swift": {
+      "mode": "0600",
+      "sha256": "b4ad9f62d84f4e3c2c5f05aed46a2691af7c9ea09abc9a864cf22af2bc1f19ad",
+      "tracked": true
+    },
+    "Tests/EchoTests/RecordingMeterTests.swift": {
+      "mode": "0600",
+      "sha256": "b50580182b9b5b48deeeb83393d3699c3df762d5cfd26c720256a590d690d831",
+      "tracked": true
+    },
+    "Tests/EchoTests/ShellEnvSeedTests.swift": {
+      "mode": "0644",
+      "sha256": "ea1f92a445f547b689ec97fca0bb298fe062816bec453ba5b15c86cb0f0de1b9",
+      "tracked": true
+    },
+    "Tests/EchoTests/SpeechPlaybackTests.swift": {
+      "mode": "0644",
+      "sha256": "47f5fb69d934ab75a58d5a16fa96dc252477709131e0d295d987fa8ec13882e1",
+      "tracked": true
+    },
+    "Tests/EchoTests/SpeechServiceTests.swift": {
+      "mode": "0644",
+      "sha256": "cc202ed914c9a4927454804bc374f9318c995d4a0e6cc95faad447b80816d5d7",
+      "tracked": true
+    },
+    "Tests/EchoTests/TestPaths.swift": {
+      "mode": "0600",
+      "sha256": "5910010dbf5dfb75cc81cfda8ee751e7036cdc81b54423325ec515882cf29f2b",
+      "tracked": true
+    },
+    "Tests/EchoTests/TestPathsTests.swift": {
+      "mode": "0600",
+      "sha256": "ab743049b4d45d3083b4644c0eb0267c8e3321bef79b7aafc88dcd28540f834f",
+      "tracked": true
+    },
+    "Tests/EchoTests/TextPasterTests.swift": {
+      "mode": "0644",
+      "sha256": "165adfd62f880594da320f1f146e412c11ea177e93d8cbe51eeb7407aa437362",
+      "tracked": true
+    },
+    "Tests/EchoTests/VertexAuthTests.swift": {
+      "mode": "0644",
+      "sha256": "cff3e92999d94787ee7ac44bfae11d89c1d48c40fcad5385a621d19dbc2382c2",
+      "tracked": true
+    },
+    "Tests/EchoTests/WindowLifecycleTests.swift": {
+      "mode": "0600",
+      "sha256": "9b2eefdb8bfd5a13df6aba9a484bd4d04c501706905c46b397f564ac0625a943",
+      "tracked": false
+    },
+    "devlogs.md": {
+      "mode": "0644",
+      "sha256": "ceb27706eda1d317ab111b509d98361f24c4d0d9754405847a7b14d78ad746c5",
+      "tracked": true
+    },
+    "docs/RESEARCH_superwhisper_echo.md": {
+      "mode": "0644",
+      "sha256": "37ce25a6c548d3a6aa0b043810da91a1d73cc86d771bfd3930f37a7ce9aeeb69",
+      "tracked": true
+    },
+    "docs/SETUP.md": {
+      "mode": "0644",
+      "sha256": "11766b23e057ee38c92ae5b61a4b83a144874bddecc2f5cf9b72c50b572e556f",
+      "tracked": true
+    },
+    "docs/speak-with-echo-spec.md": {
+      "mode": "0644",
+      "sha256": "be4e1cf5b38c116b2ecaaa0ba851b7943dbf38fde8fc4819cbe14891806360a8",
+      "tracked": true
+    },
+    "docs/troubleshooting-permissions.md": {
+      "mode": "0644",
+      "sha256": "d2729f29d758d5313797e90ed7cfda11751e3e25a50876f6caf3875586650569",
+      "tracked": true
+    },
+    "docs/ui-drafts/01-setup-view.png": {
+      "mode": "0644",
+      "sha256": "176d4d2e1d922202b5cb5d79b7116e0cebe66d67bfd05b2ed35ddca6ed1a60a1",
+      "tracked": true
+    },
+    "docs/ui-drafts/02-recording-hud.png": {
+      "mode": "0644",
+      "sha256": "bcb54fd4af73a79cff81e69acc04f3b22a0217a94c09893e36c738a0088262f1",
+      "tracked": true
+    },
+    "docs/ui-drafts/02b-recording-window.png": {
+      "mode": "0644",
+      "sha256": "c4b486c05c6bf533b55a982d16d6aa58da5b2755de856b4e2922f65fe3c8ec61",
+      "tracked": true
+    },
+    "docs/ui-drafts/prompts.md": {
+      "mode": "0644",
+      "sha256": "61f006a2acf9d43fb5eb4a4f2019c54a2f96ab18f5935b6aba33a737ee91edd0",
+      "tracked": true
+    },
+    "logs/hai-build-loop/INT-009/spec-approved.json": {
+      "mode": "0644",
+      "sha256": "21761263bbb26957aaeb84f494d187d8d53ad73eb623d127600f69486e813528",
+      "tracked": true
+    },
+    "logs/hai-build-loop/INT-009/spec-review-r1.md": {
+      "mode": "0600",
+      "sha256": "511bd22bca035963617ae9a4605b49c01ffdda025754add41035dc1d93ec2277",
+      "tracked": true
+    },
+    "scripts/install_app.sh": {
+      "mode": "0755",
+      "sha256": "bcce76ec3ffd69127f67705f9b4451ebea84810c042d9b6fd1f17d8c130b8b92",
+      "tracked": true
+    },
+    "scripts/package_release.sh": {
+      "mode": "0755",
+      "sha256": "251c0470f008c177087f89b275e9b561d465aa7166e4ea944f903cd4ea55e98a",
+      "tracked": true
+    },
+    "spec.md": {
+      "mode": "0600",
+      "sha256": "f0a9c3571bdd40c97cbe7c83e5c853902ee96772e9411166a2ca5571a8fc15ff",
+      "tracked": true
+    }
+  },
+  "head": "69638897ef2604be2dc149260a78ada82550b7ec",
+  "head_diff_sha256": "c0c0a34dbace204aac8c378de29f79c6c45c14626d06f7ce1096f724c22afb56",
+  "session_id": "session-1cc5b908-5351-4702-bc4f-c77e9f208886",
+  "staged_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "status": " M AGENTS.md\n M README.md\n M Sources/superwhisper/AppDelegate.swift\n M Sources/superwhisper/AppState.swift\n M Sources/superwhisper/AppStore.swift\n M Sources/superwhisper/DictationController.swift\n M Sources/superwhisper/HotkeyMonitor.swift\n M Sources/superwhisper/UI/EchoWindowController.swift\n M devlogs.md\n M docs/SETUP.md\n?? .hai/changes/change.main_page/checkpoints/0012-delivery.json\n?? .hai/changes/change.main_page/checkpoints/0013-implementation.json\n?? .hai/changes/change.main_page/checkpoints/0014-implementation.json\n?? .hai/changes/change.main_page/checkpoints/0015-verification.json\n?? .hai/changes/change.main_page/checkpoints/0016-review.json\n?? .hai/changes/change.main_page/checkpoints/0017-implementation.json\n?? Sources/superwhisper/MainPageRuntime.swift\n?? Sources/superwhisper/UI/RecordingHudController.swift\n?? Tests/EchoTests/MainPageRuntimeTests.swift\n?? Tests/EchoTests/MainPageViewTests.swift\n?? Tests/EchoTests/WindowLifecycleTests.swift\n",
+  "unstaged_diff_sha256": "c0c0a34dbace204aac8c378de29f79c6c45c14626d06f7ce1096f724c22afb56",
+  "workspace": {
+    "base_commit": "6383933dd67055179ee30df315dbdf65ddbb3b18",
+    "branch": "hai/INT-009-main-page",
+    "source_root": "/Users/rawhad/1_Projects/personal_projects/superwhisper",
+    "worktree_root": "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page"
+  }
+}

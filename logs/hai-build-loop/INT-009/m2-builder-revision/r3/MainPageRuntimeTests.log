@@ -1,0 +1,37 @@
+{"cwd": "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page", "argv": ["swift", "test", "--filter", "EchoTests.MainPageRuntimeTests"], "environment_names": ["AI_OBSIDIAN_VAULT_PATH", "ANDROID_HOME", "ANTHROPIC_MODEL", "ANTHROPIC_SMALL_FAST_MODEL", "ANTHROPIC_VERTEX_PROJECT_ID", "BUN_INSTALL", "CLAUDE_CODE_DISABLE_ADAPTIVE_THINKING", "CLAUDE_CODE_USE_VERTEX", "CLOUD_ML_REGION", "COMMAND_MODE", "DSH_HOME", "DSH_PROFILE", "DSH_PROFILE_DIR", "DSH_SESSION_ID", "DSH_SHELL", "DSH_WEB_URL", "ECHO_TEST_ROOT", "ELECTRON_RUN_AS_NODE", "FPATH", "GIT_PAGER", "GOOGLE_CLOUD_PROJECT", "GOOGLE_VERTEX_LOCATION", "HOME", "HOMEBREW_CELLAR", "HOMEBREW_NO_AUTO_UPDATE", "HOMEBREW_PREFIX", "HOMEBREW_REPOSITORY", "INFOPATH", "JAVA_HOME", "JIRA_EMAIL", "LANG", "LOGNAME", "MallocNanoZone", "NO_COLOR", "NVM_DIR", "OPENCODE_SMALL_FAST_MODEL", "OSLogRateLimit", "PAGER", "PATH", "PHONEMIZER_ESPEAK_LIBRARY", "PWD", "ROHAN_OBSIDIAN_VAULT_PATH", "SHELL", "SHLVL", "SSH_AUTH_SOCK", "TERM", "TMPDIR", "USER", "UTILS_DIR", "VAULT_ADDR", "VERTEX_LOCATION", "VIPSHOME", "VPN_USERNAME", "WANDB_BASE_URL", "XPC_FLAGS", "XPC_SERVICE_NAME", "_", "__CFBundleIdentifier", "__CF_USER_TEXT_ENCODING"], "fixture_root": "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-builder-revision/r3/fixtures"}
+Building for debugging...
+[0/4] Write swift-version--58304C5D6DBC2206.txt
+Build complete! (0.09s)
+Test Suite 'Selected tests' started at 2026-10-30 01:57:05.999.
+Test Suite 'EchoPackageTests.xctest' started at 2026-10-30 01:57:06.000.
+Test Suite 'MainPageRuntimeTests' started at 2026-10-30 01:57:06.000.
+Test Case '-[EchoTests.MainPageRuntimeTests testADCChangedDuringMetadataRequestCannotApplyGreenReceipt]' started.
+Test Case '-[EchoTests.MainPageRuntimeTests testADCChangedDuringMetadataRequestCannotApplyGreenReceipt]' passed (0.005 seconds).
+Test Case '-[EchoTests.MainPageRuntimeTests testBusySavePinsActualActorUntilIdleThenRetiresBeforeNewOwner]' started.
+Test Case '-[EchoTests.MainPageRuntimeTests testBusySavePinsActualActorUntilIdleThenRetiresBeforeNewOwner]' passed (0.002 seconds).
+Test Case '-[EchoTests.MainPageRuntimeTests testCancelledActorEntryAndReturnedConsumerCannotRecordOrOutputBeforeRetirement]' started.
+Test Case '-[EchoTests.MainPageRuntimeTests testCancelledActorEntryAndReturnedConsumerCannotRecordOrOutputBeforeRetirement]' passed (0.000 seconds).
+Test Case '-[EchoTests.MainPageRuntimeTests testDeliberatePermissionDiagnosticOutputEffectsReachOnlyInjectedBoundaries]' started.
+Test Case '-[EchoTests.MainPageRuntimeTests testDeliberatePermissionDiagnosticOutputEffectsReachOnlyInjectedBoundaries]' passed (0.001 seconds).
+Test Case '-[EchoTests.MainPageRuntimeTests testExplicitOffAndExternalOSDisableAreNeverCountermandedByRefresh]' started.
+Test Case '-[EchoTests.MainPageRuntimeTests testExplicitOffAndExternalOSDisableAreNeverCountermandedByRefresh]' passed (0.002 seconds).
+Test Case '-[EchoTests.MainPageRuntimeTests testPermissionLossRetiresInflightActorAndQuitDrainsPreviouslyRetiredAudioConsumer]' started.
+Test Case '-[EchoTests.MainPageRuntimeTests testPermissionLossRetiresInflightActorAndQuitDrainsPreviouslyRetiredAudioConsumer]' passed (0.001 seconds).
+Test Case '-[EchoTests.MainPageRuntimeTests testProductionRunnerUsesActualOpenAIAndVertexProbesAndSettledLoginDefault]' started.
+Test Case '-[EchoTests.MainPageRuntimeTests testProductionRunnerUsesActualOpenAIAndVertexProbesAndSettledLoginDefault]' passed (0.004 seconds).
+Test Case '-[EchoTests.MainPageRuntimeTests testQueuedEffectsNeverEnterDependencyAfterImmediateQuit]' started.
+Test Case '-[EchoTests.MainPageRuntimeTests testQueuedEffectsNeverEnterDependencyAfterImmediateQuit]' passed (0.001 seconds).
+Test Case '-[EchoTests.MainPageRuntimeTests testRepeatedTestTapsEditRevertAndOldResponseCannotBlessNewSave]' started.
+Test Case '-[EchoTests.MainPageRuntimeTests testRepeatedTestTapsEditRevertAndOldResponseCannotBlessNewSave]' passed (0.002 seconds).
+Test Suite 'MainPageRuntimeTests' passed at 2026-10-30 01:57:06.019.
+	 Executed 9 tests, with 0 failures (0 unexpected) in 0.018 (0.019) seconds
+Test Suite 'EchoPackageTests.xctest' passed at 2026-10-30 01:57:06.019.
+	 Executed 9 tests, with 0 failures (0 unexpected) in 0.018 (0.019) seconds
+Test Suite 'Selected tests' passed at 2026-10-30 01:57:06.019.
+	 Executed 9 tests, with 0 failures (0 unexpected) in 0.018 (0.020) seconds
+◇ Test run started.
+↳ Testing Library Version: 1501
+↳ Target Platform: arm64e-apple-macos14.0
+✔ Test run with 0 tests in 0 suites passed after 0.001 seconds.
+
+EXIT_CODE=0

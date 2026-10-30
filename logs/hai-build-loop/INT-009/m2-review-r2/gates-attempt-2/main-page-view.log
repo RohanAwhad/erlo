@@ -1,0 +1,71 @@
+PRESCRIBED_ARGV_JSON=["swift", "test", "--filter", "EchoTests.MainPageViewTests"]
+ARGV_JSON=["swift", "test", "--filter", "EchoTests.MainPageViewTests", "--scratch-path", "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/fresh-build", "--cache-path", "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/swift-cache", "--config-path", "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/swift-config", "--security-path", "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/swift-security", "--disable-keychain", "--disable-netrc"]
+CWD=/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page
+ENV_NAMES=["CFFIXED_USER_HOME", "CLANG_MODULE_CACHE_PATH", "ECHO_TEST_ROOT", "HOME", "LANG", "NODE_OPTIONS", "NO_COLOR", "PATH", "PWD", "SWIFTPM_BUILD_DIR", "SWIFTPM_MODULECACHE_OVERRIDE", "TERM", "TMPDIR", "TSX_DISABLE_CACHE", "XDG_CACHE_HOME", "npm_config_cache", "npm_config_update_notifier"]
+ISOLATION={"HOME": "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/process-home", "CFFIXED_USER_HOME": "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/process-home", "TMPDIR": "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/t/", "XDG_CACHE_HOME": "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/cache", "npm_config_cache": "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/npm-cache", "ECHO_TEST_ROOT": "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/fixtures", "SWIFTPM_BUILD_DIR": "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/fresh-build", "SWIFTPM_MODULECACHE_OVERRIDE": "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/module-cache", "CLANG_MODULE_CACHE_PATH": "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/gates-attempt-2/module-cache", "NODE_OPTIONS": "--import=/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/owned-node-temp.mjs"}
+Building for debugging...
+[0/4] Write swift-version--58304C5D6DBC2206.txt
+Build complete! (0.09s)
+Test Suite 'Selected tests' started at 2026-10-30 02:07:20.264.
+Test Suite 'EchoPackageTests.xctest' started at 2026-10-30 02:07:20.266.
+Test Suite 'MainPageViewTests' started at 2026-10-30 02:07:20.266.
+Test Case '-[EchoTests.MainPageViewTests testConnectionAndSaveFailuresAreVisibleWithoutSecretCopy]' started.
+Test Case '-[EchoTests.MainPageViewTests testConnectionAndSaveFailuresAreVisibleWithoutSecretCopy]' passed (0.357 seconds).
+Test Case '-[EchoTests.MainPageViewTests testConnectionRenderingRequiresMatchingReceiptAndQualifiesAPICheck]' started.
+Test Case '-[EchoTests.MainPageViewTests testConnectionRenderingRequiresMatchingReceiptAndQualifiesAPICheck]' passed (0.063 seconds).
+Test Case '-[EchoTests.MainPageViewTests testConstructorBuildsRetainedSetupWithoutPresentingAWindow]' started.
+Test Case '-[EchoTests.MainPageViewTests testConstructorBuildsRetainedSetupWithoutPresentingAWindow]' passed (0.022 seconds).
+Test Case '-[EchoTests.MainPageViewTests testHUDRetirementAndFailedStartNeverShowAndElapsedIsBounded]' started.
+Test Case '-[EchoTests.MainPageViewTests testHUDRetirementAndFailedStartNeverShowAndElapsedIsBounded]' passed (0.013 seconds).
+Test Case '-[EchoTests.MainPageViewTests testHUDUsesNativeNonactivatingPanelAndInjectedPresentationOnly]' started.
+Test Case '-[EchoTests.MainPageViewTests testHUDUsesNativeNonactivatingPanelAndInjectedPresentationOnly]' passed (0.003 seconds).
+Test Case '-[EchoTests.MainPageViewTests testLoginDefaultCanBeExplicitlyDisabledBeforeSetupCompletes]' started.
+Test Case '-[EchoTests.MainPageViewTests testLoginDefaultCanBeExplicitlyDisabledBeforeSetupCompletes]' passed (0.052 seconds).
+Test Case '-[EchoTests.MainPageViewTests testLoginDesiredObservedPendingApprovalFailuresAndRetryStayDistinct]' started.
+Test Case '-[EchoTests.MainPageViewTests testLoginDesiredObservedPendingApprovalFailuresAndRetryStayDistinct]' passed (0.051 seconds).
+Test Case '-[EchoTests.MainPageViewTests testLongKeyAndDynamicCopyStayInsideScrollableMinimumLayout]' started.
+Test Case '-[EchoTests.MainPageViewTests testLongKeyAndDynamicCopyStayInsideScrollableMinimumLayout]' passed (0.067 seconds).
+Test Case '-[EchoTests.MainPageViewTests testNativeFieldDelegateAndProviderSaveTestControlsDispatchTypedActions]' started.
+Test Case '-[EchoTests.MainPageViewTests testNativeFieldDelegateAndProviderSaveTestControlsDispatchTypedActions]' passed (0.049 seconds).
+Test Case '-[EchoTests.MainPageViewTests testNativeHeadingAndGroupedColumnAreCenteredAtMinimumAndDefaultWidthsBlockedAndReady]' started.
+Test Case '-[EchoTests.MainPageViewTests testNativeHeadingAndGroupedColumnAreCenteredAtMinimumAndDefaultWidthsBlockedAndReady]' passed (0.516 seconds).
+Test Case '-[EchoTests.MainPageViewTests testPermissionAndAdvancedActionsAreExplicitAndDisclosureHasNoIO]' started.
+Test Case '-[EchoTests.MainPageViewTests testPermissionAndAdvancedActionsAreExplicitAndDisclosureHasNoIO]' passed (0.060 seconds).
+Test Case '-[EchoTests.MainPageViewTests testPermissionBranchesAndAllReadinessCountsUseActualState]' started.
+Test Case '-[EchoTests.MainPageViewTests testPermissionBranchesAndAllReadinessCountsUseActualState]' passed (0.080 seconds).
+Test Case '-[EchoTests.MainPageViewTests testReadyHintIsNonActionable]' started.
+Test Case '-[EchoTests.MainPageViewTests testReadyHintIsNonActionable]' passed (0.048 seconds).
+Test Case '-[EchoTests.MainPageViewTests testRenderIsReadOnlyAndProviderFieldsRetainBothDrafts]' started.
+Test Case '-[EchoTests.MainPageViewTests testRenderIsReadOnlyAndProviderFieldsRetainBothDrafts]' passed (0.049 seconds).
+Test Case '-[EchoTests.MainPageViewTests testTypedRuntimeOutcomeDoesNotReplaceSetupOrLoseClipboardFailureDistinction]' started.
+Test Case '-[EchoTests.MainPageViewTests testTypedRuntimeOutcomeDoesNotReplaceSetupOrLoseClipboardFailureDistinction]' passed (0.048 seconds).
+Test Suite 'MainPageViewTests' passed at 2026-10-30 02:07:21.745.
+	 Executed 15 tests, with 0 failures (0 unexpected) in 1.478 (1.479) seconds
+Test Suite 'EchoPackageTests.xctest' passed at 2026-10-30 02:07:21.745.
+	 Executed 15 tests, with 0 failures (0 unexpected) in 1.478 (1.479) seconds
+Test Suite 'Selected tests' passed at 2026-10-30 02:07:21.745.
+	 Executed 15 tests, with 0 failures (0 unexpected) in 1.478 (1.481) seconds
+NATIVE_LAYOUT width=640.0 provider=openai ready=false id=setup-title center=320.0 documentCenter=320.0
+NATIVE_LAYOUT width=640.0 provider=openai ready=false id=setup-subtitle center=320.0 documentCenter=320.0
+NATIVE_RENDER /Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/fixtures/native-setup-640-blocked-0706BC1A-C0B2-41FA-9E50-DE446E625C2A.png
+NATIVE_LAYOUT width=640.0 provider=openai ready=true id=setup-title center=320.0 documentCenter=320.0
+NATIVE_LAYOUT width=640.0 provider=openai ready=true id=setup-subtitle center=320.0 documentCenter=320.0
+NATIVE_LAYOUT width=640.0 provider=gemini ready=false id=setup-title center=320.0 documentCenter=320.0
+NATIVE_LAYOUT width=640.0 provider=gemini ready=false id=setup-subtitle center=320.0 documentCenter=320.0
+NATIVE_LAYOUT width=640.0 provider=gemini ready=true id=setup-title center=320.0 documentCenter=320.0
+NATIVE_LAYOUT width=640.0 provider=gemini ready=true id=setup-subtitle center=320.0 documentCenter=320.0
+NATIVE_LAYOUT width=700.0 provider=openai ready=false id=setup-title center=350.0 documentCenter=350.0
+NATIVE_LAYOUT width=700.0 provider=openai ready=false id=setup-subtitle center=350.0 documentCenter=350.0
+NATIVE_LAYOUT width=700.0 provider=openai ready=true id=setup-title center=350.0 documentCenter=350.0
+NATIVE_LAYOUT width=700.0 provider=openai ready=true id=setup-subtitle center=350.0 documentCenter=350.0
+NATIVE_RENDER /Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-009-main-page/logs/hai-build-loop/INT-009/m2-review-r2/fixtures/native-setup-700-ready-022B831B-C948-43CA-A46A-B48EEA20894D.png
+NATIVE_LAYOUT width=700.0 provider=gemini ready=false id=setup-title center=350.0 documentCenter=350.0
+NATIVE_LAYOUT width=700.0 provider=gemini ready=false id=setup-subtitle center=350.0 documentCenter=350.0
+NATIVE_LAYOUT width=700.0 provider=gemini ready=true id=setup-title center=350.0 documentCenter=350.0
+NATIVE_LAYOUT width=700.0 provider=gemini ready=true id=setup-subtitle center=350.0 documentCenter=350.0
+◇ Test run started.
+↳ Testing Library Version: 1501
+↳ Target Platform: arm64e-apple-macos14.0
+✔ Test run with 0 tests in 0 suites passed after 0.001 seconds.
+
+[exit code: 0]
