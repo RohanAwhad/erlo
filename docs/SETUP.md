@@ -132,8 +132,8 @@ On first launch with no `config.json`, Echo seeds one from your shell profiles
 Maintainers: to build the artifact locally:
 
 ```bash
-./scripts/package_release.sh                 # -> dist/Echo-0.2.2.dmg (+ sha256)
-ECHO_VERSION=0.3.0 ./scripts/package_release.sh
+./scripts/package_release.sh                 # -> dist/Echo-0.4.0.rc.1.dmg (+ sha256)
+ECHO_VERSION=0.4.0.rc.1 ./scripts/package_release.sh
 ```
 
 ---
@@ -162,9 +162,9 @@ ECHO_VERSION=0.3.0 ./scripts/package_release.sh
   including while the recording HUD is visible. **Quit Echo** stops monitoring,
   retires recording/queued work and waits for owned audio cleanup before termination.
 
-This describes source behavior, not a new packaged release. Automated verification
-uses injected OS boundaries; actual next-login, focus, TCC and provider access need
-separate manual checks. No installation or release was performed for INT-009.
+This describes the behavior shipped in the `v0.4.0.rc.1` prerelease. Automated
+verification uses injected OS boundaries; actual next-login, focus, TCC and provider
+access need separate manual checks (one live pass was done before the RC).
 
 ---
 

@@ -16,7 +16,7 @@ Minimal macOS hold-to-talk transcription tool in Swift:
 - Closing the setup window keeps Echo running; click its Dock icon to reopen it. Use **Quit Echo** to stop the app.
 - **Advanced diagnostics** exposes Refresh Status, Run Diagnostics, Run Output Test and Privacy Settings. Diagnostics write to `~/logs/echo_diagnostics.log`; the explicit diagnostic/output tests can use the microphone or insert a test token.
 
-These descriptions cover the INT-009 source implementation, not a newly published binary. No release/version or installer change is included.
+These descriptions cover the INT-009 main-page implementation, first published in the `v0.4.0.rc.1` prerelease.
 
 ## Transcription providers
 

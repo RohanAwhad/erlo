@@ -8,12 +8,14 @@ set -euo pipefail
 #   xattr -dr com.apple.quarantine /Applications/Echo.app
 # The release notes include this and the right-click fallback.
 #
-# Version comes from ECHO_VERSION (default: 0.2.2).
+# Version comes from ECHO_VERSION (default: 0.4.0.rc.1); the bundle build number
+# comes from ECHO_BUILD (default: 6) and must stay numeric.
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 APP_NAME="Echo"
 APP_BUNDLE_ID="com.echo.app"
-VERSION="${ECHO_VERSION:-0.3.0}"
+VERSION="${ECHO_VERSION:-0.4.0.rc.1}"
+BUILD="${ECHO_BUILD:-6}"
 DIST_DIR="$ROOT_DIR/dist"
 APP_DIR="$DIST_DIR/${APP_NAME}.app"
 STAGING_DIR="$DIST_DIR/dmg-staging"
@@ -61,7 +63,7 @@ cat > "$APP_DIR/Contents/Info.plist" <<EOF
   <key>CFBundleShortVersionString</key>
   <string>${VERSION}</string>
   <key>CFBundleVersion</key>
-  <string>${VERSION}</string>
+  <string>${BUILD}</string>
   <key>LSMinimumSystemVersion</key>
   <string>13.0</string>
   <key>NSMicrophoneUsageDescription</key>
@@ -131,4 +133,4 @@ echo "Friends install with:"
 echo "  1. Open the DMG, drag Echo to Applications."
 echo "  2. xattr -dr com.apple.quarantine /Applications/Echo.app"
 echo "     (not notarized; this is expected)"
-echo "  3. Launch Echo and grant Microphone + Accessibility, then relaunch."
+echo "  3. Launch Echo and grant Microphone + Accessibility + Input Monitoring, then relaunch."
