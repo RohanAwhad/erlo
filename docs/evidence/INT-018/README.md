@@ -89,6 +89,14 @@ record; `m4-final/…-review-final.md` is the accepting final verdict.
 - `M4-002`/`M4-003`/`M4-004` and earlier NITs: optional polish only (output-test
   docs wording, `INSTALL.md` not in the G9 allow-list, an additive test-name
   label, copy text-identity, render no-I/O evidence breadth).
-- Physical/live checks `MV-001..MV-009` (real TCC/mic/pasteboard/provider/
-  next-login/focus) remain **NOT RUN** with reasons in the final report; the
-  offline acceptance basis is T-001/T-005/T-006/T-007 and the G-series gates.
+- Physical/live checks: after the offline acceptance PASS the human authorized a
+  manual validation loop (2026-10-31). Most MVs then passed live on an isolated
+  preview bundle (distinct bundle id + private HOME): dictation through Gemini
+  Vertex, HUD, per-tile Copy as the only pasteboard write, Clear, relaunch
+  persistence, corrupt-store banner/no-overwrite, close/reopen and log privacy.
+  MV-002 (insertion-unavailable) and MV-005 (1000-entry cap) remain offline-only,
+  and the provider Test/TCC-change/next-login portions of MV-007 were not
+  re-exercised. Full results, evidence and cleanup are in
+  [manual-validation/manual-validation.md](manual-validation/manual-validation.md).
+  The offline acceptance basis remains T-001/T-005/T-006/T-007 and the G-series
+  gates.
