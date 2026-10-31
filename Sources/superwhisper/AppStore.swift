@@ -162,6 +162,10 @@ enum AppReducer {
             return []
         case let .dictationUpdated(update):
             state.dictation.accept(update)
+            // Fold only the accepted terminal update; the projection's id check keeps replay idempotent.
+            if state.dictation.latest == update, case let .output(_, history) = update.outcome {
+                state.history.record(history)
+            }
             return []
         case let .refreshEnvironment(
             config,

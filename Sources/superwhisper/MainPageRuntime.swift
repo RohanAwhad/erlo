@@ -12,6 +12,30 @@ struct MainPagePermissions {
 
 enum MainPagePermissionRequest { case microphone, accessibility, inputMonitoring }
 
+/// Pure output-diagnostic report builder (T-008). Insertion cannot be self-verified without a
+/// clipboard or accessibility read, so the report asks the user to verify the token visually.
+enum OutputTestReportBuilder {
+    static func make(token: String, frontmost: String, permissions: MainPagePermissions,
+                     result: TextPaster.OutputResult) -> OutputTestReport {
+        var lines = ["OUTPUT TEST token=\(token)", "INFO frontmost=\(frontmost)",
+            "INFO ax_trusted=\(permissions.accessibility)", "INFO post_event_access=\(permissions.postEvents)",
+            "INFO listen_event_access=\(permissions.listenEvents)", "INFO method=\(result.logValue)"]
+        switch result {
+        case .inserted:
+            break
+        case let .notInserted(reason):
+            switch reason {
+            case .postEventAccessMissing:
+                lines.append("TIP grant Echo Accessibility/PostEvent access, then rerun the output test")
+            case .typingFailed:
+                lines.append("TIP posting keystrokes was blocked for the target app")
+            }
+        }
+        lines.append("TIP verify the token appeared at the cursor in the target app")
+        return OutputTestReport(diagnosticsText: lines.joined(separator: "\n"), method: result.logValue)
+    }
+}
+
 /// These are the production composition boundaries, also supplied explicitly by offline drivers.
 @MainActor
 struct MainPageDependencies {
@@ -465,7 +489,9 @@ extension MainPageDependencies {
                     onKeyUp: { MainActor.assumeIsolated { up() } })
             },
             makeController: { config, generation, update in
+                // The same store instance backs the controller's required save seam.
                 DictationController(transcribe: TranscriberFactory.makeTranscribe(config: config),
+                    historyStore: historyStore,
                     providerLabel: config.provider.displayName, controllerGeneration: generation,
                     engineLabel: config.engineLabel, onUpdate: update,
                     onStatus: { EchoLogger.log("dictation_status \($0)") })
@@ -540,13 +566,9 @@ extension MainPageDependencies {
         let frontmost = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "unknown"
         let snapshot = livePermissions()
         EchoLogger.log("output_test begin token=\(token) frontmost=\(frontmost) ax=\(snapshot.accessibility) post=\(snapshot.postEvents) listen=\(snapshot.listenEvents)")
-        let result = TextPaster.pasteAtCursor(token)
-        let matches = NSPasteboard.general.string(forType: .string) == token
-        let lines = ["OUTPUT TEST token=\(token)", "INFO frontmost=\(frontmost)",
-            "INFO ax_trusted=\(snapshot.accessibility)", "INFO post_event_access=\(snapshot.postEvents)",
-            "INFO listen_event_access=\(snapshot.listenEvents)", "INFO method=\(result.method.rawValue)",
-            "INFO clipboard_matches=\(matches)", "TIP if token did not appear at cursor, posting keystrokes is blocked for target app"]
-        return OutputTestReport(diagnosticsText: lines.joined(separator: "\n"), method: result.method.rawValue)
+        // Types the token through the no-clipboard path; the report reads no pasteboard.
+        return OutputTestReportBuilder.make(token: token, frontmost: frontmost,
+            permissions: snapshot, result: TextPaster.insertAtCursor(token))
     }
 
     private static func liveDiagnostics() -> String {

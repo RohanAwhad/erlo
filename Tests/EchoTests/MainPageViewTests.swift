@@ -434,10 +434,11 @@ final class MainPageViewTests: OfflineTestCase {
             let originalContent = controller.window?.contentView
             var state = makeState(connected: true)
             let generation = UUID(), session = UUID()
+            let savedEntry = TranscriptionHistoryEntry(recordedAt: Date(timeIntervalSince1970: 5), text: "saved")
             state.dictation.replaceController(generation)
             let cases: [(DictationPhase, DictationOutcome?, String)] = [
                 (.recording, nil, "Recording"), (.transcribing, nil, "Transcribing"),
-                (.idle, .output(method: .clipboardOnly, copiedToClipboard: true), "Copied to clipboard"),
+                (.idle, .output(insertion: .inserted, history: .saved(savedEntry)), "inserted at the cursor"),
             ]
             for (index, item) in cases.enumerated() {
                 state.dictation.accept(DictationUpdate(controllerGeneration: generation, sessionID: session,
@@ -447,12 +448,24 @@ final class MainPageViewTests: OfflineTestCase {
                 XCTAssertTrue(controller.window?.contentView === originalContent)
                 XCTAssertTrue(try text("runtime-feedback", in: controller).contains(item.2))
             }
-            state.dictation.accept(DictationUpdate(controllerGeneration: generation, sessionID: UUID(),
+            state.dictation.accept(DictationUpdate(controllerGeneration: generation, sessionID: session,
                 sequence: 4, phase: .idle, elapsedSeconds: 0, normalizedLevel: nil, engineLabel: "Pinned",
-                outcome: .output(method: .clipboardOnly, copiedToClipboard: false)))
+                outcome: .output(insertion: .notInserted(.postEventAccessMissing), history: .saved(savedEntry))))
             controller.render(state)
-            XCTAssertTrue(try text("runtime-feedback", in: controller).contains("clipboard write failed"))
-            XCTAssertFalse(try text("runtime-feedback", in: controller).contains("Copied to clipboard"))
+            let unavailableFeedback = try text("runtime-feedback", in: controller)
+            XCTAssertTrue(unavailableFeedback.contains("saved to history"))
+            XCTAssertTrue(unavailableFeedback.contains("Accessibility/PostEvent"))
+            XCTAssertFalse(unavailableFeedback.contains("copied"))
+
+            state.dictation.accept(DictationUpdate(controllerGeneration: generation, sessionID: session,
+                sequence: 5, phase: .idle, elapsedSeconds: 0, normalizedLevel: nil, engineLabel: "Pinned",
+                outcome: .output(insertion: .inserted, history: .failed(.writeFailed))))
+            controller.render(state)
+            let failedFeedback = try text("runtime-feedback", in: controller)
+            XCTAssertTrue(failedFeedback.contains("inserted at the cursor"))
+            XCTAssertTrue(failedFeedback.contains("history save failed"))
+            XCTAssertFalse(failedFeedback.contains("saved to history"))
+            XCTAssertFalse(failedFeedback.contains("copied"))
             XCTAssertFalse(controller.window?.isVisible ?? true)
         }
     }
@@ -501,7 +514,10 @@ final class MainPageViewTests: OfflineTestCase {
             startRecording: { ledger.lock.withLock { $0.starts += 1 }; return true },
             stopRecording: { ledger.record("stop"); return fakeURL },
             transcribe: { _ in .success(" fixture transcript ") },
-            outputText: { _ in ledger.lock.withLock { $0.outputs += 1 }; return .init(method: .clipboardOnly, copiedToClipboard: true) },
+            outputText: { _ in ledger.lock.withLock { $0.outputs += 1 }; return .inserted },
+            recordTranscript: { text, date in
+                .success(TranscriptionHistoryEntry(recordedAt: date, text: text))
+            },
             now: { Date(timeIntervalSince1970: ledger.snapshot().time) }, byteCount: { _ in 100 },
             removeFile: { _ in ledger.record("remove") }
         ), onUpdate: { update in ledger.lock.withLock { $0.phases.append(update.phase) } }, onStatus: { _ in })

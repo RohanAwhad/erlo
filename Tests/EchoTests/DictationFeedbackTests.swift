@@ -33,8 +33,13 @@ final class DictationFeedbackTests: OfflineTestCase {
         XCTAssertEqual(result.updates[1].normalizedLevel, 0.5)
         XCTAssertEqual(result.updates[2].elapsedSeconds, 0.5)
         XCTAssertNil(result.updates[2].normalizedLevel)
-        XCTAssertEqual(result.updates.last?.outcome, .output(method: .unicode, copiedToClipboard: true))
+        XCTAssertEqual(result.updates.last?.outcome, .output(insertion: .inserted, history: .saved(
+            TranscriptionHistoryEntry(id: result.recordEntryID, recordedAt: Date(timeIntervalSince1970: 10.5),
+                                      text: "hello world"))))
         XCTAssertEqual(result.outputTexts, ["hello world"])
+        XCTAssertEqual(result.recordedTexts, ["hello world"], "the trimmed transcript is saved before output")
+        XCTAssertEqual(result.recordedDates, [Date(timeIntervalSince1970: 10.5)])
+        XCTAssertEqual(result.ledger.filter { $0 == "record" || $0 == "output" }, ["record", "output"])
         XCTAssertEqual(result.removedFiles, [result.audioURL])
         XCTAssertEqual(result.stopCount, 1)
         XCTAssertEqual(result.ledger.filter { $0 == "stop" || $0 == "transcribe" }, ["stop", "transcribe"])
@@ -59,6 +64,7 @@ final class DictationFeedbackTests: OfflineTestCase {
         XCTAssertEqual(result.stopCount, 0)
         XCTAssertTrue(result.transcribedFiles.isEmpty)
         XCTAssertTrue(result.removedFiles.isEmpty)
+        XCTAssertTrue(result.recordedTexts.isEmpty)
         XCTAssertTrue(result.statuses.contains("Status: failed to start microphone recording"))
     }
 
@@ -77,6 +83,7 @@ final class DictationFeedbackTests: OfflineTestCase {
             XCTAssertEqual(result.updates.last?.outcome, missing ? .missingAudio : .shortHold)
             XCTAssertTrue(result.transcribedFiles.isEmpty)
             XCTAssertTrue(result.outputTexts.isEmpty)
+            XCTAssertTrue(result.recordedTexts.isEmpty)
             XCTAssertEqual(result.removedFiles, missing ? [] : [result.audioURL])
             XCTAssertEqual(result.stopCount, 1)
             XCTAssertEqual(result.powerReadCount, 0)
@@ -84,27 +91,38 @@ final class DictationFeedbackTests: OfflineTestCase {
     }
 
     func testTerminalEmptyFailureAndClipboardOutcomesSurviveIdle() async {
-        let cases: [(Result<String, TranscriptionError>, TextPaster.OutputResult, DictationOutcome)] = [
-            (.success(" \n "), .init(method: .unicode, copiedToClipboard: true), .emptyTranscript),
-            (.failure(.api(statusCode: 429, reason: "insufficient_quota")),
-             .init(method: .unicode, copiedToClipboard: true), .transcriptionFailed("insufficient_quota")),
-            (.success(" clipboard "), .init(method: .clipboardOnly, copiedToClipboard: true),
-             .output(method: .clipboardOnly, copiedToClipboard: true)),
-            (.success(" copy failed "), .init(method: .commandV, copiedToClipboard: false),
-             .output(method: .commandV, copiedToClipboard: false)),
+        struct Case {
+            let transcript: Result<String, TranscriptionError>
+            let output: TextPaster.OutputResult
+            let expectedOutcome: DictationOutcome?
+            let savedText: String?
+        }
+        let cases: [Case] = [
+            Case(transcript: .success(" \n "), output: .inserted,
+                 expectedOutcome: .emptyTranscript, savedText: nil),
+            Case(transcript: .failure(.api(statusCode: 429, reason: "insufficient_quota")), output: .inserted,
+                 expectedOutcome: .transcriptionFailed("insufficient_quota"), savedText: nil),
+            Case(transcript: .success(" clipboard "), output: .inserted,
+                 expectedOutcome: nil, savedText: "clipboard"),
+            Case(transcript: .success(" copy failed "), output: .notInserted(.typingFailed),
+                 expectedOutcome: nil, savedText: "copy failed"),
         ]
-        for (transcript, output, expected) in cases {
+        for item in cases {
             let runtime = FeedbackRuntime()
             runtime.configure {
-                $0.transcribeResult = transcript
-                $0.outputResult = output
+                $0.transcribeResult = item.transcript
+                $0.outputResult = item.output
             }
+            let entryID = runtime.snapshot().recordEntryID
             let controller = runtime.controller()
             await controller.handleKeyDown()
             runtime.configure { $0.time = 10.5 }
             await controller.handleKeyUp()
             await runtime.wait(for: .terminations(1))
 
+            let expected = item.expectedOutcome ?? .output(insertion: item.output, history: .saved(
+                TranscriptionHistoryEntry(id: entryID, recordedAt: Date(timeIntervalSince1970: 10.5),
+                                          text: item.savedText ?? "")))
             let result = runtime.snapshot()
             XCTAssertEqual(result.updates.last?.phase, .idle)
             XCTAssertEqual(result.updates.last?.outcome, expected)
@@ -114,8 +132,10 @@ final class DictationFeedbackTests: OfflineTestCase {
             XCTAssertEqual(result.transcribedFiles, [result.audioURL])
             if case .output = expected {
                 XCTAssertEqual(result.outputTexts.count, 1)
+                XCTAssertEqual(result.recordedTexts, [item.savedText ?? ""])
             } else {
                 XCTAssertTrue(result.outputTexts.isEmpty)
+                XCTAssertTrue(result.recordedTexts.isEmpty)
             }
         }
     }
@@ -178,6 +198,7 @@ final class DictationFeedbackTests: OfflineTestCase {
 
             let result = runtime.snapshot()
             XCTAssertTrue(result.outputTexts.isEmpty)
+            XCTAssertTrue(result.recordedTexts.isEmpty, "a transcript returning after shutdown never records history")
             XCTAssertEqual(result.updates, shutdown.updates)
             XCTAssertEqual(result.statuses, shutdown.statuses)
             XCTAssertEqual(result.removedFiles, [result.audioURL])
@@ -204,6 +225,7 @@ final class DictationFeedbackTests: OfflineTestCase {
         XCTAssertEqual(result.powerReadCount, 1)
         XCTAssertTrue(result.transcribedFiles.isEmpty)
         XCTAssertTrue(result.outputTexts.isEmpty)
+        XCTAssertTrue(result.recordedTexts.isEmpty)
     }
 
     func testActualTwoSessionUpdatesSurviveEveryDeliveryPermutationIncludingDelayedTerminal() async {
@@ -218,7 +240,7 @@ final class DictationFeedbackTests: OfflineTestCase {
         runtime.configure {
             $0.time = 20
             $0.transcribeResult = .success(" second result ")
-            $0.outputResult = .init(method: .commandV, copiedToClipboard: false)
+            $0.outputResult = .notInserted(.typingFailed)
         }
         await controller.handleKeyDown()
         runtime.configure { $0.time = 20.5 }
@@ -233,9 +255,15 @@ final class DictationFeedbackTests: OfflineTestCase {
         XCTAssertNotEqual(updates[0].sessionID, updates[3].sessionID)
         XCTAssertEqual(result.outputTexts, ["first result", "second result"])
         XCTAssertEqual(result.removedFiles, [result.audioURL, result.audioURL])
-        XCTAssertEqual(result.ledger, ["start", "stop", "transcribe", "output", "start", "stop", "transcribe", "output"])
-        let newestOutcome = DictationOutcome.output(method: .commandV, copiedToClipboard: false)
-        XCTAssertEqual(updates[2].outcome, .output(method: .unicode, copiedToClipboard: true))
+        XCTAssertEqual(result.ledger, ["start", "stop", "transcribe", "record", "output",
+                                       "start", "stop", "transcribe", "record", "output"])
+        let firstEntry = TranscriptionHistoryEntry(id: result.recordEntryID,
+            recordedAt: Date(timeIntervalSince1970: 10.5), text: "first result")
+        let secondEntry = TranscriptionHistoryEntry(id: result.recordEntryID,
+            recordedAt: Date(timeIntervalSince1970: 20.5), text: "second result")
+        let newestOutcome = DictationOutcome.output(insertion: .notInserted(.typingFailed),
+                                                    history: .saved(secondEntry))
+        XCTAssertEqual(updates[2].outcome, .output(insertion: .inserted, history: .saved(firstEntry)))
         XCTAssertEqual(updates[5].outcome, newestOutcome)
 
         func permutations(_ remaining: [Int]) -> [[Int]] {
@@ -309,8 +337,11 @@ final class FeedbackRuntime: Sendable {
         var startResult = true
         var hasAudio = true
         let audioURL = URL(fileURLWithPath: "/synthetic/echo-\(UUID().uuidString).m4a")
+        let recordEntryID = UUID()
         var transcribeResult: Result<String, TranscriptionError>? = .success(" hello world ")
-        var outputResult = TextPaster.OutputResult(method: .unicode, copiedToClipboard: true)
+        var outputResult = TextPaster.OutputResult.inserted
+        var recordResult: Result<TranscriptionHistoryEntry, HistoryStoreFailure>?
+        var recordHandler: (@Sendable (String, Date) async -> Result<TranscriptionHistoryEntry, HistoryStoreFailure>)?
         var startCount = 0
         var stopCount = 0
         var powerReadCount = 0
@@ -319,6 +350,8 @@ final class FeedbackRuntime: Sendable {
         var transcribedFiles: [URL] = []
         var removedFiles: [URL] = []
         var outputTexts: [String] = []
+        var recordedTexts: [String] = []
+        var recordedDates: [Date] = []
         var statuses: [String] = []
         var updates: [DictationUpdate] = []
         var ledger: [String] = []
@@ -428,6 +461,21 @@ final class FeedbackRuntime: Sendable {
                     $0.ledger.append("output")
                     return $0.outputResult
                 }
+            },
+            recordTranscript: { text, date in
+                let (handler, configured) = self.state.withLock { state -> (
+                    (@Sendable (String, Date) async -> Result<TranscriptionHistoryEntry, HistoryStoreFailure>)?,
+                    Result<TranscriptionHistoryEntry, HistoryStoreFailure>?) in
+                    state.recordedTexts.append(text)
+                    state.recordedDates.append(date)
+                    state.ledger.append("record")
+                    return (state.recordHandler, state.recordResult)
+                }
+                self.notifyWaiters()
+                if let handler { return await handler(text, date) }
+                if let configured { return configured }
+                let entryID = self.state.withLock { $0.recordEntryID }
+                return .success(TranscriptionHistoryEntry(id: entryID, recordedAt: date, text: text))
             },
             now: { Date(timeIntervalSince1970: self.state.withLock { $0.time }) },
             byteCount: { _ in 1_024 },

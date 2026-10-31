@@ -54,6 +54,45 @@ enum MainTab: String, Equatable, Sendable {
     case history
 }
 
+/// SD-008 derivation from the typed insertion and history results. No status-string parsing.
+enum DictationStatusText {
+    static func output(insertion: TextPaster.OutputResult, history: HistoryRecordOutcome) -> String {
+        switch (insertion, history) {
+        case (.inserted, .saved):
+            return "inserted at the cursor"
+        case let (.inserted, .failed(failure)):
+            return "inserted at the cursor, but the history save failed — \(historyFailure(failure))"
+        case let (.notInserted(reason), .saved):
+            return "saved to history — \(insertionGuidance(reason))"
+        case let (.notInserted(reason), .failed(failure)):
+            return "couldn't insert (\(insertionReason(reason))) and the history save failed — \(historyFailure(failure)); check the history file and log"
+        }
+    }
+
+    static func insertionReason(_ failure: TextInsertionFailure) -> String {
+        switch failure {
+        case .postEventAccessMissing: return "Accessibility/PostEvent access missing"
+        case .typingFailed: return "typing at the cursor failed"
+        }
+    }
+
+    private static func insertionGuidance(_ failure: TextInsertionFailure) -> String {
+        switch failure {
+        case .postEventAccessMissing:
+            return "grant Accessibility/PostEvent access to insert at the cursor"
+        case .typingFailed:
+            return "couldn't type at the cursor; check the target app accepts text input"
+        }
+    }
+
+    private static func historyFailure(_ failure: HistoryStoreFailure) -> String {
+        switch failure {
+        case .unreadableExistingFile: return "the history file is unreadable"
+        case .writeFailed: return "the history file could not be written"
+        }
+    }
+}
+
 struct AppState {
     var config: AppConfig?
     var microphonePermission: MicrophonePermission = .notRequested
@@ -88,9 +127,8 @@ struct AppState {
         case .missingAudio: return "Captured audio is missing"
         case .emptyTranscript: return "No transcription returned"
         case let .transcriptionFailed(reason): return "Transcription failed — \(reason)"
-        case let .output(method, copied):
-            if !copied { return "Output via \(method.rawValue); clipboard write failed" }
-            return method == .clipboardOnly ? "Copied to clipboard — grant Accessibility to type automatically" : "Transcription inserted via \(method.rawValue)"
+        case let .output(insertion, history):
+            return DictationStatusText.output(insertion: insertion, history: history)
         case .cancelled: return "Dictation stopped"
         }
     }

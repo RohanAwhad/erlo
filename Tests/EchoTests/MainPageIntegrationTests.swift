@@ -556,17 +556,22 @@ final class MainPageIntegrationTests: OfflineTestCase {
     }
 
     func testUC008UC009FailureAndOutputFallbackRemainVisibleWithoutFullSetup() async throws {
-        let cases = ["start", "short", "missing", "empty", "api", "clipboard", "copy-failed", "command-v"]
+        let cases = ["start", "short", "missing", "empty", "api", "no-post-events", "typing-failed", "history-failed"]
         for variant in cases {
             let fixture = try ReviewNativeFixture()
             fixture.storage.permissions = MainPagePermissions(microphone: .granted, accessibility: true, postEvents: false, listenEvents: false)
             fixture.storage.audio.configure { state in
                 state.startResult = variant != "start"
                 state.hasAudio = variant != "missing"
-                state.outputResult = .init(method: variant == "command-v" ? .commandV : .clipboardOnly, copiedToClipboard: variant != "copy-failed")
+                state.outputResult = variant == "no-post-events"
+                    ? .notInserted(.postEventAccessMissing)
+                    : (variant == "typing-failed" ? .notInserted(.typingFailed) : .inserted)
             }
             if variant == "empty" { fixture.http.override(.transcription, with: ReviewHTTP.reply(#"{"text":"  "}"#)) }
             if variant == "api" { fixture.http.override(.transcription, with: ReviewHTTP.reply(#"{"error":{"code":"synthetic_unavailable"}}"#, status: 503)) }
+            let historyURL = TranscriptionHistoryStore.url(alongside: fixture.storage.configURL)
+            let corruptHistory = Data("not a history document".utf8)
+            if variant == "history-failed" { try corruptHistory.write(to: historyURL) }
             await fixture.launch()
             XCTAssertTrue(fixture.runtime.state.isMonitoring)
             XCTAssertFalse(fixture.runtime.state.setupReadiness.isSetupComplete)
@@ -582,9 +587,24 @@ final class MainPageIntegrationTests: OfflineTestCase {
             await waitForState(fixture.runtime) { $0.dictation.outcome != nil }
             XCTAssertFalse(fixture.delegate.recordingHUD.isPresented)
             let feedback = try fixture.text("runtime-feedback")
-            let expected = ["start": "Couldn't start", "short": "slightly longer", "missing": "audio is missing", "empty": "No transcription", "api": "synthetic_unavailable", "clipboard": "Copied to clipboard", "copy-failed": "clipboard write failed", "command-v": "cmdv_fallback"]
-            XCTAssertTrue(feedback.contains(expected[variant]!), "\(variant): \(feedback)")
-            XCTAssertEqual(fixture.storage.audio.snapshot().outputTexts.count, ["clipboard", "copy-failed", "command-v"].contains(variant) ? 1 : 0)
+            let expected = ["start": "Couldn't start", "short": "slightly longer", "missing": "audio is missing",
+                            "empty": "No transcription", "api": "synthetic_unavailable",
+                            "no-post-events": "saved to history", "typing-failed": "saved to history",
+                            "history-failed": "history save failed"]
+            let expectedText = try XCTUnwrap(expected[variant], "\(variant): \(feedback)")
+            XCTAssertTrue(feedback.contains(expectedText), "\(variant): \(feedback)")
+            XCTAssertEqual(fixture.storage.audio.snapshot().outputTexts.count,
+                           ["no-post-events", "typing-failed", "history-failed"].contains(variant) ? 1 : 0)
+            if variant == "history-failed" {
+                XCTAssertFalse(feedback.contains("saved to history"), "a failed save is never reported as saved")
+                XCTAssertEqual(try Data(contentsOf: historyURL), corruptHistory,
+                               "an unreadable history file is never overwritten")
+            }
+            if variant == "no-post-events" || variant == "typing-failed" {
+                let snapshot = await fixture.storage.historyStore.load()
+                XCTAssertEqual(snapshot.entries.count, 1, "the transcript is saved to history")
+            }
+            XCTAssertTrue(fixture.storage.pasteboardWrites.isEmpty, "dictation performs no pasteboard write")
             XCTAssertTrue(fixture.login.mutations.isEmpty)
             await fixture.finish()
         }
@@ -690,6 +710,7 @@ private final class ReviewNativeFixture {
 
     func makeController(_ config: AppConfig, _ generation: UUID, _ update: @escaping @Sendable (DictationUpdate) -> Void, _ auth: VertexTokenProvider) -> DictationController {
         let audio = storage.audio, base = audio.dependencies, http = http, directory = storage.directory, onRemoved = onRemoved
+        let historyStore = storage.historyStore
         let currentFile = OSAllocatedUnfairLock<URL?>(initialState: nil)
         let transcribe: @Sendable (URL) async -> Result<String, TranscriptionError>
         if config.provider == .openai {
@@ -713,9 +734,8 @@ private final class ReviewNativeFixture {
             audio.configure { $0.transcribedFiles.append(url); $0.ledger.append("transcribe") }
             return await transcribe(url)
         }, outputText: { text in
-            let result = base.outputText(text)
-            return TextPaster.pasteAtCursor(text, dependencies: .init(canPostEvents: { result.method != .clipboardOnly }, copy: { _ in result.copiedToClipboard }, type: { _ in result.method == .unicode }, commandV: { result.method == .commandV }, context: { "synthetic-m3-output" }))
-        }, now: base.now, byteCount: { url in
+            base.outputText(text)
+        }, recordTranscript: DictationDependencies.recordSeam(historyStore: historyStore), now: base.now, byteCount: { url in
             guard let url else { return 0 }
             return (try? Data(contentsOf: url))?.count ?? 0
         }, removeFile: { url in

@@ -315,6 +315,40 @@ final class AppStoreFlowTests: XCTestCase {
         XCTAssertEqual(store.state.history.statusText, HistoryStatusText.copyFailed)
     }
 
+    func testGivenDictationUpdatedWhenSentThenHistoryOutcomeFoldsWithoutEffects() {
+        let store = AppStore()
+        let generation = UUID(), session = UUID()
+        let older = TranscriptionHistoryEntry(recordedAt: Date(timeIntervalSince1970: 1), text: "older")
+        let newest = TranscriptionHistoryEntry(recordedAt: Date(timeIntervalSince1970: 2), text: "newest")
+        _ = store.send(.historyLoaded(TranscriptionHistorySnapshot(entries: [older], cap: 4,
+            condition: .readable, fileURL: URL(fileURLWithPath: "/synthetic/transcription-history.json"))))
+        _ = store.send(.dictationControllerChanged(generation))
+        func update(_ sequence: UInt64, _ history: HistoryRecordOutcome) -> DictationUpdate {
+            DictationUpdate(controllerGeneration: generation, sessionID: session, sequence: sequence,
+                phase: .idle, elapsedSeconds: 0, normalizedLevel: nil, engineLabel: "pinned",
+                outcome: .output(insertion: .inserted, history: history))
+        }
+
+        let saved = store.send(.dictationUpdated(update(1, .saved(newest))))
+        XCTAssertEqual(saved, [])
+        XCTAssertEqual(store.state.history.entries.map(\.text), ["newest", "older"])
+        XCTAssertEqual(store.state.dictationStatus, "inserted at the cursor")
+
+        _ = store.send(.dictationUpdated(update(2, .saved(newest))))
+        XCTAssertEqual(store.state.history.entries.map(\.text), ["newest", "older"],
+                       "a duplicate entry id is idempotent")
+
+        _ = store.send(.dictationUpdated(update(3, .failed(.writeFailed))))
+        XCTAssertEqual(store.state.history.entries.map(\.text), ["newest", "older"])
+        XCTAssertEqual(store.state.history.statusText, HistoryStatusText.saveFailed(.writeFailed))
+        XCTAssertEqual(store.state.dictationStatus,
+                       "inserted at the cursor, but the history save failed — the history file could not be written")
+
+        _ = store.send(.dictationUpdated(update(4, .failed(.unreadableExistingFile))))
+        XCTAssertEqual(store.state.history.condition, .unreadable)
+        XCTAssertEqual(store.state.history.entries.map(\.text), ["newest", "older"])
+    }
+
     private func seededReadyStore() -> AppStore {
         let store = AppStore()
         _ = store.send(

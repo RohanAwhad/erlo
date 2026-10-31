@@ -300,32 +300,89 @@ final class MainPageStateTests: OfflineTestCase {
         defer { try? FileManager.default.removeItem(at: directory) }
         let fileURL = directory.appendingPathComponent("transcription-history.json")
         let older = historyEntry("older", at: 1)
+        let newest = historyEntry("newest", at: 2)
+        let generation = UUID(), session = UUID()
         var state = AppState()
         _ = AppReducer.reduce(state: &state, event: .historyLoaded(
             TranscriptionHistorySnapshot(entries: [older], cap: 2, condition: .readable, fileURL: fileURL)))
-        // The typed save outcome is folded into the projection by the reducer once the
-        // dictation update carries it; the transition itself is owned by this state.
-        let newest = historyEntry("newest", at: 2)
-        state.history.record(.saved(newest))
+        _ = AppReducer.reduce(state: &state, event: .dictationControllerChanged(generation))
+        func dictation(_ sequence: UInt64, _ history: HistoryRecordOutcome) -> [AppEffect] {
+            AppReducer.reduce(state: &state, event: .dictationUpdated(DictationUpdate(
+                controllerGeneration: generation, sessionID: session, sequence: sequence, phase: .idle,
+                elapsedSeconds: 1, normalizedLevel: nil, engineLabel: "pinned",
+                outcome: .output(insertion: .inserted, history: history))))
+        }
+        XCTAssertEqual(dictation(1, .saved(newest)), [], "the dictation fold performs no I/O and emits no effects")
         XCTAssertEqual(state.history.entries.map(\.text), ["newest", "older"])
-        state.history.record(.saved(newest))
+        _ = dictation(2, .saved(newest))
         XCTAssertEqual(state.history.entries.map(\.text), ["newest", "older"], "a duplicate id is ignored")
-        state.history.record(.saved(historyEntry("third", at: 3)))
+        _ = dictation(3, .saved(historyEntry("third", at: 3)))
         XCTAssertEqual(state.history.entries.map(\.text), ["third", "newest"], "the projection mirrors the store cap")
     }
 
     func testHistoryRecordFailuresKeepEntriesAndSurfaceStatus() {
         let entry = historyEntry("keep me", at: 1)
+        let generation = UUID(), session = UUID()
         var state = AppState()
         state.history.entries = [entry]
-        state.history.record(.failed(.writeFailed))
+        _ = AppReducer.reduce(state: &state, event: .dictationControllerChanged(generation))
+        func dictation(_ sequence: UInt64, _ history: HistoryRecordOutcome) -> [AppEffect] {
+            AppReducer.reduce(state: &state, event: .dictationUpdated(DictationUpdate(
+                controllerGeneration: generation, sessionID: session, sequence: sequence, phase: .idle,
+                elapsedSeconds: 1, normalizedLevel: nil, engineLabel: "pinned",
+                outcome: .output(insertion: .notInserted(.postEventAccessMissing), history: history))))
+        }
+        XCTAssertEqual(dictation(1, .failed(.writeFailed)), [])
         XCTAssertEqual(state.history.entries, [entry])
         XCTAssertEqual(state.history.condition, .readable)
         XCTAssertEqual(state.history.statusText, HistoryStatusText.saveFailed(.writeFailed))
-        state.history.record(.failed(.unreadableExistingFile))
+        _ = dictation(2, .failed(.unreadableExistingFile))
         XCTAssertEqual(state.history.entries, [entry], "a failed save never drops projected entries")
         XCTAssertEqual(state.history.condition, .unreadable)
         XCTAssertEqual(state.history.statusText, HistoryStatusText.saveFailed(.unreadableExistingFile))
+    }
+
+    func testDictationStatusCoversEveryTypedInsertionAndHistoryCombination() {
+        let savedEntry = historyEntry("saved", at: 1)
+        let generation = UUID(), session = UUID()
+        func status(insertion: TextPaster.OutputResult, history: HistoryRecordOutcome) -> String? {
+            var state = AppState()
+            _ = AppReducer.reduce(state: &state, event: .dictationControllerChanged(generation))
+            _ = AppReducer.reduce(state: &state, event: .dictationUpdated(DictationUpdate(
+                controllerGeneration: generation, sessionID: session, sequence: 1, phase: .idle,
+                elapsedSeconds: 0, normalizedLevel: nil, engineLabel: "pinned",
+                outcome: .output(insertion: insertion, history: history))))
+            return state.dictationStatus
+        }
+
+        let insertedSaved = status(insertion: .inserted, history: .saved(savedEntry))
+        XCTAssertEqual(insertedSaved, "inserted at the cursor")
+        XCTAssertFalse(insertedSaved?.contains("copied") == true)
+
+        let insertedFailed = status(insertion: .inserted, history: .failed(.writeFailed))
+        XCTAssertTrue(insertedFailed?.contains("inserted at the cursor") == true)
+        XCTAssertTrue(insertedFailed?.contains("history save failed") == true)
+        XCTAssertFalse(insertedFailed?.contains("saved") == true)
+        XCTAssertFalse(insertedFailed?.contains("copied") == true)
+
+        let missingPostEvent = status(insertion: .notInserted(.postEventAccessMissing), history: .saved(savedEntry))
+        XCTAssertTrue(missingPostEvent?.contains("saved to history") == true)
+        XCTAssertTrue(missingPostEvent?.contains("Accessibility/PostEvent") == true)
+        XCTAssertFalse(missingPostEvent?.contains("copied") == true)
+
+        let failedTyping = status(insertion: .notInserted(.typingFailed), history: .saved(savedEntry))
+        XCTAssertTrue(failedTyping?.contains("saved to history") == true)
+        XCTAssertTrue(failedTyping?.contains("couldn't type") == true)
+        XCTAssertNotEqual(missingPostEvent, failedTyping, "each insertion reason has distinct guidance")
+
+        let combined = status(insertion: .notInserted(.typingFailed), history: .failed(.unreadableExistingFile))
+        XCTAssertTrue(combined?.contains("couldn't insert") == true)
+        XCTAssertTrue(combined?.contains("typing at the cursor failed") == true)
+        XCTAssertTrue(combined?.contains("history save failed") == true)
+        XCTAssertTrue(combined?.contains("check the history file and log") == true)
+        XCTAssertFalse(combined?.contains("saved to history") == true)
+        XCTAssertFalse(combined?.contains("copied") == true)
+        XCTAssertEqual(Set([insertedSaved, insertedFailed, missingPostEvent, failedTyping, combined]).count, 5)
     }
 
     func testHistoryClearAndCopyEventsEmitOnlyTypedEffectsAndStatus() throws {
