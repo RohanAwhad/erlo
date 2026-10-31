@@ -404,7 +404,7 @@ final class MainPageStateTests: OfflineTestCase {
         XCTAssertEqual(state.history.statusText, HistoryStatusText.cleared)
 
         let copyRequest = AppReducer.reduce(state: &state, event: .historyCopyRequested(entry))
-        XCTAssertEqual(copyRequest, [.copyHistoryText(entry.text)])
+        XCTAssertEqual(copyRequest, [.copyHistoryText(entry)])
         XCTAssertEqual(state.history.statusText, HistoryStatusText.cleared, "a request alone writes no status")
         let copySuccess = AppReducer.reduce(state: &state, event: .historyCopyCompleted(entry, true))
         XCTAssertEqual(copySuccess, [])
@@ -441,7 +441,7 @@ final class MainPageStateTests: OfflineTestCase {
         _ = AppReducer.reduce(state: &state, event: .historyLoaded(
             TranscriptionHistorySnapshot(entries: [entry], cap: 3, condition: .readable, fileURL: fileURL)))
         XCTAssertEqual(AppReducer.reduce(state: &state, event: .mainTabChanged(.history)), [])
-        XCTAssertEqual(AppReducer.reduce(state: &state, event: .historyCopyRequested(entry)), [.copyHistoryText(entry.text)])
+        XCTAssertEqual(AppReducer.reduce(state: &state, event: .historyCopyRequested(entry)), [.copyHistoryText(entry)])
         XCTAssertEqual(AppReducer.reduce(state: &state, event: .historyCopyCompleted(entry, true)), [])
         XCTAssertEqual(AppReducer.reduce(state: &state, event: .historyClearRequested), [.clearHistory])
         XCTAssertEqual(AppReducer.reduce(state: &state, event: .historyCleared(.success(()), completedAt: Date(timeIntervalSince1970: 2))), [])

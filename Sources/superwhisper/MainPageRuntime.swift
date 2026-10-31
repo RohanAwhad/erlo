@@ -354,11 +354,13 @@ final class MainPageRuntime {
                     // when its main-actor delivery lands after this event.
                     self.send(.historyCleared(result, completedAt: self.dependencies.now()))
                 }
-            case let .copyHistoryText(text):
-                // Resolve the entry from current state before writing (M1R2-003): the sink gets
-                // exactly the resolved entry's text, one call per request. If no entry matches,
-                // write nothing and still complete the request so the status is never silent.
-                if let entry = state.history.entries.first(where: { $0.text == text }) {
+            case let .copyHistoryText(requestedEntry):
+                // Resolve the requested entry by id from current state before writing (M1R2-003):
+                // the sink gets exactly that tile's text, one call per request. Duplicate-text
+                // entries are distinct (§4.4/SD-006), so id is authoritative; a text match would
+                // resolve a different entry. If the entry is no longer projected, write nothing
+                // and still complete the request so the status is never silent.
+                if let entry = state.history.entries.first(where: { $0.id == requestedEntry.id }) {
                     let copied = dependencies.copyTextToPasteboard(entry.text)
                     send(.historyCopyCompleted(entry, copied))
                 } else {

@@ -18,7 +18,7 @@ enum AppEffect: Equatable {
     case validateConnection(ConnectionRequest)
     case login(LoginEffect)
     case clearHistory
-    case copyHistoryText(String)
+    case copyHistoryText(TranscriptionHistoryEntry)
 }
 
 enum AppEvent {
@@ -74,8 +74,8 @@ enum AppEvent {
     /// resurrecting entries the successful clear already removed (M3-001).
     case historyCleared(Result<Void, HistoryStoreFailure>, completedAt: Date)
     case historyCopyRequested(TranscriptionHistoryEntry)
-    /// `nil` first value: the requested text no longer resolves to a projected entry, so no
-    /// pasteboard write happened and the completion still carries the failure status.
+    /// `nil` first value: the requested entry is no longer projected, so no pasteboard write
+    /// happened and the completion still carries the failure status.
     case historyCopyCompleted(TranscriptionHistoryEntry?, Bool)
 }
 
@@ -100,7 +100,7 @@ enum AppReducer {
             state.history.completeClear(result, completedAt: completedAt)
             return []
         case let .historyCopyRequested(entry):
-            return [.copyHistoryText(entry.text)]
+            return [.copyHistoryText(entry)]
         case let .historyCopyCompleted(_, succeeded):
             state.history.completeCopy(succeeded: succeeded)
             return []

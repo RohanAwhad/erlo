@@ -411,6 +411,14 @@ final class MainPageRuntimeTests: OfflineTestCase {
         XCTAssertEqual(runtime.state.history.statusText, HistoryStatusText.copySucceeded)
 
         fixture.pasteboardWrites.removeAll()
+        runtime.send(.historyCopyRequested(TranscriptionHistoryEntry(recordedAt: Date(timeIntervalSince1970: 8),
+                                                                     text: "older tile")))
+        XCTAssertTrue(fixture.pasteboardWrites.isEmpty,
+                      "a non-projected request never copies a different entry that shares its text")
+        XCTAssertEqual(runtime.state.history.statusText, HistoryStatusText.copyFailed,
+                       "the requested id is authoritative: a same-text sibling is never substituted")
+
+        fixture.pasteboardWrites.removeAll()
         let beforeCopy = await fixture.historyStore.load()
         runtime.send(.historyCopyRequested(TranscriptionHistoryEntry(recordedAt: Date(timeIntervalSince1970: 8),
                                                                      text: "text that is not in history")))

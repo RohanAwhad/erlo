@@ -304,7 +304,7 @@ final class AppStoreFlowTests: XCTestCase {
         let entry = TranscriptionHistoryEntry(recordedAt: Date(timeIntervalSince1970: 5), text: "copy exactly this")
 
         let request = store.send(.historyCopyRequested(entry))
-        XCTAssertEqual(request, [.copyHistoryText("copy exactly this")])
+        XCTAssertEqual(request, [.copyHistoryText(entry)])
         XCTAssertNil(store.state.history.statusText, "the request alone writes no status")
 
         let success = store.send(.historyCopyCompleted(entry, true))
