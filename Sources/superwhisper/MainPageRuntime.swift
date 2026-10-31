@@ -351,11 +351,15 @@ final class MainPageRuntime {
                     self.send(.historyCleared(await self.dependencies.historyStore.clearAll()))
                 }
             case let .copyHistoryText(text):
-                // The only Echo-initiated pasteboard write in this feature: exactly the
-                // requested tile text, through the injected sink.
-                let copied = dependencies.copyTextToPasteboard(text)
-                guard let entry = state.history.entries.first(where: { $0.text == text }) else { return }
-                send(.historyCopyCompleted(entry, copied))
+                // Resolve the entry from current state before writing (M1R2-003): the sink gets
+                // exactly the resolved entry's text, one call per request. If no entry matches,
+                // write nothing and still complete the request so the status is never silent.
+                if let entry = state.history.entries.first(where: { $0.text == text }) {
+                    let copied = dependencies.copyTextToPasteboard(entry.text)
+                    send(.historyCopyCompleted(entry, copied))
+                } else {
+                    send(.historyCopyCompleted(nil, false))
+                }
             }
         }
     }

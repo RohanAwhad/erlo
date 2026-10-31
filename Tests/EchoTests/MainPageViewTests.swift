@@ -606,6 +606,187 @@ final class MainPageViewTests: OfflineTestCase {
             XCTAssertFalse(hud.isPresented)
         }
     }
+
+    func testHistoryTabShowsNewestFirstTilesAndCopyButtons() async throws {
+        try await MainActor.run {
+            let controller = EchoWindowController()
+            var state = makeState(connected: true)
+            state.selectedMainTab = .history
+            let storeURL = TestPaths.root.appendingPathComponent("history-tiles-\(UUID().uuidString).json")
+            let longText = "first line\nsecond line — Unicode ✅ 🎙️\n"
+                + String(repeating: "long transcript segment. ", count: 24)
+            let newest = TranscriptionHistoryEntry(recordedAt: Date(timeIntervalSince1970: 1_700_000_100), text: longText)
+            let older = TranscriptionHistoryEntry(recordedAt: Date(timeIntervalSince1970: 1_700_000_000), text: "older shorter text")
+            state.history.apply(TranscriptionHistorySnapshot(entries: [newest, older], cap: 1000,
+                                                             condition: .readable, fileURL: storeURL))
+            state.history.statusText = HistoryStatusText.copySucceeded
+            var copied: [TranscriptionHistoryEntry] = []
+            var cleared = 0
+            controller.onHistoryCopy = { copied.append($0) }
+            controller.onHistoryClear = { cleared += 1 }
+            controller.render(state)
+
+            let page: NSView = try control("history-page", in: controller)
+            XCTAssertFalse(page.isHiddenOrHasHiddenAncestor)
+            XCTAssertTrue(try control("setup-scroll", in: controller).isHiddenOrHasHiddenAncestor)
+            for id in ["setup-scroll", "setup-column", "engine-card", "microphone-card", "keyboard-card",
+                       "login-card", "ready-hint"] {
+                XCTAssertNotNil(view(id, in: controller.window?.contentView), id)
+            }
+            let tiles = descendants(page).filter { $0.identifier?.rawValue.hasPrefix("history-tile-") == true }
+            XCTAssertEqual(tiles.map { $0.identifier?.rawValue },
+                           ["history-tile-\(newest.id.uuidString)", "history-tile-\(older.id.uuidString)"],
+                           "newest entry is the first tile")
+            XCTAssertEqual(try text("history-text-\(newest.id.uuidString)", in: controller), longText,
+                           "tile text is the full stored text, including long and multiline content")
+            XCTAssertEqual(try text("history-text-\(older.id.uuidString)", in: controller), older.text)
+            let textLabel: NSTextField = try control("history-text-\(newest.id.uuidString)", in: controller)
+            XCTAssertFalse(textLabel.isEditable)
+            XCTAssertFalse(textLabel.isSelectable)
+            XCTAssertEqual(textLabel.maximumNumberOfLines, 0)
+            XCTAssertEqual(textLabel.lineBreakMode, .byWordWrapping)
+            for entry in [newest, older] {
+                let time: NSTextField = try control("history-time-\(entry.id.uuidString)", in: controller)
+                XCTAssertEqual(time.stringValue, entry.recordedAt.formatted(date: .abbreviated, time: .shortened))
+                XCTAssertTrue(try button("history-copy-\(entry.id.uuidString)", in: controller).isEnabled)
+            }
+            XCTAssertEqual(try text("history-count", in: controller), "2 of 1000 entries")
+            XCTAssertFalse(try control("history-count", in: controller).isHiddenOrHasHiddenAncestor)
+            XCTAssertEqual(try text("history-status", in: controller), HistoryStatusText.copySucceeded)
+            XCTAssertTrue(try button("history-clear", in: controller).isEnabled)
+
+            try button("history-copy-\(older.id.uuidString)", in: controller).performClick(nil)
+            XCTAssertEqual(copied, [older], "Copy dispatches exactly that tile's entry")
+            XCTAssertFalse(FileManager.default.fileExists(atPath: storeURL.path),
+                           "the view copy callback performs no store or file I/O")
+            try button("history-clear", in: controller).performClick(nil)
+            XCTAssertEqual(cleared, 1, "Clear dispatches its callback")
+
+            let buttons = descendants(controller.window?.contentView).compactMap { $0 as? NSButton }
+            XCTAssertFalse(buttons.contains {
+                $0.title.localizedCaseInsensitiveContains("speak")
+                    || $0.title.localizedCaseInsensitiveContains("services")
+                    || $0.title == "Start dictating"
+            }, "the History tab exposes no Speak/Services/Start-dictating control")
+            XCTAssertFalse(controller.window?.isVisible ?? true)
+        }
+    }
+
+    func testHistoryTabEmptyAndUnreadableStatesDisableClear() async throws {
+        try await MainActor.run {
+            let controller = EchoWindowController()
+            var state = makeState()
+            state.selectedMainTab = .history
+            let storeURL = TestPaths.root.appendingPathComponent("history-run-owned-\(UUID().uuidString).json")
+            state.history.apply(TranscriptionHistorySnapshot(entries: [], cap: 1000, condition: .readable, fileURL: storeURL))
+            controller.render(state)
+            let empty: NSTextField = try control("history-empty", in: controller)
+            XCTAssertFalse(empty.isHiddenOrHasHiddenAncestor)
+            XCTAssertFalse(empty.stringValue.isEmpty)
+            XCTAssertEqual(try text("history-count", in: controller), "0 of 1000 entries")
+            XCTAssertFalse(try button("history-clear", in: controller).isEnabled, "Clear is disabled when history is empty")
+            XCTAssertTrue(try control("history-unreadable", in: controller).isHiddenOrHasHiddenAncestor)
+            XCTAssertTrue(descendants(try control("history-page", in: controller))
+                .filter { $0.identifier?.rawValue.hasPrefix("history-tile-") == true }.isEmpty)
+
+            state.history.apply(TranscriptionHistorySnapshot(entries: [], cap: 1000, condition: .unreadable, fileURL: storeURL))
+            controller.render(state)
+            let banner: NSTextField = try control("history-unreadable", in: controller)
+            XCTAssertFalse(banner.isHiddenOrHasHiddenAncestor)
+            XCTAssertTrue(banner.stringValue.contains(storeURL.path), "the banner names the projection's resolved path")
+            XCTAssertFalse(banner.stringValue.contains(TranscriptionHistoryStore.defaultFileURL.path),
+                           "the banner never hard-codes the production default")
+            XCTAssertTrue(try control("history-count", in: controller).isHiddenOrHasHiddenAncestor)
+            XCTAssertTrue(try control("history-empty", in: controller).isHiddenOrHasHiddenAncestor)
+            XCTAssertFalse(try button("history-clear", in: controller).isEnabled, "Clear is disabled when the store is unreadable")
+            controller.render(state)
+            XCTAssertEqual(try text("history-unreadable", in: controller), banner.stringValue,
+                           "a repeated render is stable")
+        }
+    }
+
+    func testHistoryRenderPerformsNoIOAndRebuildsOnlyWhenEntriesChange() async throws {
+        try await MainActor.run {
+            let controller = EchoWindowController()
+            var state = makeState()
+            state.selectedMainTab = .history
+            let directory = try TestPaths.makeDirectory()
+            defer { try? FileManager.default.removeItem(at: directory) }
+            let storeURL = directory.appendingPathComponent("transcription-history.json")
+            let newest = TranscriptionHistoryEntry(recordedAt: Date(timeIntervalSince1970: 1_700_000_100), text: "newest")
+            let older = TranscriptionHistoryEntry(recordedAt: Date(timeIntervalSince1970: 1_700_000_000), text: "older")
+            state.history.apply(TranscriptionHistorySnapshot(entries: [newest, older], cap: 1000,
+                                                             condition: .readable, fileURL: storeURL))
+            var ledger: [String] = []
+            controller.onHistoryCopy = { _ in ledger.append("copy") }
+            controller.onHistoryClear = { ledger.append("clear") }
+            controller.onMainTabChanged = { _ in ledger.append("tab") }
+            controller.render(state)
+            let newestTile: NSView = try control("history-tile-\(newest.id.uuidString)", in: controller)
+            let olderTile: NSView = try control("history-tile-\(older.id.uuidString)", in: controller)
+            let newestText: NSTextField = try control("history-text-\(newest.id.uuidString)", in: controller)
+            XCTAssertFalse(FileManager.default.fileExists(atPath: storeURL.path),
+                           "render never creates or reads the history file")
+
+            controller.render(state)
+            controller.render(state)
+            XCTAssertTrue(try control("history-tile-\(newest.id.uuidString)", in: controller) === newestTile,
+                          "an unchanged entry-id list rebuilds no tile")
+            XCTAssertTrue(try control("history-tile-\(older.id.uuidString)", in: controller) === olderTile)
+            XCTAssertTrue(try control("history-text-\(newest.id.uuidString)", in: controller) === newestText)
+            XCTAssertFalse(FileManager.default.fileExists(atPath: storeURL.path))
+            XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: directory.path), [],
+                           "render performs no file I/O")
+            XCTAssertTrue(ledger.isEmpty, "render dispatches no copy, clear or tab action")
+
+            let replacement = TranscriptionHistoryEntry(recordedAt: Date(timeIntervalSince1970: 1_700_000_200),
+                                                         text: "replacement")
+            state.history.entries = [replacement, newest]
+            controller.render(state)
+            XCTAssertNil(view("history-tile-\(older.id.uuidString)", in: controller.window?.contentView),
+                         "a removed entry's tile is disposed")
+            XCTAssertNotNil(view("history-tile-\(replacement.id.uuidString)", in: controller.window?.contentView))
+            XCTAssertTrue(try control("history-tile-\(newest.id.uuidString)", in: controller) !== newestTile,
+                          "a changed entry-id list rebuilds the tiles")
+            XCTAssertTrue(ledger.isEmpty)
+        }
+    }
+
+    func testTabSelectorDefaultsToSetupAndDispatchesOnlyOnUserAction() async throws {
+        try await MainActor.run {
+            let controller = EchoWindowController()
+            var state = makeState()
+            let selector: NSSegmentedControl = try control("main-tab-selector", in: controller)
+            XCTAssertEqual(selector.segmentCount, 2)
+            XCTAssertEqual(selector.label(forSegment: 0), "Setup")
+            XCTAssertEqual(selector.label(forSegment: 1), "History")
+            XCTAssertEqual(selector.selectedSegment, 0, "Setup is selected on a fresh window")
+            var tabs: [MainTab] = []
+            controller.onMainTabChanged = { tabs.append($0) }
+
+            controller.render(state)
+            XCTAssertEqual(selector.selectedSegment, 0)
+            XCTAssertFalse(try control("setup-scroll", in: controller).isHiddenOrHasHiddenAncestor)
+            XCTAssertTrue(try control("history-page", in: controller).isHiddenOrHasHiddenAncestor)
+            XCTAssertTrue(tabs.isEmpty, "render never dispatches a tab change")
+
+            state.selectedMainTab = .history
+            controller.render(state)
+            XCTAssertEqual(selector.selectedSegment, 1)
+            XCTAssertTrue(try control("setup-scroll", in: controller).isHiddenOrHasHiddenAncestor)
+            XCTAssertFalse(try control("history-page", in: controller).isHiddenOrHasHiddenAncestor)
+            XCTAssertTrue(tabs.isEmpty, "render never dispatches a tab change")
+
+            selector.selectedSegment = 0
+            XCTAssertTrue(selector.sendAction(selector.action, to: selector.target))
+            XCTAssertEqual(tabs, [.setup])
+            selector.selectedSegment = 1
+            XCTAssertTrue(selector.sendAction(selector.action, to: selector.target))
+            XCTAssertEqual(tabs, [.setup, .history])
+            XCTAssertEqual(selector.segmentCount, 2, "the tab strip stays exactly two segments")
+            XCTAssertFalse(controller.window?.isVisible ?? true)
+        }
+    }
 }
 
 @MainActor

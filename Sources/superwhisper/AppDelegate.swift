@@ -62,6 +62,9 @@ final class EchoAppDelegate: NSObject, NSApplicationDelegate {
         windowController.onLoginEnabled = { [weak runtime] in runtime?.send(.loginEnabledRequested($0)) }
         windowController.onRetryLogin = { [weak runtime] in runtime?.send(.loginRetryRequested) }
         windowController.onAdvancedChanged = { [weak runtime] in runtime?.send(.advancedChanged($0)) }
+        windowController.onMainTabChanged = { [weak runtime] in runtime?.send(.mainTabChanged($0)) }
+        windowController.onHistoryCopy = { [weak runtime] in runtime?.send(.historyCopyRequested($0)) }
+        windowController.onHistoryClear = { [weak runtime] in runtime?.send(.historyClearRequested) }
         runtime.onRender = { [weak windowController, weak recordingHUD] state in
             windowController?.render(state)
             recordingHUD?.render(state.dictation)

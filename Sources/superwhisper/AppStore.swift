@@ -71,7 +71,9 @@ enum AppEvent {
     case historyClearRequested
     case historyCleared(Result<Void, HistoryStoreFailure>)
     case historyCopyRequested(TranscriptionHistoryEntry)
-    case historyCopyCompleted(TranscriptionHistoryEntry, Bool)
+    /// `nil` first value: the requested text no longer resolves to a projected entry, so no
+    /// pasteboard write happened and the completion still carries the failure status.
+    case historyCopyCompleted(TranscriptionHistoryEntry?, Bool)
 }
 
 enum AppReducer {
