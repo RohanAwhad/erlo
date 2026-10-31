@@ -200,9 +200,9 @@ final class EchoWindowController: NSWindowController, NSWindowDelegate, NSTextFi
         if keyboardGranted {
             accessibilityDetail.stringValue = "Accessibility and PostEvent access granted for cursor insertion."
         } else if state.accessibilityTrusted {
-            accessibilityDetail.stringValue = "Accessibility is granted, but PostEvent access is missing. Toggle Echo off and on in Accessibility; Echo re-checks when you return. If it still shows missing, quit and reopen Echo. Clipboard-only output may still be available."
+            accessibilityDetail.stringValue = "Accessibility is granted, but PostEvent access is missing. Toggle Echo off and on in Accessibility; Echo re-checks when you return. If it still shows missing, quit and reopen Echo. Until PostEvent is granted, dictation is saved to the History tab instead of being inserted; grant Accessibility/PostEvent to insert at the cursor."
         } else {
-            accessibilityDetail.stringValue = "Grant Accessibility for cursor insertion. Enable Echo in Accessibility; Echo re-checks when you return. If it still shows missing, quit and reopen Echo. PostEvent access: \(state.postEventAccess ? "granted" : "missing")."
+            accessibilityDetail.stringValue = "Grant Accessibility for cursor insertion. Enable Echo in Accessibility; Echo re-checks when you return. If it still shows missing, quit and reopen Echo. PostEvent access: \(state.postEventAccess ? "granted" : "missing"). Until insertion works, transcripts are saved to the History tab."
         }
         inputStatus.stringValue = state.listenEventAccess ? "Granted" : "Needs action"
         inputStatus.textColor = state.listenEventAccess ? .systemGreen : .secondaryLabelColor

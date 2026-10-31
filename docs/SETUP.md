@@ -22,13 +22,25 @@ executable named `Echo`, in the directory `superwhisper/`):
 1. Hold the **right Option** key → the microphone records.
 2. Release → the audio is transcribed by the selected provider.
 3. The transcript is inserted at the cursor in whatever app is focused
-   (synthetic Unicode keystrokes, with `Cmd+V` and clipboard-only fallbacks).
+   (synthetic Unicode keystrokes; no clipboard write and no `Cmd+V` fallback).
+   Every successful dictation is also saved automatically to the **History** tab.
 
-The main window remains the setup page, grouped into AI engine, Microphone,
-Keyboard access and Launch at login. A separate nonactivating HUD shows levels,
-elapsed time, the pinned engine/model and a release hint only while recording.
-Release hides the HUD; the setup page retains transcription/fallback outcomes.
-There is no Start button or third ready page: readiness shows right-Option guidance.
+The main window has two tabs: **Setup** (the default) and **History**. Setup is
+grouped into AI engine, Microphone, Keyboard access and Launch at login. A separate
+nonactivating HUD shows levels, elapsed time, the pinned engine/model and a release
+hint only while recording. Release hides the HUD; the setup page retains
+transcription/output outcomes. There is no Start button or third ready page:
+readiness shows right-Option guidance.
+
+The **History** tab lists saved transcripts newest-first with their full text and a
+**Copy** button per tile; **Clear** removes the whole list (the file becomes an empty
+version-1 document). Saving is always on and independent of setup completeness.
+History persists in
+`~/Library/Application Support/Echo/transcription-history.json`, a versioned JSON
+document capped at 1000 entries (oldest dropped FIFO). Dictation never writes the
+clipboard: when cursor insertion is unavailable the transcript is still saved to
+History, and the status says so. An unreadable history file is never overwritten; see
+§12.2 for recovery.
 
 Two transcription providers, chosen from the **AI engine** selector:
 
@@ -63,6 +75,7 @@ Sources/superwhisper/
   ProviderConnection.swift   non-generating OpenAI/Vertex checks with typed results
   LaunchAtLogin.swift        desired/observed policy; native/verified legacy login adapters
   DictationController.swift   record->meter->transcribe->output actor; AudioRecorder; TextPaster
+  TranscriptionHistory.swift  versioned history document, 1000-entry actor store, projection/status
   HotkeyMonitor.swift        event tap + global monitor + poll, debounced release
   Transcriber.swift          AppConfig/PersistedConfig, OpenAITranscriber, TranscriberFactory
   GeminiTranscriber.swift    VertexGeminiTranscriber (Vertex generateContent)
@@ -71,7 +84,8 @@ Sources/superwhisper/
   SpeechPlayback.swift       SpeechPlayer (AVAudioPlayer wrapper, ±10s seek)
   Logging.swift              EchoLogger -> ~/logs/echo_diagnostics.log
   ShellEnvSeed.swift         first-run config seeding from shell profiles
-  UI/EchoWindowController.swift   persistent setup cards, real controls, state rendering
+  UI/EchoWindowController.swift   persistent setup cards + Setup/History tab shell, state rendering
+  UI/HistoryPageView.swift        History tab: newest-first tiles, per-tile Copy, Clear, unreadable banner
   UI/RecordingHudController.swift read-only nonactivating recording panel + waveform
   UI/EchoMainMenu.swift      app + Edit menu (so Cmd+V works)
   UI/SpeechHudController.swift    existing separate playback panel + media controls
@@ -202,8 +216,9 @@ The setup banner additionally requires saved provider settings (the live API Tes
 advisory, not a setup step) and settled hotkey availability. It never calls a pending
 monitor ready. Complete setup is deliberately
 stricter than runtime eligibility: valid saved provider settings plus microphone
-access can still permit polling/clipboard-only dictation. A missing permission is
-not shown as granted merely because a fallback works.
+access can still let dictation run. Without keyboard access the transcript is saved
+to History but not inserted at the cursor. A missing permission is
+not shown as granted merely because dictation still runs.
 
 Advanced also contains **Run Output Test** (inserts a token after 2.5 seconds; switch
 to the target app) and **Open Privacy Settings**. Opening the disclosure does not
@@ -429,13 +444,14 @@ not resolved — put those directly in `config.json` instead.
 
 These are deliberate **manual/live** checks, not results established by offline tests.
 The INT-009 automated path does not launch/install the app, call real providers, change
-login/TCC, use your clipboard or record microphone audio.
+login/TCC, write your clipboard or record microphone audio.
 
 1. Launch Echo; choose/save the provider; press Test (§7.1); grant permissions (§6).
    Review the startup preference (§5.1) before completing setup.
 2. Focus an editable target app. Hold **right Option**, speak a sentence, release.
    The HUD should show levels/time/engine without taking focus, then hide on release.
-3. Confirm insertion (or the explicitly reported clipboard fallback). Close the setup
+3. Confirm insertion, or — when Accessibility/PostEvent is missing — that the
+   transcript is saved to the History tab. Close the setup
    window, dictate again, and use the Dock icon to reopen the same setup page.
 4. Tail the log to inspect the actual result (the file is created lazily on the
    first diagnostic line, so dictate once if it does not exist yet):
@@ -451,13 +467,14 @@ transcriber_provider=gemini
 hotkey_down count=1
 recording_file bytes=43993
 Status: transcribing... (captured 43993 bytes)
-text_output access ax=true post=true listen=true
-text_output method=unicode
-Status: transcription copied; output via unicode
+text_output frontmost=com.apple.TextEdit access ax=true listen=true post=true method=inserted
+Status: inserted at the cursor
 ```
 
-If `method=clipboard_only` appears, Post Events is not granted — the text was
-copied to the clipboard instead of typed; fix permissions (§6) and relaunch.
+If `method=insertion_unavailable:post_event_access_missing` appears, Post Events is
+not granted — the transcript was saved to the History tab instead of typed; fix
+permissions (§6) and relaunch. A `typing_failed` reason means PostEvent is granted but
+the target app refused the synthetic text input; the transcript is still in History.
 
 ---
 
@@ -471,7 +488,7 @@ copied to the clipboard instead of typed; fix permissions (§6) and relaunch.
 | `Status: Gemini (Vertex) transcription failed - PERMISSION_DENIED` | no Vertex IAM / API disabled | §9.3 |
 | `gemini auth: ADC missing` | no ADC login | `gcloud auth application-default login` |
 | `gemini auth: unsupported ADC type ...` | ADC is a service account | re-run ADC login as a user |
-| Text copies but doesn't type (`method=clipboard_only`) | Post Events not granted | §6, then relaunch |
+| Text is saved to History but isn't inserted (`method=insertion_unavailable:post_event_access_missing`) | Post Events not granted | §6, then relaunch |
 | `Couldn't save — the existing configuration is unreadable` | `config.json` exists but is not valid JSON/Echo config | §12.1 |
 | Permissions lost after reinstalling a locally-built dev copy | ad-hoc signing (cdhash-bound TCC identity) | `docs/troubleshooting-permissions.md` |
 | Hotkey/typing broke after a rebuild | TCC identity changed | `docs/troubleshooting-permissions.md` |
@@ -493,12 +510,30 @@ Then reopen Echo (or press **Refresh Status**) and save your provider settings
 again from the setup page. The backup keeps the old bytes for inspection; the app
 never silently replaces an unreadable configuration on its own.
 
+### 12.2 Recovering from an unreadable `transcription-history.json`
+
+If the History tab shows an unreadable-file banner naming
+`~/Library/Application Support/Echo/transcription-history.json`, Echo failed closed:
+it will not overwrite, truncate or delete the file, Clear stays disabled, and new
+dictations report that the save failed. Recover by moving the file aside and
+relaunching so Echo creates a fresh empty version-1 document:
+
+```bash
+HISTORY="$HOME/Library/Application Support/Echo/transcription-history.json"
+mv "$HISTORY" "$HISTORY.corrupt-$(date +%Y%m%d-%H%M%S)"
+```
+
+The backup keeps the old bytes for inspection. Loading history never rewrites the
+file, so a rename plus relaunch is the only recovery path.
+
 ---
 
 ## 13. Where state lives
 
 - Config: `~/Library/Application Support/Echo/config.json` (its sibling
   `.config.json.lock` serializes in-app read-modify-write saves; leave it alone)
+- Transcription history: `~/Library/Application Support/Echo/transcription-history.json`
+  (versioned JSON, newest-first, at most 1000 entries)
 - Diagnostics log: `~/logs/echo_diagnostics.log`
 - ADC credentials: `~/.config/gcloud/application_default_credentials.json`
 - Installed app: `~/Applications/Echo.app` (bundle id `com.echo.app`)

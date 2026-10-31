@@ -52,6 +52,14 @@ struct HistoryProjection: Equatable, Sendable {
     var condition: HistoryStoreCondition = .readable
     var fileURL: URL = TranscriptionHistoryStore.defaultFileURL
     var statusText: String?
+    /// Completion time of the latest successful Clear, or `nil` when this launch has
+    /// not cleared. A saved dictation terminal is folded only when its save was
+    /// initiated after this instant, so a terminal delivered after `.historyCleared`
+    /// cannot resurrect an entry the store already cleared, while a save started
+    /// after the Clear still appears. The store stays authoritative: a save whose
+    /// timing is ambiguous (initiated before the Clear completed but committed
+    /// after) is not projected and reappears on the next `historyLoaded`.
+    var lastSuccessfulClearAt: Date?
 
     mutating func apply(_ snapshot: TranscriptionHistorySnapshot) {
         entries = snapshot.entries
@@ -65,6 +73,7 @@ struct HistoryProjection: Equatable, Sendable {
     mutating func record(_ outcome: HistoryRecordOutcome) {
         switch outcome {
         case let .saved(entry):
+            guard isSavedAfterLastClear(entry) else { return }
             insertNewestFirst(entry)
         case let .failed(failure):
             if failure == .unreadableExistingFile { condition = .unreadable }
@@ -72,12 +81,16 @@ struct HistoryProjection: Equatable, Sendable {
         }
     }
 
-    mutating func completeClear(_ result: Result<Void, HistoryStoreFailure>) {
+    mutating func completeClear(_ result: Result<Void, HistoryStoreFailure>, completedAt: Date) {
         switch result {
         case .success:
-            entries = []
+            // A save initiated after the Clear completion is necessarily committed
+            // after `clearAll` on the serialized store actor, so keep it; everything
+            // at or before the completion belongs to the cleared document.
+            entries.removeAll { $0.recordedAt <= completedAt }
             condition = .readable
             statusText = HistoryStatusText.cleared
+            lastSuccessfulClearAt = completedAt
         case let .failure(failure):
             if failure == .unreadableExistingFile { condition = .unreadable }
             statusText = HistoryStatusText.clearFailed(failure)
@@ -86,6 +99,11 @@ struct HistoryProjection: Equatable, Sendable {
 
     mutating func completeCopy(succeeded: Bool) {
         statusText = succeeded ? HistoryStatusText.copySucceeded : HistoryStatusText.copyFailed
+    }
+
+    private func isSavedAfterLastClear(_ entry: TranscriptionHistoryEntry) -> Bool {
+        guard let lastSuccessfulClearAt else { return true }
+        return entry.recordedAt > lastSuccessfulClearAt
     }
 
     private mutating func insertNewestFirst(_ entry: TranscriptionHistoryEntry) {

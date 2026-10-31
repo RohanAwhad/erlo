@@ -485,6 +485,50 @@ final class MainPageRuntimeTests: OfflineTestCase {
         unreadableFixture.cleanup()
     }
 
+    func testRuntimeClearSuppressesLatePreClearTerminalAndProjectsPostClearSave() async throws {
+        let fixture = try MainPageFixture()
+        guard case let .success(preClear) = await fixture.historyStore.append(
+            text: "pre clear", recordedAt: Date(timeIntervalSince1970: 5)) else {
+            return XCTFail("seeding the real store failed")
+        }
+        let runtime = fixture.makeRuntime()
+        await runtime.start()
+        await runtime.finishEffects()
+        XCTAssertEqual(runtime.state.history.entries.map(\.text), ["pre clear"])
+
+        runtime.send(.historyClearRequested)
+        await runtime.finishEffects()
+        XCTAssertTrue(runtime.state.history.entries.isEmpty)
+        XCTAssertEqual(runtime.state.history.statusText, HistoryStatusText.cleared)
+
+        let generation = try XCTUnwrap(runtime.state.dictation.controllerGeneration)
+        let session = UUID()
+        func update(_ sequence: UInt64, _ entry: TranscriptionHistoryEntry) -> DictationUpdate {
+            DictationUpdate(controllerGeneration: generation, sessionID: session, sequence: sequence,
+                phase: .idle, elapsedSeconds: 0, normalizedLevel: nil, engineLabel: "pinned",
+                outcome: .output(insertion: .inserted, history: .saved(entry)))
+        }
+
+        // The pre-Clear save's terminal is accepted after the clear; the completion-time
+        // marker keeps it out of the projection while the store stays authoritative.
+        runtime.send(.dictationUpdated(update(1, preClear)))
+        XCTAssertEqual(runtime.state.dictation.latest?.sequence, 1, "the late pre-clear terminal is accepted")
+        XCTAssertTrue(runtime.state.history.entries.isEmpty, "a late pre-clear terminal cannot resurrect a cleared tile")
+        XCTAssertEqual(runtime.state.history.statusText, HistoryStatusText.cleared)
+
+        guard case let .success(postClear) = await fixture.historyStore.append(
+            text: "post clear", recordedAt: Date(timeIntervalSince1970: 43)) else {
+            return XCTFail("real post-clear append failed")
+        }
+        runtime.send(.dictationUpdated(update(2, postClear)))
+        XCTAssertEqual(runtime.state.history.entries.map(\.text), ["post clear"])
+        let storedAfter = await fixture.historyStore.load()
+        XCTAssertEqual(runtime.state.history.entries, storedAfter.entries,
+                       "a post-clear save is projected and the live state agrees with the store")
+        await runtime.shutdown()
+        fixture.cleanup()
+    }
+
     func testMidSaveCancellationRecoversCommittedEntryOnNextLoad() async throws {
         let directory = try TestPaths.makeDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }

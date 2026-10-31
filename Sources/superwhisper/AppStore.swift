@@ -69,7 +69,10 @@ enum AppEvent {
     case mainTabChanged(MainTab)
     case historyLoaded(TranscriptionHistorySnapshot)
     case historyClearRequested
-    case historyCleared(Result<Void, HistoryStoreFailure>)
+    /// `completedAt` is sampled by the runtime after `clearAll` returns. It is the
+    /// reducer-owned ordering marker that stops a late dictation terminal from
+    /// resurrecting entries the successful clear already removed (M3-001).
+    case historyCleared(Result<Void, HistoryStoreFailure>, completedAt: Date)
     case historyCopyRequested(TranscriptionHistoryEntry)
     /// `nil` first value: the requested text no longer resolves to a projected entry, so no
     /// pasteboard write happened and the completion still carries the failure status.
@@ -93,8 +96,8 @@ enum AppReducer {
             return []
         case .historyClearRequested:
             return [.clearHistory]
-        case let .historyCleared(result):
-            state.history.completeClear(result)
+        case let .historyCleared(result, completedAt):
+            state.history.completeClear(result, completedAt: completedAt)
             return []
         case let .historyCopyRequested(entry):
             return [.copyHistoryText(entry.text)]

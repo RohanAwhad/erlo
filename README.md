@@ -12,15 +12,33 @@ Minimal macOS hold-to-talk transcription tool in Swift:
 
 - Hold `right option` to record audio.
 - Release `right option` to transcribe via the selected provider.
-- Transcribed text is inserted at the active cursor (Unicode key events, with `Cmd+V` fallback).
-- The main page stays a **setup view**: AI engine, Microphone, Keyboard access and Launch at login.
+- Transcribed text is inserted at the active cursor (synthetic Unicode keystrokes; no clipboard write and no `Cmd+V` fallback).
+- Every successful transcript is saved automatically to a **History** tab — no toggle, no per-session opt-in.
+- The main window has two tabs: **Setup** (the default: AI engine, Microphone, Keyboard access and Launch at login) and **History**.
 - Choose **OpenAI** (pasteable secure API-key field) or **Gemini (Vertex)** (Google Application Default Credentials) in the AI engine selector.
 - **Save**, then **Test** the selected provider. Saving alone never means Connected.
 - A separate, nonactivating recording HUD shows microphone levels, elapsed time, the active engine and a release hint.
 - Closing the setup window keeps Echo running; click its Dock icon to reopen it. Use **Quit Echo** to stop the app.
 - **Advanced diagnostics** exposes Refresh Status, Run Diagnostics, Run Output Test and Privacy Settings. Diagnostics write to `~/logs/echo_diagnostics.log`; the explicit diagnostic/output tests can use the microphone or insert a test token.
 
-These descriptions cover the INT-009 main-page implementation, first published in the `v0.4.0.rc.1` prerelease.
+These descriptions cover the INT-009 main-page implementation, first published in the `v0.4.0.rc.1` prerelease, plus the INT-018 History and clipboard-free output changes.
+
+## History
+
+Every successful dictation is saved automatically to
+`~/Library/Application Support/Echo/transcription-history.json` — a newest-first,
+versioned JSON document capped at 1000 entries (oldest dropped FIFO) that keeps each
+transcript's full text. The **History** tab shows those entries newest-first with
+their timestamps and full text; each tile has a **Copy** button that copies exactly
+that tile's text, and **Clear** removes the whole history (the file becomes an empty
+version-1 document). Saving is always on. Dictation never writes the clipboard, so
+when cursor insertion is unavailable the transcript is still kept here and the status
+says it was saved to history.
+
+An unreadable history file is never overwritten, truncated or deleted: the tab shows
+its path and disables Clear. Recover by moving it aside (for example
+`transcription-history.json.corrupt-<date>`) and relaunching to start a fresh history;
+see [docs/SETUP.md](docs/SETUP.md) §12.2.
 
 ## Transcription providers
 
@@ -42,10 +60,12 @@ The setup counter covers saved provider settings (the live Test is advisory, not
 step), microphone, keyboard output
 (Accessibility **and** PostEvent), Input Monitoring and settled hotkey availability.
 When complete, the same page shows a **ready/right-Option hint**, not a Start button.
-Existing polling/clipboard-only dictation may remain available with incomplete setup;
-valid saved provider settings and microphone access still determine runtime eligibility.
+Existing dictation keeps running with incomplete setup when valid saved provider
+settings and microphone access are present; keyboard access only controls whether the
+transcript is inserted at the cursor. Without Accessibility/PostEvent the transcript is
+saved to History instead of typed, with matching guidance.
 The HUD appears only while recording. Release hides it while transcription runs;
-failures, empty results and output fallback remain visible on the setup page.
+failures and empty results remain visible on the setup page.
 Saving/changing providers during a session affects the next session, not the active one.
 
 ### OpenAI
@@ -167,7 +187,8 @@ swift run
 
 Use **Grant** beside Microphone, Accessibility or Input Monitoring. Keyboard access
 shows Accessibility and PostEvent separately in its guidance; neither one alone
-means cursor insertion is ready. Input Monitoring is part of complete setup,
+means cursor insertion is ready, and without them dictation still saves to History
+but does not insert. Input Monitoring is part of complete setup,
 though the existing polling fallback can still work without it.
 
 Under **Advanced diagnostics**, use **Refresh Status**, **Run Diagnostics** (includes
@@ -181,7 +202,7 @@ If the hotkey does not trigger, enable permissions manually in:
 - System Settings > Privacy & Security > Input Monitoring
 
 Rebuilding or reinstalling the app can invalidate the granted permissions
-(ad-hoc signing ties them to the binary), which shows up as dictation copying to
-the clipboard instead of typing at the cursor. See
+(ad-hoc signing ties them to the binary), which shows up as insertion no longer
+happening — the transcript is still saved to the History tab. See
 [docs/troubleshooting-permissions.md](docs/troubleshooting-permissions.md) for the
 recovery procedure.

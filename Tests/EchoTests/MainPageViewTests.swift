@@ -201,6 +201,10 @@ final class MainPageViewTests: OfflineTestCase {
             XCTAssertEqual(try text("accessibility-status", in: controller), "Needs action")
             XCTAssertTrue(try text("accessibility-detail", in: controller).contains("PostEvent access is missing"))
             XCTAssertTrue(try text("accessibility-detail", in: controller).contains("re-checks"))
+            XCTAssertTrue(try text("accessibility-detail", in: controller).contains("saved to the History tab"),
+                          "insertion-unavailable guidance describes the real History behavior")
+            XCTAssertFalse(try text("accessibility-detail", in: controller).contains("Clipboard-only"),
+                           "the removed clipboard fallback is never promised")
             XCTAssertTrue(try text("input-monitoring-detail", in: controller).contains("polling fallback"))
             XCTAssertTrue(try text("hotkey-status", in: controller).contains("backend: poll"))
             state.monitoringIsPending = true

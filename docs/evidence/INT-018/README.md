@@ -54,3 +54,41 @@ The r3 PASS carries 3 WARN + 9 NIT findings; their build-time dispositions are
 recorded in `spec-approved.json` (`residual_warn_nits`) and must be honoured by
 the build loop (Clear disabled when empty/unreadable, catch-audit covers tests,
 T-007 method set/coverage as named).
+
+## Build loop (M1–M4) and final verdict
+
+One execution worktree (`.hai-worktrees/INT-018-transcription-history`, branch
+`hai/INT-018-transcription-history`) carried all milestones; an independent
+builder/reviewer pair ran each one, and the reviewer-owned T-007 integration was
+written and executed by the final reviewer.
+
+| Milestone | Commit | Reviewer verdict | Notable repair / residual |
+|---|---|---|---|
+| M1 store + state contracts | `90734d9` | r1 `FAIL` → r2 `PASS_WITH_WARN` | r1 CODE_BLOCKER: permission-denied store was treated as absent and could overwrite; fixed with `stat(2)`/read error classification + fail-closed regressions |
+| M2 clipboard-free output + composition | `5792c08` | `PASS_WITH_WARN` | 4 WARNs handed to M3/M4 (mid-save cancellation, rejected late terminal, copy ordering, stale fallback copy) |
+| M3 History tab consumers | `f2d5007` | `PASS_WITH_WARN` | new M3-001 Clear vs in-flight-terminal ordering residual; carried WARNs owned by M4/final |
+| M4 docs + clear-ordering fix + final integration | (this commit) | **`PASS`** | reviewer-authored T-007 8/8, G0–G12 green, 328/328 tests, release build green; M4-001 residual disclosed |
+
+Evidence directories: `m1-reviews/`, `m2-reviews/`, `m3-reviews/`,
+`m4-final/` (each holds the raw independent report(s), byte-identical). The
+final reviewer wrote the T-007 methods into
+`Tests/EchoTests/MainPageIntegrationTests.swift` (UC-001/002/003/006/007/008/011/013)
+and produced `m4-final/…-integration.md` with the command/use-case/log/cleanup
+record; `m4-final/…-review-final.md` is the accepting final verdict.
+
+### Disclosed residuals (offline acceptance)
+
+- `M4-001` WARN: a save initiated at/before a successful Clear but committed
+  after `clearAll` stays in the authoritative store and is hidden from the live
+  projection until reload (self-heals, no data loss, never resurrects cleared
+  text). An exact live fix would need a store commit-generation contract, not
+  required by any done gate.
+- `M3-002`/`M3-003` WARN: mid-save cancellation and sequence-rejected terminal
+  entries are store-authoritative and surface on the next load, not immediately
+  in the live tab; regression-tested, spec-consistent.
+- `M4-002`/`M4-003`/`M4-004` and earlier NITs: optional polish only (output-test
+  docs wording, `INSTALL.md` not in the G9 allow-list, an additive test-name
+  label, copy text-identity, render no-I/O evidence breadth).
+- Physical/live checks `MV-001..MV-009` (real TCC/mic/pasteboard/provider/
+  next-login/focus) remain **NOT RUN** with reasons in the final report; the
+  offline acceptance basis is T-001/T-005/T-006/T-007 and the G-series gates.

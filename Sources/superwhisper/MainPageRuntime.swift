@@ -348,7 +348,11 @@ final class MainPageRuntime {
             case .clearHistory:
                 schedule { [weak self] in
                     guard let self else { return }
-                    self.send(.historyCleared(await self.dependencies.historyStore.clearAll()))
+                    let result = await self.dependencies.historyStore.clearAll()
+                    // Sample the ordering marker after the store committed: a saved
+                    // dictation terminal with an earlier save time is pre-clear even
+                    // when its main-actor delivery lands after this event.
+                    self.send(.historyCleared(result, completedAt: self.dependencies.now()))
                 }
             case let .copyHistoryText(text):
                 // Resolve the entry from current state before writing (M1R2-003): the sink gets

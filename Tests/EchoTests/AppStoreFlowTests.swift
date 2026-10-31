@@ -280,7 +280,7 @@ final class AppStoreFlowTests: XCTestCase {
         _ = store.send(.historyLoaded(
             TranscriptionHistorySnapshot(entries: [entry], cap: 4, condition: .readable, fileURL: fileURL)))
 
-        let cleared = store.send(.historyCleared(.success(())))
+        let cleared = store.send(.historyCleared(.success(()), completedAt: Date(timeIntervalSince1970: 6)))
         XCTAssertEqual(cleared, [])
         XCTAssertTrue(store.state.history.entries.isEmpty)
         XCTAssertEqual(store.state.history.condition, .readable)
@@ -288,12 +288,12 @@ final class AppStoreFlowTests: XCTestCase {
 
         _ = store.send(.historyLoaded(
             TranscriptionHistorySnapshot(entries: [entry], cap: 4, condition: .readable, fileURL: fileURL)))
-        let failed = store.send(.historyCleared(.failure(.writeFailed)))
+        let failed = store.send(.historyCleared(.failure(.writeFailed), completedAt: Date(timeIntervalSince1970: 6)))
         XCTAssertEqual(failed, [])
         XCTAssertEqual(store.state.history.entries, [entry])
         XCTAssertEqual(store.state.history.statusText, HistoryStatusText.clearFailed(.writeFailed))
 
-        _ = store.send(.historyCleared(.failure(.unreadableExistingFile)))
+        _ = store.send(.historyCleared(.failure(.unreadableExistingFile), completedAt: Date(timeIntervalSince1970: 6)))
         XCTAssertEqual(store.state.history.entries, [entry])
         XCTAssertEqual(store.state.history.condition, .unreadable)
         XCTAssertEqual(store.state.history.statusText, HistoryStatusText.clearFailed(.unreadableExistingFile))
@@ -347,6 +347,103 @@ final class AppStoreFlowTests: XCTestCase {
         _ = store.send(.dictationUpdated(update(4, .failed(.unreadableExistingFile))))
         XCTAssertEqual(store.state.history.condition, .unreadable)
         XCTAssertEqual(store.state.history.entries.map(\.text), ["newest", "older"])
+    }
+
+    // MARK: - M3-001 Clear/terminal ordering regressions
+
+    func testLateTerminalForPreClearSaveCannotResurrectClearedHistoryOrDisagreeWithStore() async throws {
+        let directory = try TestPaths.makeDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let historyStore = TranscriptionHistoryStore(
+            fileURL: directory.appendingPathComponent("transcription-history.json"))
+        let generation = UUID(), session = UUID()
+        guard case let .success(savedBeforeClear) = await historyStore.append(
+            text: "saved before clear", recordedAt: Date(timeIntervalSince1970: 10)) else {
+            return XCTFail("seeding the real store failed")
+        }
+
+        let store = AppStore()
+        _ = store.send(.historyLoaded(await historyStore.load()))
+        _ = store.send(.dictationControllerChanged(generation))
+        func update(_ sequence: UInt64, _ history: HistoryRecordOutcome) -> DictationUpdate {
+            DictationUpdate(controllerGeneration: generation, sessionID: session, sequence: sequence,
+                phase: .idle, elapsedSeconds: 0, normalizedLevel: nil, engineLabel: "pinned",
+                outcome: .output(insertion: .inserted, history: history))
+        }
+
+        // Save committed before Clear; its terminal is accepted before the Clear.
+        XCTAssertEqual(store.send(.dictationUpdated(update(1, .saved(savedBeforeClear)))), [])
+        XCTAssertEqual(store.state.history.entries.map(\.text), ["saved before clear"])
+
+        let clearResult = await historyStore.clearAll()
+        XCTAssertEqual(store.send(.historyCleared(clearResult,
+            completedAt: Date(timeIntervalSince1970: 11))), [])
+        let afterClear = await historyStore.load()
+        XCTAssertTrue(afterClear.entries.isEmpty)
+        XCTAssertTrue(store.state.history.entries.isEmpty)
+        XCTAssertEqual(store.state.history.statusText, HistoryStatusText.cleared)
+
+        // The same pre-Clear save delivered late must not repopulate the cleared list.
+        XCTAssertEqual(store.send(.dictationUpdated(update(2, .saved(savedBeforeClear)))), [])
+        XCTAssertEqual(store.state.dictation.latest?.sequence, 2,
+                       "the late terminal is accepted by the dictation projection")
+        XCTAssertTrue(store.state.history.entries.isEmpty, "a pre-clear save cannot be resurrected after the clear")
+        XCTAssertEqual(store.state.history.statusText, HistoryStatusText.cleared,
+                       "the clear status is not replaced by a phantom save")
+        XCTAssertEqual(store.send(.dictationUpdated(update(3, .saved(savedBeforeClear)))), [])
+        XCTAssertEqual(store.state.dictation.latest?.sequence, 3)
+        XCTAssertTrue(store.state.history.entries.isEmpty, "a late terminal is not projected twice")
+        let afterLateTerminal = await historyStore.load()
+        XCTAssertEqual(store.state.history.entries, afterLateTerminal.entries,
+                       "the live projection agrees with the authoritative store")
+        XCTAssertTrue(afterLateTerminal.entries.isEmpty)
+    }
+
+    func testSaveAfterSuccessfulClearAppearsAndPreClearTerminalIsRemovedByTheClear() {
+        let store = AppStore()
+        let generation = UUID(), session = UUID()
+        _ = store.send(.dictationControllerChanged(generation))
+        func update(_ sequence: UInt64, _ entry: TranscriptionHistoryEntry) -> DictationUpdate {
+            DictationUpdate(controllerGeneration: generation, sessionID: session, sequence: sequence,
+                phase: .idle, elapsedSeconds: 0, normalizedLevel: nil, engineLabel: "pinned",
+                outcome: .output(insertion: .notInserted(.postEventAccessMissing), history: .saved(entry)))
+        }
+        let savedBeforeClear = TranscriptionHistoryEntry(
+            recordedAt: Date(timeIntervalSince1970: 10), text: "saved before clear")
+        let savedAfterClear = TranscriptionHistoryEntry(
+            recordedAt: Date(timeIntervalSince1970: 21), text: "saved after clear")
+
+        _ = store.send(.dictationUpdated(update(1, savedBeforeClear)))
+        XCTAssertEqual(store.state.history.entries.map(\.text), ["saved before clear"])
+        _ = store.send(.historyCleared(.success(()), completedAt: Date(timeIntervalSince1970: 20)))
+        XCTAssertTrue(store.state.history.entries.isEmpty, "the clear removes the already-accepted terminal")
+
+        // A save initiated after the Clear completes is projected as newest-first.
+        _ = store.send(.dictationUpdated(update(2, savedAfterClear)))
+        XCTAssertEqual(store.state.history.entries.map(\.text), ["saved after clear"])
+        XCTAssertEqual(store.state.dictationStatus,
+                       "saved to history — grant Accessibility/PostEvent access to insert at the cursor")
+    }
+
+    func testPostClearSaveAcceptedBeforeClearCompletionSurvivesTheClear() {
+        let store = AppStore()
+        let generation = UUID(), session = UUID()
+        _ = store.send(.dictationControllerChanged(generation))
+        let savedAfterClear = TranscriptionHistoryEntry(
+            recordedAt: Date(timeIntervalSince1970: 21), text: "saved after clear")
+        let update = DictationUpdate(controllerGeneration: generation, sessionID: session, sequence: 1,
+            phase: .idle, elapsedSeconds: 0, normalizedLevel: nil, engineLabel: "pinned",
+            outcome: .output(insertion: .inserted, history: .saved(savedAfterClear)))
+
+        // Inverse delivery: the post-Clear save's terminal is accepted first, then the
+        // clear completion arrives. The save is after the clear marker, so the store
+        // retains it and the projection must keep it.
+        _ = store.send(.dictationUpdated(update))
+        XCTAssertEqual(store.state.history.entries.map(\.text), ["saved after clear"])
+        _ = store.send(.historyCleared(.success(()), completedAt: Date(timeIntervalSince1970: 20)))
+        XCTAssertEqual(store.state.history.entries.map(\.text), ["saved after clear"],
+                       "a save initiated after the clear completion survives the clear")
+        XCTAssertEqual(store.state.history.statusText, HistoryStatusText.cleared)
     }
 
     private func seededReadyStore() -> AppStore {
