@@ -1,0 +1,548 @@
+{
+  "category": "SPEC_APPROVED",
+  "workspace": {
+    "source_root": "/Users/rawhad/1_Projects/personal_projects/superwhisper",
+    "worktree_root": "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-018-transcription-history",
+    "branch": "hai/INT-018-transcription-history",
+    "base_commit": "c1053c5b030ab2374b9b00d678b77e3730c2dbe3"
+  },
+  "session_id": "session-8b477f33-0abf-4948-8d48-b06deba89da4",
+  "session_id_prior_provenance": "session-645abfef-68cf-4f65-add9-94e8bf865b27",
+  "spec_path": "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-018-transcription-history/docs/transcription-history-spec.md",
+  "spec_path_repo_relative": "docs/transcription-history-spec.md",
+  "spec_version": "draft 3, independently PASSed by spec-review-r3 (2026-10-30)",
+  "spec_sha256": "67b2871176e3cd67b73699bfdb7e9be5de6f5da3cacb2ad3569bfb5886815408",
+  "spec_lines": 1104,
+  "hai_state_path": "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-018-transcription-history/.hai/state.yaml",
+  "hai_state_sha256": "02aacad05d4c998255b8c9e1e866d1a087680e7cb1249b2019481588dc9f1581",
+  "hai_captured_through": "seq-1482",
+  "hai_validator": "cd .hai && npm run validate-state -- state.yaml -> exit 0; valid: 15 intents, 64 decisions, 7 instructions, 17 research, 7 assumptions, 8 observations, 4 unapproved actions, 53 evidence, 1 open questions",
+  "hai_version_or_commit": "working-tree .hai/state.yaml at base c1053c5 (committed checkpoint, clean)",
+  "trace_coverage": {
+    "result": "all 14 normative R-* map to human-approved INT/DEC/INS; reviewer r3 confirmed no untraced normative R beyond the disclosed R-010 SD-005 safety constraint and the R-014 disposition boundary",
+    "rows": [
+      {
+        "id": "R-001",
+        "requirement": "Echo shall store at most 1000 transcription-history entries and shall preserve each stored entry's full text with no per-entry truncation.",
+        "human_authority": "INT-018, DEC-059",
+        "realization": "F-007; UC-004/005; T-001"
+      },
+      {
+        "id": "R-002",
+        "requirement": "History shall be ordered newest-first by recorded time; when the cap is reached the oldest entries shall be dropped FIFO.",
+        "human_authority": "DEC-062",
+        "realization": "F-007; UC-004/011; T-001"
+      },
+      {
+        "id": "R-003",
+        "requirement": "For every dictation from a **live** session \u2014 not cancelled and not retired before the output stage \u2014 Echo shall attempt to save the successful, non-empty, trimmed transcription to history automatically when the pipeline reaches the output stage; the transcript is stored only if the store accepts it (R-010). A transcript that returns after shutdown, cancellation or retirement never reaches the output stage, is not user-visible, and shall not be saved (\u00a74.4). History saving is always on: no user toggle, no per-session opt-in, and no dependency on setup completeness or permission state.",
+        "human_authority": "DEC-060",
+        "realization": "F-001/002/008; UC-001/002/013; T-001/003/007"
+      },
+      {
+        "id": "R-004",
+        "requirement": "History shall offer a Clear control that removes the entire history.",
+        "human_authority": "DEC-060",
+        "realization": "F-005; UC-006; T-001/004/005"
+      },
+      {
+        "id": "R-005",
+        "requirement": "History shall be persisted across app launches; the stored history shall be read at launch and shall survive relaunch unchanged in content and order.",
+        "human_authority": "INT-018, DEC-059",
+        "realization": "F-006; UC-011; T-001/006"
+      },
+      {
+        "id": "R-006",
+        "requirement": "History shall be presented as a tab inside the existing main window. Selecting that tab shall not replace, remove or reset the setup page, shall not introduce a third state-driven page \u2014 a user-navigated History tab inside the one window is exactly what DEC-061 adds \u2014 and shall not put recording content into the main window; recording feedback remains the existing nonactivating HUD.",
+        "human_authority": "DEC-061, DEC-036, DEC-035, DEC-030",
+        "realization": "F-003; UC-010; T-005/009; MV-007"
+      },
+      {
+        "id": "R-007",
+        "requirement": "When insertion is unavailable, the transcript shall be offered to history and kept there when the store accepts it; when insertion is unavailable and the store accepted it, the user shall be told it was saved to history \u2014 not that it was copied \u2014 and Echo shall not fall back to the clipboard. When the store does not accept it, R-010 governs and no saved claim is made.",
+        "human_authority": "DEC-068",
+        "realization": "F-002; UC-002/003/013; T-002/003/004/007; MV-002"
+      },
+      {
+        "id": "R-008",
+        "requirement": "Dictation shall perform no automatic pasteboard interaction: it shall not write the pasteboard when inserting text, shall not fall back to the clipboard when insertion is unavailable, and shall not use a `Cmd+V` paste of stale clipboard contents as an insertion fallback.",
+        "human_authority": "INT-014 DEC-055, DEC-066",
+        "realization": "F-001/002; UC-001/002/007; T-002/003/007/008; MV-001/002"
+      },
+      {
+        "id": "R-009",
+        "requirement": "Echo's dictation and history paths shall perform no automatic pasteboard write of any kind. The only Echo-initiated pasteboard write in the dictation/history feature is the explicit per-tile Copy action, which copies exactly that tile's stored text. The pre-existing standard AppKit Edit-menu responder actions (Copy, Cut, Paste, Select All, Undo, Redo) in Echo's own editable text fields are preserved (Paste: INT-003 `DEC-010`/`H1`; menu: R-011/INT-009 preservation; asserted by `EchoMainMenuTests`), are user-initiated only, and shall never be invoked programmatically by dictation, history, output or diagnostic code.",
+        "human_authority": "DEC-069, INT-014 DEC-067; INT-003 DEC-010 (Paste); INT-009 preservation (menu)",
+        "realization": "F-004; UC-007/014; T-005/006/007/009/010; MV-003"
+      },
+      {
+        "id": "R-010",
+        "requirement": "A transcript may only be reported to the user as saved to history after the store has committed it. If the store cannot accept it, Echo shall not claim it was saved and shall surface the failure in status and log. An existing unreadable history file shall never be overwritten, truncated, replaced or deleted; this no-overwrite guarantee is the disclosed SD-005/\u00a74.1 safety constraint protecting the user's only copy of past text, not a new human instruction.",
+        "human_authority": "INT-018, DEC-060, DEC-068 (save/claim/failure); SD-005 constraint (no-overwrite)",
+        "realization": "F-008; UC-008/009/013; T-001/003/004/007; MV-006"
+      },
+      {
+        "id": "R-011",
+        "requirement": "The existing INT-009 main page, recording HUD and lifecycle shall be preserved: setup remains the default main-window page, recording stays in the nonactivating HUD, closing the window keeps Echo running, and neither tab exposes any Speak with Echo UI. The setup page keeps its existing Test control and placement (`DEC-037`); the Test's advisory, non-blocking behavior is R-012/`DEC-049`, so the two rows do not duplicate. The pre-existing standard Edit-menu responder actions are preserved by R-009.",
+        "human_authority": "INT-009 DEC-029..DEC-032, DEC-035..DEC-037, DEC-038..DEC-043; INT-010 DEC-034",
+        "realization": "F-009; UC-010; T-009/010; MV-007"
+      },
+      {
+        "id": "R-012",
+        "requirement": "The INT-013 behaviors shall be preserved: advisory (non-blocking) Test, persisted last-successful connection receipt, and permission re-read on app activation.",
+        "human_authority": "DEC-049, DEC-050, DEC-051",
+        "realization": "T-009; MV-007"
+      },
+      {
+        "id": "R-013",
+        "requirement": "Repository documentation shall describe the new history behavior and the removed clipboard fallbacks consistently in `README.md`, `docs/SETUP.md`, `AGENTS.md`, and the permission-troubleshooting doc where it prints removed status text.",
+        "human_authority": "INT-005 DEC-020, DEC-021, DEC-022",
+        "realization": "T-010; \u00a712 G9; MV-008"
+      },
+      {
+        "id": "R-014",
+        "requirement": "The transcription-history work shall be tracked by the existing GitHub issue #8 in the `v1.0.0` milestone; this run verifies and records that disposition and shall not create a second issue or mutate the existing one.",
+        "human_authority": "INS-009, DEC-070",
+        "realization": "\u00a72.4; \u00a712 G0"
+      }
+    ]
+  },
+  "automated_tests": [
+    {
+      "id_suite": "T-001 `TranscriptionHistoryStoreTests` (new file)",
+      "assertions_and_mapping": "Real store over a run-owned directory: append \u2192 exact document shape/version/keys; two entries newest-first; long/emoji/multiline text byte-identical round-trip through a second store instance; cap enforced with a seeded 1000-entry file (oldest dropped, newest kept, count 1000); FIFO mechanics with an injected small cap; equal-timestamp deterministic order; load of a hand-written older-ordered file re-sorts; absent file = empty readable and creates nothing on load; `snapshot.fileURL` equals the injected store URL on both readable and unreadable paths; corrupt JSON/unknown version/non-file path = `.unreadable`, append/clear fail, file bytes unchanged; read-only directory = `.writeFailed` and in-memory entries unchanged; clear writes `{version:1,entries:[]}`, is idempotent, creates the file when absent; whitespace-only and duplicate-id entries dropped and counted; audio/text of dropped entries never logged."
+    },
+    {
+      "id_suite": "T-002 `TextPasterTests` (bodies rewritten in place; all five baseline method names retained)",
+      "assertions_and_mapping": "`insertAtCursor` with injected deps: no PostEvent \u2192 `.notInserted(.postEventAccessMissing)`, `type` never called, zero pasteboard writes, zero `Cmd+V`; PostEvent + typing success \u2192 `.inserted`, zero pasteboard writes; PostEvent + typing failure \u2192 `.notInserted(.typingFailed)`, no fallback of any kind; stable raw values `post_event_access_missing`/`typing_failed` and log vocabulary; the type has no clipboard/copy/`commandV` dependency at all (compile-time absence plus runtime call ledger)."
+    },
+    {
+      "id_suite": "T-003 `DictationControllerBehaviorTests` + `DictationFeedbackTests` (updated in place)",
+      "assertions_and_mapping": "Record-before-insert ordering (ledger: `record` before `output`, one each); outcome carries `.saved(entry)` with the trimmed text and injected timestamp; insertion-unavailable path still records and reports the typed reason; store failure \u2192 `.failed`, no \"saved\" claim, insertion still attempted with zero clipboard calls; combined insertion-unavailable **and** store failure \u2192 `.output(insertion: .notInserted(<reason>), history: .failed(<failure>))`, status contains both facts and neither \"saved to history\" nor \"copied\" (SD-008, UC-013); empty transcript/failed transcription/short hold/missing audio/start failure create no entry and emit no record call; shutdown/cancellation/retired-session transcript creates no entry and no output (the R-003 live-session scope); busy/duplicate-release behavior unchanged; existing phase/session/sequence/ordering matrix retained with typed expectations."
+    },
+    {
+      "id_suite": "T-004 `MainPageStateTests` + `AppStoreFlowTests` (updated/extended)",
+      "assertions_and_mapping": "`.mainTabChanged` default `.setup` and no other effects; `.historyLoaded` populates entries/cap/condition/fileURL; `.dictationUpdated` with `.saved` inserts first and ignores a duplicate id; `.failed(.unreadableExistingFile)` flips condition; `.failed(.writeFailed)` keeps entries and surfaces status; `.historyCleared` empties and sets condition readable/status; `.historyCopyRequested` emits `.copyHistoryText` with exactly the entry text and no other text; `.historyCopyCompleted` status; all four SD-008 insertion/history combinations are asserted explicitly \u2014 inserted+saved, inserted+failed, not-inserted+saved, not-inserted+failed \u2014 each containing the required content and never \"copied\" unless the copy action happened, and the combined case never \"saved to history\"; no reducer path parses a status string or performs I/O."
+    },
+    {
+      "id_suite": "T-005 `MainPageViewTests` (extended; every baseline method name retained \u2014 the one superseded premise in \u00a710.2 changes only the assertions inside its method)",
+      "assertions_and_mapping": "Actual `EchoWindowController`: `main-tab-selector` has exactly two segments \"Setup\"/\"History\" and selects Setup on a fresh render; `history-page` hidden while Setup selected and `setup-scroll` still present with all baseline identifiers/cards/ready-hint intact; render with entries builds tiles in order with `history-text-<id>` equal to the full text, `history-copy-<id>` per tile, formatted `history-time-<id>`, count `history-count`, Clear enabled; empty state label; unreadable state label contains the projection's run-owned `fileURL.path` (not the production default) and Clear disabled; a second render with the same ids rebuilds nothing (spy/`===` identity of tile views) and render performs no file/pasteboard access (call-ledger); clicking Copy invokes `onHistoryCopy` with exactly that entry and performs no I/O itself; clicking Clear invokes `onHistoryClear`; clicking the History segment invokes `onMainTabChanged(.history)`; tile text is non-editable/non-selectable; no Speak/Services/Start-dictating controls anywhere; Setup render still does not perform actions."
+    },
+    {
+      "id_suite": "T-006 `MainPageRuntimeTests` (extended)",
+      "assertions_and_mapping": "With a real store over a temp URL and a spy `copyTextToPasteboard`: `start()` loads the document into state before the first render; a dictation through the runtime appends to the real file and renders the tile; **production-composition assertion:** `DictationDependencies.recordSeam(historyStore:)` over a run-owned real store, invoked directly, commits an entry to that store (proving the single production seam is not a no-op), and the production `DictationDependencies.live(transcribe:historyStore:)` / `DictationController(transcribe:historyStore:\u2026)` signatures require the store (source/compile-shape audit; a store-less production init is absent); `historyCopyRequested` performs exactly one sink call with the exact text and sends the completion; `historyClearRequested` empties both the file and state; a copy/clear effect after `beginShutdown` is admitted/rejected per the existing effect rules and never touches the real pasteboard; sink failure is surfaced; exit leaves no stray files outside the run root."
+    },
+    {
+      "id_suite": "T-007 `MainPageIntegrationTests` (reviewer-owned, new methods)",
+      "assertions_and_mapping": "The real chain reducer \u2192 runtime effect runner \u2192 (fixture) provider \u2192 `DictationController` \u2192 `insertAtCursor` (injected deps: one run inserts, one lacks PostEvent, one fails typing, and one variant also makes the store append fail) \u2192 real `TranscriptionHistoryStore` on a run-owned file, with the controller's `recordTranscript` set to the production `DictationDependencies.recordSeam(historyStore:)` \u2192 `.dictationUpdated` \u2192 rendered History tab: tile present/copyable/correct text/order; status text correct for each path, including the combined insertion-unavailable + store-failure case with no saved/copied claim; append committed before status; zero pasteboard calls for every dictation path; then Copy tile (exactly one spy write) and Clear (file emptied, empty state); then a second launch/load shows persisted entries; corrupt-store launch shows the banner naming the run-owned path and preserves bytes; a transcription finishing after Clear appears afterwards. The launch path is composed through the required store-backed seam (no test-only no-op default), so a missing history seam fails. Assertions read the real files and rendered views, not reducer-only simulation. **Coverage is exactly UC-001/002/003/006/007/008/011/013**, not the UCs owned by T-001/T-005/T-009/T-010 (UC-004/009/010/012; see \u00a79.1)."
+    },
+    {
+      "id_suite": "T-008 Output diagnostic report",
+      "assertions_and_mapping": "Pure `OutputTestReportBuilder`: `.inserted` and `.notInserted` reports include token, frontmost, ax/post/listen values, typed method and \"verify the token appeared\" guidance; no pasteboard line/field, no clipboard verification text; the live composition is the same builder plus `insertAtCursor` (source audit, not executed)."
+    },
+    {
+      "id_suite": "T-009 Preservation suites (retained; no assertion weakened)",
+      "assertions_and_mapping": "`WindowLifecycleTests`, `MainPageStateTests` baseline methods, `AppConfigTests`, `AppStoreFlowTests`, `ProviderConnectionTests`, `VertexAuthTests`, `LaunchAtLoginTests`, `EchoMainMenuTests`, `Speech*Tests`, `AppBehaviorTests`, `PermissionGuidanceTests`, `RecordingMeterTests`, and `TextPasterTests` (five baseline methods retained by name, bodies asserting the no-clipboard contract): all pass. `EchoMainMenuTests.testEditMenuBindsPasteToCommandVThroughResponderChain` and `\u2026testEditMenuProvidesStandardClipboardCommands` keep asserting the standard Edit-menu Copy/Cut/Paste/Select-All responder actions (R-009/R-011, UC-014); no test invokes those actions. Setup-page layout/readiness/HUD/lifecycle/advisory-Test/receipt/permission-refresh assertions remain literally in force; the two-tab change must not break the 640\u00d7560 scrollable-layout assertions."
+    },
+    {
+      "id_suite": "T-010 Documentation/source-scope audit",
+      "assertions_and_mapping": "`README.md`, `docs/SETUP.md`, `AGENTS.md` and `docs/troubleshooting-permissions.md` describe the History tab, persistence path/cap/Clear/copy, the absence of clipboard fallbacks and the recovery for an unreadable history file; **every current fallback promise is replaced or removed**: `README.md:15/45/185`, `docs/SETUP.md:25/205/455-456/459/474`, `docs/troubleshooting-permissions.md:33`, and the source string at `EchoWindowController.swift:184`; no doc promises a fallback that no longer exists; `spec.md`, `docs/speak-with-echo-spec.md` and `.hai` are unchanged. **Pasteboard/Edit-menu audit:** `grep` proves `copiedToClipboard`, `clipboard_only`, `cmdv_fallback`, `copyToClipboard`, `pasteWithCommandV` are gone; `NSPasteboard` appears only in the explicit history Copy sink (`MainPageRuntime.swift`) and the pre-existing Service read (`AppDelegate.swift`); `NSText.` appears only in the preserved `EchoMainMenu.swift` menu construction; no `perform(#selector(NSText.\u2026))`, `NSApp.sendAction`, `sendAction(`, `performActionForItem` or other programmatic menu invocation exists in dictation/history/output/diagnostic code (G9). The G9 diff-scoped check proves no added `\\bcatch\\b` in modified or new source (the seven pre-existing catches remain); no unrelated source/test/doc churn."
+    }
+  ],
+  "manual_use_cases": [
+    {
+      "id": "UC-001",
+      "scenario": "All permissions granted; hold right Option in a live session; fake provider returns a transcript; release",
+      "expected": "HUD driven as today; store gains one entry (full trimmed text, `now` timestamp) **before** insertion; text inserted via Unicode typing; status reports insertion; the History tab shows the new tile first; zero pasteboard reads/writes",
+      "coverage": "R-001/003/005/008; F-001; T-001/002/003/007"
+    },
+    {
+      "id": "UC-002",
+      "scenario": "PostEvent access missing; dictate; complete a transcript",
+      "expected": "Entry saved to history; `.notInserted(post_event_access_missing)`; status says saved to history and names the Accessibility/PostEvent guidance; zero pasteboard interactions and no `Cmd+V`; tile copyable. If the append also fails, UC-013 applies and no saved claim is made",
+      "coverage": "R-007/008/010; F-002; T-002/003/004/007"
+    },
+    {
+      "id": "UC-003",
+      "scenario": "PostEvent granted but Unicode typing fails; dictate",
+      "expected": "Same no-clipboard rule with `.notInserted(typing_failed)`; entry saved; distinct guidance from UC-002; no stale-clipboard paste",
+      "coverage": "R-007/008; F-002; T-002/003"
+    },
+    {
+      "id": "UC-004",
+      "scenario": "Seed 1000 entries, append one more; repeat with equal timestamps; reload from disk",
+      "expected": "Oldest dropped exactly once, count stays 1000, newest first, equal timestamps keep deterministic order, kept texts unchanged and full",
+      "coverage": "R-001/002; F-007; T-001"
+    },
+    {
+      "id": "UC-005",
+      "scenario": "Persist a very long multi-line transcript plus Unicode/emoji; reload; copy it",
+      "expected": "Byte-for-byte identical text after round-trip and after copy; no truncation, no normalization; tile shows the full wrapped text",
+      "coverage": "R-001/009; F-003/004; T-001/005"
+    },
+    {
+      "id": "UC-006",
+      "scenario": "Clear with entries; clear again; clear while empty; clear while a transcription completes; clear on unreadable store",
+      "expected": "Successive clears are idempotent; file holds an empty version-1 document; empty state shown; a later transcription appears as newest; unreadable store \u2192 Clear disabled, nothing overwritten",
+      "coverage": "R-004/005/010; F-005; T-001/004/005/006/007"
+    },
+    {
+      "id": "UC-007",
+      "scenario": "Copy tile A; then dictate, browse, run diagnostics",
+      "expected": "Exactly one Echo-initiated pasteboard write, containing A's full text and nothing else; every other dictation/history/diagnostic action performs zero pasteboard writes/reads; copy failure is surfaced. A user-invoked standard Edit-menu Copy in a setup field is outside this check (R-009)",
+      "coverage": "R-009/008; F-004; T-002/005/006/007"
+    },
+    {
+      "id": "UC-008",
+      "scenario": "Launch with absent / valid / corrupt / unknown-version history file",
+      "expected": "Absent = empty state; valid = tiles newest-first; corrupt/unknown = unreadable banner naming `snapshot.fileURL.path` (the run-owned URL in tests), file preserved byte-for-byte, Clear disabled, dictation still inserts but reports the save failure",
+      "coverage": "R-005/010; F-006/008; T-001/004/005/007"
+    },
+    {
+      "id": "UC-009",
+      "scenario": "Append fails because the directory is read-only",
+      "expected": "Status reports the failure and never claims the text is saved; insertion still attempted with zero clipboard interaction; previous entries intact; log line present",
+      "coverage": "R-010; F-008; T-001/003/004"
+    },
+    {
+      "id": "UC-010",
+      "scenario": "Launch (manual and login); inspect tabs; switch to History and back; dictate while History is open; bring up a blocker and complete setup",
+      "expected": "Setup tab selected by default; setup card set/identifiers/readiness unchanged; History shows entries without replacing setup; dictation does not switch tabs or activate the window; no third state-driven page or recording surface; recording remains the HUD",
+      "coverage": "R-006/011; F-003/009; T-005/009"
+    },
+    {
+      "id": "UC-011",
+      "scenario": "Dictate twice, quit, relaunch",
+      "expected": "Both entries persist with full text and newest-first order; timestamps preserved; no duplicate entries from reload; tab defaults to Setup",
+      "coverage": "R-005/002; F-006; T-001/006/007"
+    },
+    {
+      "id": "UC-012",
+      "scenario": "Inspect logs/diagnostics after dictations, clears and copies",
+      "expected": "No transcript text appears in logs, diagnostics or reports; only ids/counts/reasons/paths",
+      "coverage": "R-010/013; SD-014; T-001/010; MV-009"
+    },
+    {
+      "id": "UC-013",
+      "scenario": "PostEvent missing (or typing fails) **and** the store append fails (unreadable file / read-only directory); dictate",
+      "expected": "Terminal update carries `.notInserted(<reason>)` and `.failed(<failure>)`; status states both the insertion failure with its reason and that the transcript could not be saved to history, with no \"saved to history\" and no \"copied\" wording (for example \"Couldn't insert (Accessibility access needed) and couldn't save to history \u2014 check the history file and log\"); nothing is stored, previous entries are intact, the failure is logged, and there are zero pasteboard interactions",
+      "coverage": "R-007/010; F-008; T-003/004/007"
+    },
+    {
+      "id": "UC-014",
+      "scenario": "Focus one of Echo's own setup text fields and use the standard Edit menu / `Cmd+C`, `Cmd+V`, `Cmd+Z`; then dictate and use history Copy/Clear",
+      "expected": "The standard menu commands behave as before and are user-initiated only; no dictation, history, output or diagnostic code invokes them programmatically; the history tile Copy remains the only Echo-initiated clipboard write in the feature and no dictation action changes the clipboard",
+      "coverage": "R-009/011; `EchoMainMenuTests`; T-009/010; MV-007"
+    }
+  ],
+  "manual_verification_checks": [
+    "**MV-001 / UC-001:** With permissions granted, focus a harmless editable target, hold right Option, speak, release:",
+    "**MV-002 / UC-002:** Revoke/withhold PostEvent, dictate: the status says the transcript was saved to history (and",
+    "**MV-003 / UC-007:** Open History, click Copy on an older tile, paste into a scratch document: exactly that tile's",
+    "**MV-004 / UC-006/011:** Clear, confirm the empty state and that `~/Library/Application Support/Echo/transcription-history.json`",
+    "**MV-005 / UC-004:** Optional/impractical to reach 1000 by hand; offline T-001 is the evidence. If exercised, confirm",
+    "**MV-006 / UC-008:** two variants, both run-owned; never point either at a real user's history.",
+    "**MV-007 / UC-010/UC-014 (INT-009/INT-013 regressions):** Setup is the default tab with unchanged cards/banner/ready hint;",
+    "**MV-008 / UC-005:** Dictate a long multi-paragraph passage (or copy a long synthetic entry through the offline",
+    "**MV-009 / UC-012:** Inspect `~/logs/echo_diagnostics.log` after dictations/clears/copies: history lines contain"
+  ],
+  "done_gates": {
+    "G0": {
+      "title": "Authority, workspace and issue disposition",
+      "commands": [
+        "python3 /Users/rawhad/.dsh/skills/hai-build-loop/scripts/worktree.py verify --worktree-root /Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-018-transcription-history",
+        "npm --prefix /Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-018-transcription-history/.hai run validate-state -- /Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-018-transcription-history/.hai/state.yaml",
+        "gh -R RohanAwhad/superwhisper-clone issue view 8 --json number,title,state,milestone,labels",
+        "git -C /Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-018-transcription-history status --short"
+      ]
+    },
+    "G1": {
+      "title": "Compile",
+      "commands": [
+        "swift build"
+      ]
+    },
+    "G2": {
+      "title": "Store and state contracts",
+      "commands": [
+        "swift test --filter 'EchoTests.TranscriptionHistoryStoreTests'",
+        "swift test --filter 'EchoTests.MainPageStateTests'",
+        "swift test --filter 'EchoTests.AppStoreFlowTests'"
+      ]
+    },
+    "G3": {
+      "title": "Clipboard-free output contract",
+      "commands": [
+        "swift test --filter 'EchoTests.TextPasterTests'",
+        "swift test --filter 'EchoTests.DictationControllerBehaviorTests'",
+        "swift test --filter 'EchoTests.DictationFeedbackTests'"
+      ]
+    },
+    "G4": {
+      "title": "Consumers (tab, tiles, runtime effects)",
+      "commands": [
+        "swift test --filter 'EchoTests.MainPageViewTests'",
+        "swift test --filter 'EchoTests.MainPageRuntimeTests'"
+      ]
+    },
+    "G5": {
+      "title": "Reviewer-owned offline integration",
+      "commands": [
+        "swift test --filter 'EchoTests.MainPageIntegrationTests'"
+      ]
+    },
+    "G6": {
+      "title": "Preservation regressions",
+      "commands": [
+        "swift test --filter 'EchoTests.WindowLifecycleTests'",
+        "swift test --filter 'EchoTests.AppConfigTests'",
+        "swift test --filter 'EchoTests.ProviderConnectionTests'",
+        "swift test --filter 'EchoTests.VertexAuthTests'",
+        "swift test --filter 'EchoTests.LaunchAtLoginTests'",
+        "swift test --filter 'EchoTests.EchoMainMenuTests'",
+        "swift test --filter 'EchoTests.SpeechServiceTests'",
+        "swift test --filter 'EchoTests.SpeechPlaybackTests'"
+      ]
+    },
+    "G7": {
+      "title": "Full baseline + new suite, discovery",
+      "commands": [
+        "swift test list | grep -c 'EchoTests\\.'   # must be > 269 (supported command; --list-tests is deprecated)",
+        "swift test"
+      ]
+    },
+    "G8": {
+      "title": "Release build",
+      "commands": [
+        "swift build -c release"
+      ]
+    },
+    "G9": {
+      "title": "Documentation, clipboard and scope audit",
+      "commands": [
+        "WT=/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-018-transcription-history",
+        "cd \"$WT\"",
+        "# 1. Pasteboard surface: exactly the pre-existing Service read and the one explicit history Copy sink.",
+        "grep -rl 'NSPasteboard' Sources/superwhisper | sort",
+        "#    expected exactly two lines:",
+        "#      Sources/superwhisper/AppDelegate.swift      (speakSelection Service read, pre-existing)",
+        "#      Sources/superwhisper/MainPageRuntime.swift  (copyTextToPasteboard sink)",
+        "! grep -rn 'NSPasteboard' Tests/EchoTests",
+        "# 2. Removed clipboard-fallback vocabulary (expected: no matches; `!` makes the expected exit 0).",
+        "! grep -rn 'copiedToClipboard\\|clipboard_only\\|cmdv_fallback\\|copyToClipboard\\|pasteWithCommandV' Sources Tests",
+        "# 3. Standard Edit-menu selectors exist only in the preserved menu construction; no programmatic invocation.",
+        "grep -rn 'NSText\\.' Sources/superwhisper",
+        "! grep -rn 'NSText\\.' Sources/superwhisper | grep -v '^Sources/superwhisper/UI/EchoMainMenu.swift:'",
+        "! grep -rnE 'perform\\(#selector\\(NSText\\.|NSApp\\.sendAction|sendAction\\(|performActionForItem' Sources/superwhisper",
+        "# 4. No added catch in tracked modified source (staged + unstaged; staging cannot hide it).",
+        "test -z \"$(git -C \"$WT\" diff HEAD -U0 -- Sources/superwhisper | grep -E '^\\+[^+].*\\bcatch\\b')\"",
+        "# 5. No catch in new untracked source files.",
+        "test -z \"$(git -C \"$WT\" ls-files --others --exclude-standard -- Sources/superwhisper \\",
+        "  | while IFS= read -r f; do grep -nE '\\bcatch\\b' \"$f\"; done)\"",
+        "# 6. Baseline reference: the seven pre-existing catches.",
+        "grep -rnE '\\bcatch\\b' Sources/superwhisper",
+        "# 7. Change scope, staged and unstaged, plus new untracked files.",
+        "git -C \"$WT\" status --short",
+        "git -C \"$WT\" diff HEAD --stat",
+        "git -C \"$WT\" diff --cached --stat",
+        "git -C \"$WT\" ls-files --others --exclude-standard"
+      ]
+    },
+    "G10": {
+      "title": "Docs content and fallback-promise removal (checked by review, not grep alone)",
+      "commands": []
+    },
+    "G11": {
+      "title": "Authority unchanged",
+      "commands": [
+        "npm --prefix /Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-018-transcription-history/.hai run validate-state -- /Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-018-transcription-history/.hai/state.yaml",
+        "shasum -a 256 /Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-018-transcription-history/.hai/state.yaml"
+      ]
+    },
+    "G12": {
+      "title": "Disclosure and acceptance package",
+      "commands": []
+    }
+  },
+  "milestone_chunking": [
+    {
+      "id": "M1",
+      "outcome": "Transcription history store + state/reducer contracts",
+      "gates": [
+        "G1",
+        "G2"
+      ],
+      "scope": "New Sources/superwhisper/TranscriptionHistory.swift (entry/document model, HistoryStoreFailure, HistoryStoreCondition, TranscriptionHistorySnapshot with fileURL, HistoryProjection, TranscriptionHistoryStore actor, default/alongside URLs, status helpers); AppState/AppStore history projection+events+effect emission; new TranscriptionHistoryStoreTests; MainPageStateTests/AppStoreFlowTests extensions. No output-path or UI change yet."
+    },
+    {
+      "id": "M2",
+      "outcome": "Clipboard-free dictation output + production composition",
+      "gates": [
+        "G1",
+        "G3"
+      ],
+      "scope": "TextPaster.insertAtCursor typed .inserted/.notInserted result with no pasteboard copy/Cmd+V; DictationController record seam (history append before insertion) + typed DictationOutcome; DictationDependencies.recordSeam(historyStore:)/.live(transcribe:historyStore:) and DictationController(transcribe:historyStore:); MainPageRuntime makeController/historyStore/copy sink composition + output diagnostic report builder (no pasteboard read); rewrite TextPasterTests; DictationControllerBehaviorTests/DictationFeedbackTests typed expectations; fixtures updated."
+    },
+    {
+      "id": "M3",
+      "outcome": "History tab consumers (window/tab/tiles/copy/clear)",
+      "gates": [
+        "G4"
+      ],
+      "scope": "New Sources/superwhisper/UI/HistoryPageView.swift; EchoWindowController two-segment tab strip + history page + render (I/O-free) + typed callbacks onMainTabChanged/onHistoryCopy/onHistoryClear; EchoAppDelegate wiring; MainPageRuntime load/clear/copy effects; MainPageViewTests + MainPageRuntimeTests extensions."
+    },
+    {
+      "id": "M4",
+      "outcome": "Invariant proof: reviewer-owned integration, preservation, docs/scope gates",
+      "gates": [
+        "G5",
+        "G6",
+        "G7",
+        "G8",
+        "G9",
+        "G10",
+        "G11",
+        "G12"
+      ],
+      "scope": "BUILD_REVIEWER writes and runs the T-007 reviewer-owned offline integration methods + full suite/release build; docs updates README/SETUP/AGENTS/troubleshooting; final disclosure package. No builder-authored substitute for T-007."
+    }
+  ],
+  "unresolved_soft_assumptions": [
+    {
+      "id": "ASM-009",
+      "statement": "Removing all automatic clipboard writes is safe because history retains the text for manual recovery.",
+      "status": "soft, agent_derived (not upgraded); consequence: if persistence fails, the transcript is not recoverable through the app and the user-facing status must surface the failure (R-010)."
+    },
+    {
+      "id": "ASM-L1",
+      "statement": "At most one Echo process writes the history file at a time, so an in-process actor (no flock) is sufficient.",
+      "status": "spec-local disclosure; if two bundles share the app-support directory concurrently, a shared file lock would be required."
+    },
+    {
+      "id": "ASM-L2",
+      "statement": "A whole-document rewrite per dictation is acceptable at the 1000-entry cap.",
+      "status": "spec-local disclosure; a very large corpus would make each append expensive; append-only/compaction is a reversible follow-up."
+    }
+  ],
+  "reviewer_pass_evidence": {
+    "verdict": "PASS",
+    "round": 3,
+    "report_path": "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-018-transcription-history/docs/evidence/INT-018/spec-reviews/spec-review-r3.md",
+    "report_sha256": "e43a22b75adfd54ddb5e497be785cd472f222eb5f53a324ec9a5b62e055635a8",
+    "report_raw_log": "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-018-transcription-history/logs/hai-build-loop/INT-018/spec-review-r3.md",
+    "reviewers": "three fresh independent reviewer contexts: r1 FAIL (1 HUMAN_ESCALATION + 5 SPEC_BLOCKER + 6 WARN + 2 NIT), r2 FAIL (2 SPEC_BLOCKER + 5 WARN + 8 NIT), r3 PASS (0 escalation, 0 blocker, 3 WARN + 9 NIT)",
+    "preserved_reports": {
+      "r1": {
+        "path": "docs/evidence/INT-018/spec-reviews/spec-review-r1.md",
+        "sha256": "3b5e125a9592df2126278401008970aca1e6a70d56454b6f5be74b209495baa1"
+      },
+      "r2": {
+        "path": "docs/evidence/INT-018/spec-reviews/spec-review-r2.md",
+        "sha256": "970cac92bec593b4f86fa1a7ac80b1d65e4bc8497c9f9388eef2c5b3d7d6c2de"
+      }
+    },
+    "sr001_human_escalation_resolution": {
+      "route": "PROCEED (hai-escalation-router), authority: human_approved prior question-tool selection",
+      "evidence_path": "docs/evidence/INT-018/spec/prior-session-h51-resolution.md",
+      "evidence_sha256": "3cf26a7b7251a5a3c28cad3792aef67340b99b54fcd27c8ce1ecc692e3f5f28c",
+      "selection": "INT-019 \u2014 feedback triage workflow (Recommended) to question id which_9 in prior session session-645abfef-68cf-4f65-add9-94e8bf865b27"
+    }
+  },
+  "residual_warn_nits": [
+    {
+      "id": "SR3-001",
+      "category": "WARN",
+      "disposition": "carried to build: \u00a79.1 ownership summary has minor mis-mappings. Authoritative behaviors are in R-*/SD-*/T-* rows; T-007 must implement exactly the methods \u00a79.1/\u00a710.1 name and must not claim UC-004/009/010/012."
+    },
+    {
+      "id": "SR3-002",
+      "category": "WARN",
+      "disposition": "carried to build: Clear is disabled when history is empty/unreadable (SD-009, T-005, UC-006); repeated clearAll at the store level is idempotent (T-001). F-005's 'second click' phrasing must not be implemented as an enabled-empty Clear button."
+    },
+    {
+      "id": "SR3-003",
+      "category": "WARN",
+      "disposition": "carried to build: G9 added-catch checks must cover Tests/EchoTests as well as Sources and record the 2 pre-existing test catches (VertexAuthTests.swift:236,238) as baseline."
+    },
+    {
+      "id": "SR3-004",
+      "category": "NIT",
+      "disposition": "editorial; no build action"
+    },
+    {
+      "id": "SR3-005",
+      "category": "NIT",
+      "disposition": "R-009 owns the Edit-menu preservation (INT-003 DEC-010/H1); R-011 cross-reference only. Build follows R-009."
+    },
+    {
+      "id": "SR3-006",
+      "category": "NIT",
+      "disposition": "editorial; docs cite README:184-185 for that phrase"
+    },
+    {
+      "id": "SR3-007",
+      "category": "NIT",
+      "disposition": "editorial; issue #9 unrelated is established by title/createdAt after the prior session/checkpoint"
+    },
+    {
+      "id": "SR3-008",
+      "category": "NIT",
+      "disposition": "carried to build: T-007 capability mapping is R-003/004/005/007/008/009/010/011; cap/order by T-001, setup/tab preservation by T-005/T-009"
+    },
+    {
+      "id": "SR3-009",
+      "category": "NIT",
+      "disposition": "editorial coverage-disposition completeness"
+    },
+    {
+      "id": "SR3-010",
+      "category": "NIT",
+      "disposition": "carried to build: defensive empty-append guard returns no history entry and must not fabricate a HistoryStoreFailure case; treat empty text as never reaching the store seam (trim/guard before append), no new error case"
+    },
+    {
+      "id": "SR3-011",
+      "category": "NIT",
+      "disposition": "carried to build: 'NSText. only in EchoMainMenu.swift' is a Sources-scope statement; EchoMainMenuTests uses selectors for inspection"
+    },
+    {
+      "id": "SR3-012",
+      "category": "NIT",
+      "disposition": "disposition boundary: R-014 protection is aligned with INS-009/DEC-070 intent; no issue mutation"
+    }
+  ],
+  "exact_command_list": [
+    "cd /Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-018-transcription-history",
+    "python3 /Users/rawhad/.dsh/skills/hai-build-loop/scripts/worktree.py verify --worktree-root \"$PWD\"",
+    "cd .hai && npm run validate-state -- state.yaml && cd ..",
+    "swift build",
+    "swift test --filter 'EchoTests.TranscriptionHistoryStoreTests'",
+    "swift test --filter 'EchoTests.MainPageStateTests'",
+    "swift test --filter 'EchoTests.AppStoreFlowTests'",
+    "swift test --filter 'EchoTests.TextPasterTests'",
+    "swift test --filter 'EchoTests.DictationControllerBehaviorTests'",
+    "swift test --filter 'EchoTests.DictationFeedbackTests'",
+    "swift test --filter 'EchoTests.MainPageViewTests'",
+    "swift test --filter 'EchoTests.MainPageRuntimeTests'",
+    "swift test --filter 'EchoTests.MainPageIntegrationTests'",
+    "swift test --filter 'EchoTests.WindowLifecycleTests'",
+    "swift test --filter 'EchoTests.AppConfigTests'",
+    "swift test --filter 'EchoTests.ProviderConnectionTests'",
+    "swift test --filter 'EchoTests.VertexAuthTests'",
+    "swift test --filter 'EchoTests.LaunchAtLoginTests'",
+    "swift test --filter 'EchoTests.EchoMainMenuTests'",
+    "swift test --filter 'EchoTests.SpeechServiceTests'",
+    "swift test --filter 'EchoTests.SpeechPlaybackTests'",
+    "swift test list | grep -c 'EchoTests\\.'",
+    "swift test",
+    "swift build -c release"
+  ],
+  "non_goals_carried": [
+    "no GitHub issue creation/mutation (issue #8 already tracks the work in milestone v1.0.0)",
+    "no version bump, release, tag, DMG, install, re-sign, TCC reset, launchctl or login-item mutation, PR or push beyond the run branch",
+    "no Speak with Echo UI or packaging gate (INT-010 DEC-034 only)",
+    "no provider/model/credential/config-schema changes, no new dependencies, no image generation",
+    "no clipboard write in any test; real clipboard only via injected sink spy",
+    "no INT-014 completion claim / no issue #4 closure",
+    "no unrelated refactor or reformat; no new do/catch in production"
+  ]
+}
