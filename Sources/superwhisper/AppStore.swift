@@ -17,6 +17,8 @@ enum AppEffect: Equatable {
     case speakSelection(text: String)
     case validateConnection(ConnectionRequest)
     case login(LoginEffect)
+    case clearHistory
+    case copyHistoryText(String)
 }
 
 enum AppEvent {
@@ -64,6 +66,12 @@ enum AppEvent {
     case loginPreferencePersisted(LoginRequest, Result<Void, LoginFailure>)
     case loginOperationCompleted(LoginRequest, Result<LoginObservation, LoginFailure>)
     case loginRefreshCompleted(LoginQuery, Result<LoginObservation, LoginFailure>)
+    case mainTabChanged(MainTab)
+    case historyLoaded(TranscriptionHistorySnapshot)
+    case historyClearRequested
+    case historyCleared(Result<Void, HistoryStoreFailure>)
+    case historyCopyRequested(TranscriptionHistoryEntry)
+    case historyCopyCompleted(TranscriptionHistoryEntry, Bool)
 }
 
 enum AppReducer {
@@ -75,6 +83,22 @@ enum AppReducer {
 
     private static func reduceEvent(state: inout AppState, event: AppEvent) -> [AppEffect] {
         switch event {
+        case let .mainTabChanged(tab):
+            state.selectedMainTab = tab
+            return []
+        case let .historyLoaded(snapshot):
+            state.history.apply(snapshot)
+            return []
+        case .historyClearRequested:
+            return [.clearHistory]
+        case let .historyCleared(result):
+            state.history.completeClear(result)
+            return []
+        case let .historyCopyRequested(entry):
+            return [.copyHistoryText(entry.text)]
+        case let .historyCopyCompleted(_, succeeded):
+            state.history.completeCopy(succeeded: succeeded)
+            return []
         case .connectionTestCancelled:
             state.setup.cancelTest()
             return []

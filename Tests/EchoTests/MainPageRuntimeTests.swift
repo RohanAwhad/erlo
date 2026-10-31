@@ -321,6 +321,8 @@ final class MainPageFixture {
     let directory: URL
     let configURL: URL
     let adcURL: URL
+    let historyStore: TranscriptionHistoryStore
+    var pasteboardWrites: [String] = []
     let probe = MainPageProbeFixture()
     let audio = FeedbackRuntime()
     let login = MainPageLoginFixture()
@@ -335,6 +337,7 @@ final class MainPageFixture {
         directory = try TestPaths.makeDirectory()
         configURL = directory.appendingPathComponent("config.json")
         adcURL = directory.appendingPathComponent("adc.json")
+        historyStore = TranscriptionHistoryStore(fileURL: TranscriptionHistoryStore.url(alongside: configURL))
         XCTAssertTrue(AppConfig.write(PersistedConfig(provider: provider.rawValue, apiKey: "fixture-key", geminiProject: "fixture-project"), to: configURL))
         try writeADC(refreshToken: "fixture-refresh")
     }
@@ -393,7 +396,9 @@ final class MainPageFixture {
             outputTest: { [self] _ in actions.append("output"); return OutputTestReport(diagnosticsText: "fixture output", method: "fixture") },
             waitForOutputTest: { [self] _ in actions.append("wait-output") },
             openPrivacySettings: { [self] in actions.append("privacy") },
-            now: { Date(timeIntervalSince1970: 42) }
+            now: { Date(timeIntervalSince1970: 42) },
+            historyStore: historyStore,
+            copyTextToPasteboard: { [self] text in pasteboardWrites.append(text); return true }
         )
         return MainPageRuntime(dependencies: dependencies)
     }

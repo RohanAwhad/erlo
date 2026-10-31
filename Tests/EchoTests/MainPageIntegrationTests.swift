@@ -677,7 +677,9 @@ private final class ReviewNativeFixture {
             diagnostics: { storage.actions.append("diagnostics"); return "synthetic diagnostics only" },
             outputTest: { _ in storage.actions.append("output"); return OutputTestReport(diagnosticsText: "synthetic output only", method: "fixture") },
             waitForOutputTest: { _ in storage.actions.append("wait-output") },
-            openPrivacySettings: { storage.actions.append("privacy") }, now: { Self.instant })
+            openPrivacySettings: { storage.actions.append("privacy") }, now: { Self.instant },
+            historyStore: storage.historyStore,
+            copyTextToPasteboard: { [storage] text in storage.pasteboardWrites.append(text); return true })
         return EchoAppDelegate(runtime: MainPageRuntime(dependencies: dependencies), windowController: EchoWindowController(),
             recordingHUD: RecordingHudController(show: { _ in }, hide: { _ in }),
             application: EchoApplicationIO(showMainWindow: { [self] _ in shown += 1 }, registerServices: { [self] _ in registrations += 1 }, replyToTermination: { [self] reply in

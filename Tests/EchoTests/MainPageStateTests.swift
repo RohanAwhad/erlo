@@ -257,4 +257,143 @@ final class MainPageStateTests: OfflineTestCase {
         mismatched.restoreConnection(ConnectionReceipt(provider: .gemini, model: "other", testedAt: Date()))
         XCTAssertEqual(mismatched.connection, .untested)
     }
+
+    func testMainTabDefaultsToSetupAndTabEventsEmitNoEffects() {
+        var state = AppState()
+        XCTAssertEqual(state.selectedMainTab, .setup)
+        XCTAssertEqual(state.history, HistoryProjection())
+        XCTAssertEqual(AppReducer.reduce(state: &state, event: .mainTabChanged(.history)), [])
+        XCTAssertEqual(state.selectedMainTab, .history)
+        XCTAssertEqual(state.history.entries, [])
+        XCTAssertNil(state.history.statusText)
+        XCTAssertEqual(AppReducer.reduce(state: &state, event: .mainTabChanged(.setup)), [])
+        XCTAssertEqual(state.selectedMainTab, .setup)
+    }
+
+    func testHistoryLoadedCopiesSnapshotProjectionAndClearsStatus() throws {
+        let directory = try TestPaths.makeDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let fileURL = directory.appendingPathComponent("transcription-history.json")
+        let entries = [historyEntry("newest", at: 2), historyEntry("older", at: 1)]
+        var state = AppState()
+        state.history.statusText = "stale status"
+        let effects = AppReducer.reduce(state: &state, event: .historyLoaded(
+            TranscriptionHistorySnapshot(entries: entries, cap: 7, condition: .readable, fileURL: fileURL)))
+        XCTAssertEqual(effects, [])
+        XCTAssertEqual(state.history.entries, entries)
+        XCTAssertEqual(state.history.cap, 7)
+        XCTAssertEqual(state.history.condition, .readable)
+        XCTAssertEqual(state.history.fileURL, fileURL)
+        XCTAssertNil(state.history.statusText)
+        XCTAssertEqual(state.selectedMainTab, .setup)
+
+        let unreadable = AppReducer.reduce(state: &state, event: .historyLoaded(
+            TranscriptionHistorySnapshot(entries: [], cap: 7, condition: .unreadable, fileURL: fileURL)))
+        XCTAssertEqual(unreadable, [])
+        XCTAssertEqual(state.history.condition, .unreadable)
+        XCTAssertEqual(state.history.fileURL, fileURL)
+        XCTAssertTrue(state.history.entries.isEmpty)
+    }
+
+    func testHistorySavedOutcomeInsertsFirstAndIgnoresDuplicateID() throws {
+        let directory = try TestPaths.makeDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let fileURL = directory.appendingPathComponent("transcription-history.json")
+        let older = historyEntry("older", at: 1)
+        var state = AppState()
+        _ = AppReducer.reduce(state: &state, event: .historyLoaded(
+            TranscriptionHistorySnapshot(entries: [older], cap: 2, condition: .readable, fileURL: fileURL)))
+        // The typed save outcome is folded into the projection by the reducer once the
+        // dictation update carries it; the transition itself is owned by this state.
+        let newest = historyEntry("newest", at: 2)
+        state.history.record(.saved(newest))
+        XCTAssertEqual(state.history.entries.map(\.text), ["newest", "older"])
+        state.history.record(.saved(newest))
+        XCTAssertEqual(state.history.entries.map(\.text), ["newest", "older"], "a duplicate id is ignored")
+        state.history.record(.saved(historyEntry("third", at: 3)))
+        XCTAssertEqual(state.history.entries.map(\.text), ["third", "newest"], "the projection mirrors the store cap")
+    }
+
+    func testHistoryRecordFailuresKeepEntriesAndSurfaceStatus() {
+        let entry = historyEntry("keep me", at: 1)
+        var state = AppState()
+        state.history.entries = [entry]
+        state.history.record(.failed(.writeFailed))
+        XCTAssertEqual(state.history.entries, [entry])
+        XCTAssertEqual(state.history.condition, .readable)
+        XCTAssertEqual(state.history.statusText, HistoryStatusText.saveFailed(.writeFailed))
+        state.history.record(.failed(.unreadableExistingFile))
+        XCTAssertEqual(state.history.entries, [entry], "a failed save never drops projected entries")
+        XCTAssertEqual(state.history.condition, .unreadable)
+        XCTAssertEqual(state.history.statusText, HistoryStatusText.saveFailed(.unreadableExistingFile))
+    }
+
+    func testHistoryClearAndCopyEventsEmitOnlyTypedEffectsAndStatus() throws {
+        let directory = try TestPaths.makeDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let fileURL = directory.appendingPathComponent("transcription-history.json")
+        let entry = historyEntry("copy me", at: 1)
+        var state = AppState()
+        _ = AppReducer.reduce(state: &state, event: .historyLoaded(
+            TranscriptionHistorySnapshot(entries: [entry], cap: 3, condition: .readable, fileURL: fileURL)))
+
+        let clearRequest = AppReducer.reduce(state: &state, event: .historyClearRequested)
+        XCTAssertEqual(clearRequest, [.clearHistory])
+        XCTAssertEqual(state.history.entries, [entry], "requesting a clear performs no reducer-side change")
+        let cleared = AppReducer.reduce(state: &state, event: .historyCleared(.success(())))
+        XCTAssertEqual(cleared, [])
+        XCTAssertTrue(state.history.entries.isEmpty)
+        XCTAssertEqual(state.history.condition, .readable)
+        XCTAssertEqual(state.history.statusText, HistoryStatusText.cleared)
+
+        let copyRequest = AppReducer.reduce(state: &state, event: .historyCopyRequested(entry))
+        XCTAssertEqual(copyRequest, [.copyHistoryText(entry.text)])
+        XCTAssertEqual(state.history.statusText, HistoryStatusText.cleared, "a request alone writes no status")
+        let copySuccess = AppReducer.reduce(state: &state, event: .historyCopyCompleted(entry, true))
+        XCTAssertEqual(copySuccess, [])
+        XCTAssertEqual(state.history.statusText, HistoryStatusText.copySucceeded)
+        _ = AppReducer.reduce(state: &state, event: .historyCopyCompleted(entry, false))
+        XCTAssertEqual(state.history.statusText, HistoryStatusText.copyFailed)
+    }
+
+    func testHistoryClearFailureKeepsEntriesAndSetsTypedStatus() throws {
+        let directory = try TestPaths.makeDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let fileURL = directory.appendingPathComponent("transcription-history.json")
+        let entry = historyEntry("keep me", at: 1)
+        var state = AppState()
+        _ = AppReducer.reduce(state: &state, event: .historyLoaded(
+            TranscriptionHistorySnapshot(entries: [entry], cap: 3, condition: .readable, fileURL: fileURL)))
+        let writeFailure = AppReducer.reduce(state: &state, event: .historyCleared(.failure(.writeFailed)))
+        XCTAssertEqual(writeFailure, [])
+        XCTAssertEqual(state.history.entries, [entry])
+        XCTAssertEqual(state.history.condition, .readable)
+        XCTAssertEqual(state.history.statusText, HistoryStatusText.clearFailed(.writeFailed))
+        _ = AppReducer.reduce(state: &state, event: .historyCleared(.failure(.unreadableExistingFile)))
+        XCTAssertEqual(state.history.entries, [entry])
+        XCTAssertEqual(state.history.condition, .unreadable)
+        XCTAssertEqual(state.history.statusText, HistoryStatusText.clearFailed(.unreadableExistingFile))
+    }
+
+    func testHistoryReducerEventsPerformNoIOAndNeverTouchTheStorePath() throws {
+        let directory = try TestPaths.makeDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let fileURL = directory.appendingPathComponent("transcription-history.json")
+        let entry = historyEntry("reducer only", at: 1)
+        var state = AppState()
+        _ = AppReducer.reduce(state: &state, event: .historyLoaded(
+            TranscriptionHistorySnapshot(entries: [entry], cap: 3, condition: .readable, fileURL: fileURL)))
+        XCTAssertEqual(AppReducer.reduce(state: &state, event: .mainTabChanged(.history)), [])
+        XCTAssertEqual(AppReducer.reduce(state: &state, event: .historyCopyRequested(entry)), [.copyHistoryText(entry.text)])
+        XCTAssertEqual(AppReducer.reduce(state: &state, event: .historyCopyCompleted(entry, true)), [])
+        XCTAssertEqual(AppReducer.reduce(state: &state, event: .historyClearRequested), [.clearHistory])
+        XCTAssertEqual(AppReducer.reduce(state: &state, event: .historyCleared(.success(()))), [])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: fileURL.path), "history events perform no file I/O")
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: directory.path), [])
+        XCTAssertEqual(state.history.fileURL, fileURL)
+    }
+
+    private func historyEntry(_ text: String, at seconds: TimeInterval) -> TranscriptionHistoryEntry {
+        TranscriptionHistoryEntry(id: UUID(), recordedAt: Date(timeIntervalSince1970: seconds), text: text)
+    }
 }

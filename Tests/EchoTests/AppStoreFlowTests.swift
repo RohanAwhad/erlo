@@ -225,6 +225,96 @@ final class AppStoreFlowTests: XCTestCase {
         XCTAssertEqual(store.state.runtimeText, "Status: nothing selected to speak")
     }
 
+    func testGivenMainTabChangedWhenSentThenTabUpdatesWithoutEffects() {
+        let store = AppStore()
+        XCTAssertEqual(store.state.selectedMainTab, .setup)
+
+        let effects = store.send(.mainTabChanged(.history))
+
+        XCTAssertEqual(effects, [])
+        XCTAssertEqual(store.state.selectedMainTab, .history)
+        XCTAssertEqual(store.state.runtimeText, "Status: starting...", "switching tabs changes no other state")
+    }
+
+    func testGivenHistoryLoadedWhenSentThenProjectionPopulatesWithoutEffects() throws {
+        let directory = try TestPaths.makeDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let fileURL = directory.appendingPathComponent("transcription-history.json")
+        let store = AppStore()
+        let entry = TranscriptionHistoryEntry(recordedAt: Date(timeIntervalSince1970: 5), text: "loaded")
+
+        let effects = store.send(.historyLoaded(
+            TranscriptionHistorySnapshot(entries: [entry], cap: 4, condition: .readable, fileURL: fileURL)))
+
+        XCTAssertEqual(effects, [])
+        XCTAssertEqual(store.state.history.entries, [entry])
+        XCTAssertEqual(store.state.history.cap, 4)
+        XCTAssertEqual(store.state.history.condition, .readable)
+        XCTAssertEqual(store.state.history.fileURL, fileURL)
+        XCTAssertNil(store.state.history.statusText)
+
+        // A real unreadable snapshot always carries no entries; keep that invariant explicit.
+        let unreadableEffects = store.send(.historyLoaded(
+            TranscriptionHistorySnapshot(entries: [], cap: 4, condition: .unreadable, fileURL: fileURL)))
+        XCTAssertEqual(unreadableEffects, [])
+        XCTAssertTrue(store.state.history.entries.isEmpty)
+        XCTAssertEqual(store.state.history.condition, .unreadable)
+        XCTAssertNil(store.state.history.statusText)
+    }
+
+    func testGivenHistoryClearRequestedWhenSentThenEmitsClearHistoryEffect() {
+        let store = AppStore()
+
+        let effects = store.send(.historyClearRequested)
+
+        XCTAssertEqual(effects, [.clearHistory])
+        XCTAssertTrue(store.state.history.entries.isEmpty)
+    }
+
+    func testGivenHistoryClearedWhenSentThenEntriesClearOrFailuresKeepThem() throws {
+        let directory = try TestPaths.makeDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let fileURL = directory.appendingPathComponent("transcription-history.json")
+        let entry = TranscriptionHistoryEntry(recordedAt: Date(timeIntervalSince1970: 5), text: "kept")
+        let store = AppStore()
+        _ = store.send(.historyLoaded(
+            TranscriptionHistorySnapshot(entries: [entry], cap: 4, condition: .readable, fileURL: fileURL)))
+
+        let cleared = store.send(.historyCleared(.success(())))
+        XCTAssertEqual(cleared, [])
+        XCTAssertTrue(store.state.history.entries.isEmpty)
+        XCTAssertEqual(store.state.history.condition, .readable)
+        XCTAssertEqual(store.state.history.statusText, HistoryStatusText.cleared)
+
+        _ = store.send(.historyLoaded(
+            TranscriptionHistorySnapshot(entries: [entry], cap: 4, condition: .readable, fileURL: fileURL)))
+        let failed = store.send(.historyCleared(.failure(.writeFailed)))
+        XCTAssertEqual(failed, [])
+        XCTAssertEqual(store.state.history.entries, [entry])
+        XCTAssertEqual(store.state.history.statusText, HistoryStatusText.clearFailed(.writeFailed))
+
+        _ = store.send(.historyCleared(.failure(.unreadableExistingFile)))
+        XCTAssertEqual(store.state.history.entries, [entry])
+        XCTAssertEqual(store.state.history.condition, .unreadable)
+        XCTAssertEqual(store.state.history.statusText, HistoryStatusText.clearFailed(.unreadableExistingFile))
+    }
+
+    func testGivenHistoryCopyEventsWhenSentThenExactTextEffectAndCompletionStatus() {
+        let store = AppStore()
+        let entry = TranscriptionHistoryEntry(recordedAt: Date(timeIntervalSince1970: 5), text: "copy exactly this")
+
+        let request = store.send(.historyCopyRequested(entry))
+        XCTAssertEqual(request, [.copyHistoryText("copy exactly this")])
+        XCTAssertNil(store.state.history.statusText, "the request alone writes no status")
+
+        let success = store.send(.historyCopyCompleted(entry, true))
+        XCTAssertEqual(success, [])
+        XCTAssertEqual(store.state.history.statusText, HistoryStatusText.copySucceeded)
+
+        _ = store.send(.historyCopyCompleted(entry, false))
+        XCTAssertEqual(store.state.history.statusText, HistoryStatusText.copyFailed)
+    }
+
     private func seededReadyStore() -> AppStore {
         let store = AppStore()
         _ = store.send(

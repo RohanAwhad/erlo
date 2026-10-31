@@ -49,6 +49,11 @@ enum MonitoringAction: Equatable {
     case keep
 }
 
+enum MainTab: String, Equatable, Sendable {
+    case setup
+    case history
+}
+
 struct AppState {
     var config: AppConfig?
     var microphonePermission: MicrophonePermission = .notRequested
@@ -70,6 +75,8 @@ struct AppState {
     var shouldReconfigureController: Bool { needsControllerReconfiguration && !dictation.isBusy }
     var login = LoginPolicy()
     var advancedIsExpanded = false
+    var selectedMainTab: MainTab = .setup
+    var history = HistoryProjection()
 
     var dictationStatus: String? {
         if dictation.latest?.phase == .recording { return "Recording — release right Option to transcribe" }

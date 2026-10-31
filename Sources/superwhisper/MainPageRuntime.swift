@@ -35,6 +35,8 @@ struct MainPageDependencies {
     let waitForOutputTest: (TimeInterval) async -> Void
     let openPrivacySettings: () -> Void
     let now: () -> Date
+    let historyStore: TranscriptionHistoryStore
+    let copyTextToPasteboard: (String) -> Bool
 }
 
 /// The app delegate uses this same store/effect runner; tests replace I/O, never its behavior.
@@ -70,6 +72,9 @@ final class MainPageRuntime {
     func start() async {
         guard !didStart, !isShutdown else { return }
         didStart = true
+        // Load before the first render and before refresh()/monitor creation so no
+        // dictation can race an unloaded store. Loading never creates or rewrites a file.
+        send(.historyLoaded(await dependencies.historyStore.load()))
         let draft = dependencies.prepareConfiguration()
         await observeSavedSettings()
         send(.setupDraftEdited(draft))
@@ -316,6 +321,17 @@ final class MainPageRuntime {
                     self.send(.outputTestCompleted(self.dependencies.outputTest(token)))
                 }
             case let .speakSelection(text): onSpeak?(text)
+            case .clearHistory:
+                schedule { [weak self] in
+                    guard let self else { return }
+                    self.send(.historyCleared(await self.dependencies.historyStore.clearAll()))
+                }
+            case let .copyHistoryText(text):
+                // The only Echo-initiated pasteboard write in this feature: exactly the
+                // requested tile text, through the injected sink.
+                let copied = dependencies.copyTextToPasteboard(text)
+                guard let entry = state.history.entries.first(where: { $0.text == text }) else { return }
+                send(.historyCopyCompleted(entry, copied))
             }
         }
     }
@@ -411,6 +427,9 @@ extension MainPageDependencies {
     static func live() -> MainPageDependencies {
         let configURL = AppConfig.configFileURL
         let auth = VertexTokenProvider()
+        // Exactly one production store instance, shared by the runtime and (in the
+        // output milestone) the controller's save seam.
+        let historyStore = TranscriptionHistoryStore(fileURL: TranscriptionHistoryStore.defaultFileURL)
         return MainPageDependencies(
             prepareConfiguration: {
                 ShellEnvSeed.seedIfConfigMissing()
@@ -462,7 +481,13 @@ extension MainPageDependencies {
             outputTest: liveOutputTest,
             waitForOutputTest: { seconds in try? await Task.sleep(for: .seconds(seconds)) },
             openPrivacySettings: { NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/System Settings.app")) },
-            now: { Date() }
+            now: { Date() },
+            historyStore: historyStore,
+            copyTextToPasteboard: { text in
+                let pasteboard = NSPasteboard.general
+                pasteboard.clearContents()
+                return pasteboard.setString(text, forType: .string)
+            }
         )
     }
 
