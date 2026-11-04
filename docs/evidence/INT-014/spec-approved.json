@@ -1,0 +1,557 @@
+{
+  "category": "SPEC_APPROVED",
+  "workspace": {
+    "source_root": "/Users/rawhad/1_Projects/personal_projects/superwhisper",
+    "worktree_root": "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-014-clipboard-free-dictation",
+    "branch": "hai/INT-014-clipboard-free-dictation",
+    "base_commit": "8bad157739290616465261d392de7fe1f9598d83"
+  },
+  "session_id": "session-c11badf8-8348-41a2-9581-a3e6c5c96d42",
+  "session_id_prior_provenance": "session-645abfef-68cf-4f65-add9-94e8bf865b27",
+  "target_intent": {
+    "id": "INT-014",
+    "lifecycle_at_approval": "active",
+    "decisions": [
+      "DEC-055",
+      "DEC-066",
+      "DEC-067"
+    ],
+    "evidence": [
+      "H46",
+      "H51"
+    ]
+  },
+  "spec_path": "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-014-clipboard-free-dictation/docs/clipboard-free-dictation-spec.md",
+  "spec_path_repo_relative": "docs/clipboard-free-dictation-spec.md",
+  "spec_version": "draft 3, independently PASSed by spec-review-r3 (2026-11-04)",
+  "spec_sha256": "777a9ae4667e6b83e4e090f03c8fe28e38e24671a483ad5bd4f07501bc9f0a8c",
+  "spec_lines": 1190,
+  "hai_state_path": "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-014-clipboard-free-dictation/.hai/state.yaml",
+  "hai_state_sha256": "02aacad05d4c998255b8c9e1e866d1a087680e7cb1249b2019481588dc9f1581",
+  "hai_captured_through": "seq-1482",
+  "hai_validator": "cd <source_root>/.hai && npx tsx scripts/validate-state.ts <worktree>/.hai/state.yaml -> exit 0; valid: 15 intents, 64 decisions, 7 instructions, 17 research, 7 assumptions, 8 observations, 4 unapproved actions, 53 evidence, 1 open questions",
+  "hai_version_or_commit": "working-tree .hai/state.yaml at base 8bad157 (committed checkpoint, clean, sha256 02aacad0\u20261581); no .hai mutation by this run",
+  "trace_coverage": {
+    "result": "all 10 normative R-* map to human-approved INT/DEC/INS; the r3 reviewer independently confirmed every trace against the records and that no normative R is untraced (WARN-level over-citation fixed in r3: R-007(v)/(vi) re-attributed to the approved INT-018 contract's disclosed SD-005/SD-014 constraints)",
+    "rows": [
+      {
+        "id": "R-001",
+        "requirement": "Echo's macOS product **shall not** read from or write to any system pasteboard on its own initiative. The only Echo-initiated clipboard write is the explicit per-tile History Copy (`R-002`); the only pasteboard read is the Services selection argument macOS supplies to Echo's Service handler (`R-004`). In particular, dictation output shall be produced by typing at the cursor and by nothing else: no clipboard write, no clipboard read and no clipboard-based fallback on the output path. The **write** rule is human-traced; the product-wide **read** rule is the agent scope decision `SD-012` (stricter, consistent, single exception AS-1), and the macOS-product boundary of this requirement is the agent scope decision `SD-008` (residual RX-2).",
+        "human_authority": "write rule: INT-014 statement (`scope: project`), `DEC-055`; dictation read rule: `DEC-066`; read scope: `SD-012`; product boundary: `SD-008`",
+        "realization": "F-001/002; UC-001/002; T-002/009; MV-003"
+      },
+      {
+        "id": "R-002",
+        "requirement": "The **only** Echo-initiated programmatic clipboard write in the macOS product shall be the explicit per-tile History **Copy** action, invoked by the user on a specific tile, writing exactly that tile's stored text and nothing else; it shall never occur without that invocation. The failure-reporting behavior of that write (a refused write or a vanished entry is surfaced, never silently reported as success) is **preserved merged behavior** of the approved INT-018 contract, not a new `.hai` instruction (\u00a72.2).",
+        "human_authority": "INT-014 `DEC-067`; INT-018 `DEC-069`; failure reporting: approved INT-018 contract R-009 (preservation)",
+        "realization": "F-003; UC-003/004/010; T-001/009; MV-003"
+      },
+      {
+        "id": "R-003",
+        "requirement": "Echo **shall preserve** the standard AppKit Edit-menu responder actions (Undo, Redo, Cut, Copy, Paste, Select All) in its own editable text fields, including the credential field whose Paste capability is required by `DEC-010`. Those actions are **user-initiated only**: no dictation, history, output, diagnostic, setup or permission code path shall invoke them programmatically, synthesize their keystrokes, or use them as an insertion fallback.",
+        "human_authority": "INT-003 `DEC-010` (evidence `H1`); realization of the preservation is the prior approved INT-018 contract R-009",
+        "realization": "F-004; UC-005; T-003/004/009; MV-004"
+      },
+      {
+        "id": "R-004",
+        "requirement": "Echo **shall preserve** the pre-existing Services `speakSelection` handler and its read of the pasteboard argument macOS supplies with the Service invocation. That read is an Echo-**reactive** read of a Service-provided selection, not an Echo-initiated clipboard interaction, and shall not be removed, rewired or reimplemented by this run.",
+        "human_authority": "INT-006 `DEC-023`; INT-010 `DEC-033`",
+        "realization": "F-005; UC-006; T-001/009; MV-005"
+      },
+      {
+        "id": "R-005",
+        "requirement": "The macOS product source (`Sources/superwhisper/**`) **shall contain no pasteboard API site other than the two enumerated allowed sites** of \u00a74.3. Every pasteboard-relevant site in the product shall be enumerated from the source tree, classified allowed or forbidden, and evidenced; a newly introduced site shall be a contract violation even though no human record names that future site. (The whole-product *write* rule is human-traced; the whole-product *read* rule is `SD-012`; `DEC-066`'s \"every\" is dictation-scoped and is quoted as such in \u00a72.2.)",
+        "human_authority": "INT-014 statement (project-scoped \"the only clipboard write is the user's explicit Copy action on a history tile\"); `DEC-066` (dictation-scoped: \"Remove **every automatic clipboard interaction from dictation**\")",
+        "realization": "F-006; UC-007; T-001/002/005/006; \u00a74.3/\u00a74.4; G5"
+      },
+      {
+        "id": "R-006",
+        "requirement": "Echo **shall not** contain any clipboard-mediated insertion or paste path: no synthetic `Command`-modified key event, no `Cmd+V`/virtual-`V` key posting, no shell or AppleScript pasteboard access, and no programmatic dispatch of the Edit-menu editing selectors. Typing at the cursor is the only insertion mechanism besides the user acting directly on Echo's own text fields.",
+        "human_authority": "INT-014 `DEC-055`, `DEC-066`",
+        "realization": "F-001/002/004; UC-001/002/005; T-003/004; G5"
+      },
+      {
+        "id": "R-007",
+        "requirement": "The merged INT-018 behavior **shall remain unchanged**: (i) dictation types through PostEvent only and returns typed `.inserted`/`.notInserted(reason)`; (ii) for every dictation from a **live** session that is neither cancelled nor retired before the output stage, the successful, non-empty, trimmed transcription is offered to the always-on history before insertion is attempted, ordered newest-first under the 1000-entry FIFO cap, and is reported as saved **only when the store accepted it** \u2014 on store failure no saved claim is made and the failure is surfaced; (iii) when insertion is unavailable, the transcript is reported as saved to history **only when the store accepted it** (never as copied, with no clipboard fallback); when the store did not accept it, (ii)'s no-saved-claim rule governs and the failure is surfaced \u2014 the combined case names both the insertion failure and the save failure and never claims a save (approved INT-018 contract UC-013); (iv) History is presented as a **tab inside the existing main window**, each tile has a Copy button, and Clear removes everything; (v) the store is persisted and versioned and an unreadable file is never overwritten, truncated, replaced or deleted \u2014 this is the approved contract's **disclosed SD-005 safety constraint**, not a human instruction; (vi) no transcript text is logged \u2014 the approved contract's **SD-014 privacy rule**, not a human instruction. This is a **preservation** requirement, not a redesign mandate: no observable behavior of that feature may change in this run.",
+        "human_authority": "INT-018 `DEC-059`, `DEC-060`, `DEC-061`, `DEC-062`, `DEC-068`, `DEC-069`; INT-014 `DEC-066`, `DEC-067`; (ii)/(iii) mirror the approved INT-018 contract R-003/R-007/R-010 (and UC-013); (v) is that contract's disclosed SD-005 constraint and (vi) its SD-014 rule, both agent-owned and explicitly not human instructions",
+        "realization": "\u00a72.4; T-009; MV-003"
+      },
+      {
+        "id": "R-008",
+        "requirement": "The INT-009 main page, recording HUD, retained-window/lifecycle behavior and the no-Speak-UI rule **shall remain unchanged**: setup stays the default page inside the one retained window, recording feedback stays in the nonactivating HUD, closing the window keeps Echo running, and no surface exposes Speak with Echo UI.",
+        "human_authority": "INT-009 `DEC-029`, `DEC-030`, `DEC-035`, `DEC-036`, `DEC-037`, `DEC-038`, `DEC-039`, `DEC-040`, `DEC-041`, `DEC-043`; INT-010 `DEC-034`",
+        "realization": "T-009; MV-004"
+      },
+      {
+        "id": "R-009",
+        "requirement": "The INT-013 behaviors **shall remain unchanged**: the provider Test is advisory and never blocks setup, the last successful connection receipt persists across launches, and permission state is re-read when the user returns to Echo.",
+        "human_authority": "INT-013 `DEC-049`, `DEC-050`, `DEC-051`",
+        "realization": "T-009; MV-004"
+      },
+      {
+        "id": "R-010",
+        "requirement": "Repository documentation that describes Echo's **current** output behavior shall not state or imply an automatic clipboard write or a clipboard fallback. `README.md`, `AGENTS.md`, `docs/SETUP.md` and `docs/troubleshooting-permissions.md` shall remain consistent with `R-001`/`R-002`/`R-003`. Mentions of the removed fallbacks are permitted **only** in explicitly negated or historical form.",
+        "human_authority": "INT-005 `DEC-020`, `DEC-021`, `DEC-022` (documentation currency); INT-014 `DEC-055`, `DEC-066` (the clipboard behaviour the docs must describe)",
+        "realization": "F-006; T-010; MV-006; G6"
+      }
+    ]
+  },
+  "flows": [
+    {
+      "id": "F-001",
+      "flow": "**Dictation, insertion available.** User holds right Option \u2192 audio recorded \u2192 transcript returns \u2192 transcript saved to history (live session, store accepted) \u2192 `TextPaster.insertAtCursor` types via PostEvent \u2192 HUD/status reports insertion. **Clipboard interaction: none.** Allowed sites touched: none."
+    },
+    {
+      "id": "F-002",
+      "flow": "**Dictation, insertion unavailable.** PostEvent access missing or typing fails \u2192 no clipboard fallback, no `Cmd+V`, no clipboard-only path \u2192 transcript remains in history \u2192 status states the insertion failure **and** that it was saved to history. **Clipboard interaction: none.**"
+    },
+    {
+      "id": "F-003",
+      "flow": "**History tile Copy (the one allowed write).** User clicks the Copy button on a specific tile \u2192 typed callback \u2192 reducer emits `.historyCopyRequested` (`AppStore.swift:76`, reduced at `:102`) producing effect `.copyHistoryText(entry)` (`:21`, emitted `:103`, consumed `MainPageRuntime.swift:357`) \u2192 the runtime resolves the entry **by id** against current state \u2192 `copyTextToPasteboard(entry.text)` (AS-2) \u2192 `.historyCopyCompleted` \u2192 status reflects success/failure. Exactly one write, exactly that tile's text, only after the click; a request for an entry no longer projected writes nothing and still completes with a failure status."
+    },
+    {
+      "id": "F-004",
+      "flow": "**Platform text editing (preserved, user-initiated).** User focuses one of Echo's own text fields and presses `Cmd+C`/`Cmd+V`/`Cmd+X`/`Cmd+Z`/`Cmd+A` or uses the Edit menu \u2192 AppKit responder chain performs the action \u2192 the field's text changes. Echo code is not on this path. No Echo code dispatches these selectors (family C)."
+    },
+    {
+      "id": "F-005",
+      "flow": "**Services invocation (preserved reactive read).** In another app the user selects text and invokes *Speak with Echo* \u2192 macOS calls `speakSelection(_ pasteboard: NSPasteboard, \u2026)` \u2192 Echo reads the supplied selection and enters the existing Speak flow (gated per INT-010 `DEC-033`). **Echo does not write a pasteboard** and does not read the general pasteboard on its own initiative."
+    },
+    {
+      "id": "F-006",
+      "flow": "**Audit/enforcement (post-build).** Developer or agent runs `swift build` / `swift test` (or the reviewer runs G5 after the guard exists) \u2192 the guard enumerates both scopes, classifies against \u00a74.3/\u00a74.4 under the \u00a72.3 exemption, and either passes silently or fails naming every offending path/line/token. At the pristine base commit the guard file does not exist, so G5's test-target commands are meaningless until the build diff exists; G5 is therefore a post-build gate (\u00a712)."
+    }
+  ],
+  "allowed_sites": [
+    {
+      "site": "AS-1 Services selection read",
+      "file": "Sources/superwhisper/AppDelegate.swift",
+      "exact_counts": "`NSPasteboard` = 1; `string(forType:` = 1; **0** for every other \u00a74.4 family-A token (24-entry map, zeros asserted)",
+      "context_assertions": "exactly one `@objc func speakSelection(` declaration; its single `NSPasteboard` occurrence is on that declaration's parameter line; both family-A occurrences lie within that declaration's brace-matched line span (119\u2013124 at base); the file contains **no** write token (`setString(`, `setData(`, `setPropertyList(`, `clearContents(`, `prepareForNewContents(`, `writeObjects(`, `addTypes(`, `declareTypes(`)",
+      "authority": "`R-004`; INT-006 `DEC-023`, INT-010 `DEC-033`"
+    },
+    {
+      "site": "AS-2 History tile Copy write",
+      "file": "Sources/superwhisper/MainPageRuntime.swift",
+      "exact_counts": "`NSPasteboard` = 1; `clearContents(` = 1; `setString(` = 1; **0** for every other \u00a74.4 family-A token (24-entry map, zeros asserted)",
+      "context_assertions": "the identifier `copyTextToPasteboard` occurs exactly **3\u00d7** \u2014 the declaration `let copyTextToPasteboard: (String) -> Bool`, the call `dependencies.copyTextToPasteboard(`, and the closure label `copyTextToPasteboard: { text in`; all three family-A occurrences lie **strictly inside** that closure's brace-matched line span (522\u2013526 at base); the file contains **no** read token (`string(forType:`, `data(forType:`, `propertyList(forType:`, `availableType(from:`, `canReadObject(`, `canReadItem(`, `readObjects(`, `pasteboardItems`)",
+      "authority": "`R-002`; INT-014 `DEC-067`, INT-018 `DEC-069`"
+    }
+  ],
+  "automated_tests": [
+    {
+      "id": "T-001",
+      "method": "testAllowedSitesAreExactlyTheTwoEnumeratedSites",
+      "asserts": "AS-1: complete 24-token map (only `NSPasteboard`=1 and `string(forType:`=1; all others 0), exactly one `@objc func speakSelection(` declaration, both occurrences inside its brace span, no write token. AS-2: complete 24-token map (only `NSPasteboard`=1, `clearContents(`=1, `setString(`=1), `copyTextToPasteboard` exactly 3\u00d7 (declaration/call/closure label), all three occurrences strictly inside the closure span, no read token. Both files discovered.",
+      "maps_to": "`R-002`/`R-004`/`R-005`; UC-003/006/008"
+    },
+    {
+      "id": "T-002",
+      "method": "testNoUnallowedPasteboardAPISiteExistsInProductSources",
+      "asserts": "every discovered product file other than AS-1/AS-2 has zero family-A tokens (all 24); violation message carries path/line/token",
+      "maps_to": "`R-001`/`R-005`; UC-001/007"
+    },
+    {
+      "id": "T-003",
+      "method": "testNoClipboardMediatedPasteOrDynamicDispatchVectorExists",
+      "asserts": "family B zero in the product, and zero in the test target **outside this guard suite's own file** (\u00a72.3 matrix); family C in the product only as the two exact menu allowances; no `paste:`/`copy:`/`cut:`/`selectAll:` selector string anywhere in the product source",
+      "maps_to": "`R-001`/`R-003`/`R-006`; UC-007"
+    },
+    {
+      "id": "T-004",
+      "method": "testEditMenuSelectorsExistOnlyInThePreservedMenuConstruction",
+      "asserts": "`NSText.` exactly 4\u00d7 and `NSSelectorFromString(` exactly 2\u00d7, all in `UI/EchoMainMenu.swift`; the two selector strings are exactly `\"undo:\"` and `\"redo:\"`; the four `NSText.` selectors are cut/copy/paste/selectAll; no `sendAction(`/`NSApp.sendAction`/`perform(#selector(NSText.` in the product",
+      "maps_to": "`R-003`/`R-006`; UC-005"
+    },
+    {
+      "id": "T-005",
+      "method": "testDiscoveryIsFailClosedAndMeetsTheSourceFloor",
+      "asserts": "missing scope root \u2192 `discoveryFailure`; fewer than 22 product or 27 test files \u2192 failure; unreadable file \u2192 failure; a valid enumeration returns the floor counts including both allowed sites; the guard's own file is identified by `#filePath`",
+      "maps_to": "`R-005`; UC-009"
+    },
+    {
+      "id": "T-006",
+      "method": "testMatcherReportsViolationsAndHonorsCompleteAccounting",
+      "asserts": "pure matcher over synthetic in-memory files: a planted site **written as a string literal** (`let planted = \"let pb = NSPasteboard.general\"`) in a non-allowed file \u2192 `forbiddenToken` at the right line; extra `setString(` in AS-2 \u2192 `countMismatch(expected:1, observed:2)`; **extra `setData(`, a formatter-split `setData(`, and a formatter-split `string(` + `forType:` in AS-1** \u2192 `countMismatch`/`forbiddenToken` as applicable; tokens retained only in a comment beside `copyTextToPasteboard: { _ in false }` \u2192 `missingRequiredContext` and containment failure; missing AS-1 occurrence \u2192 `countMismatch`; clean input \u2192 no violations",
+      "maps_to": "`R-005`; UC-007/008 (non-vacuity)"
+    },
+    {
+      "id": "T-007",
+      "method": "testProseReferencesAndRealVectorsAreClassifiedCorrectly",
+      "asserts": "a synthetic file whose comment says \"never reads or writes the pasteboard\" produces **zero** violations; a synthetic file with a family-B token produces exactly one; a synthetic test file with a family-A token at a path other than the guard's produces exactly one",
+      "maps_to": "`R-005`; SD-002/SD-013 tolerance"
+    },
+    {
+      "id": "T-008",
+      "method": "testTestTargetIsPureExceptThisGuardSuite",
+      "asserts": "every `.swift` file under `Tests/EchoTests` **except this suite's own file** has zero family-A **and family-B** tokens; the exempt set is exactly this file (identified by `#filePath`), so no other file can be exempted; the file contains no `import AppKit`; and after removing its string literals it contains none of the family-A/B/C tokens (\u00a72.3 no-call rule; comments are not stripped), so a real call cannot hide in it; at least 27 test files were scanned",
+      "maps_to": "`R-005`; SD-005; UC-001/012"
+    }
+  ],
+  "manual_use_cases": [
+    {
+      "id": "UC-001",
+      "scenario": "Permissions granted; dictate with a fake provider transcript",
+      "expected": "Text typed at the cursor via PostEvent; `method=inserted` log; transcript saved to history; **zero** clipboard writes or reads on any Echo path (no AS-2 invocation, no AS-1 invocation); status reports insertion",
+      "coverage": "`R-001`/`R-006`/`R-007`; F-001; T-002/T-009; MV-003"
+    },
+    {
+      "id": "UC-002",
+      "scenario": "PostEvent access missing, or typing fails; dictate",
+      "expected": "`.notInserted(post_event_access_missing)` / `.notInserted(typing_failed)`; transcript kept in history; status names the failure **and** \"saved to history\", never \"copied\"; no clipboard write, no `Cmd+V`, no clipboard-only path",
+      "coverage": "`R-001`/`R-006`/`R-007`; F-002; T-009 (existing insertion-unavailable tests); MV-003"
+    },
+    {
+      "id": "UC-003",
+      "scenario": "Click the Copy button on one history tile",
+      "expected": "Exactly one write, containing exactly that tile's full text, on the AS-2 seam; status reflects the result; nothing else in the product writes",
+      "coverage": "`R-002`/`R-007`; F-003; T-001/T-009; MV-003"
+    },
+    {
+      "id": "UC-004",
+      "scenario": "Dictate three times, then Copy one tile",
+      "expected": "Write ledger contains exactly **one** entry, equal to the copied tile's text; the three dictations produced none; duplicates by text are still distinguished by tile id",
+      "coverage": "`R-001`/`R-002`; F-001/F-003; T-009; MV-003"
+    },
+    {
+      "id": "UC-005",
+      "scenario": "Focus Echo's credential field; paste a key with `Cmd+V`; also try Edit-menu Copy/Cut/Select All/Undo",
+      "expected": "The field accepts the pasted key (`DEC-010`); all standard commands behave as before; the app does not dispatch any of these selectors itself; nothing is typed into the *target* app through this path",
+      "coverage": "`R-003`/`R-006`; F-004; T-004/T-009 (`EchoMainMenuTests`); MV-004"
+    },
+    {
+      "id": "UC-006",
+      "scenario": "In another app, select text and invoke *Speak with Echo*",
+      "expected": "macOS calls `speakSelection` with the selection pasteboard; Echo reads it; the existing gated Speak flow runs unchanged; Echo writes no pasteboard",
+      "coverage": "`R-004`/`R-008`; F-005; T-001/T-009; MV-005"
+    },
+    {
+      "id": "UC-007",
+      "scenario": "A new pasteboard site is introduced into the product \u2014 a new `NSPasteboard.general` in any other file, a `setData(`/`setPropertyList(`/`pasteboardItems` use, or a formatter-split `pasteboard.string(` / `forType:` call",
+      "expected": "The guard fails: message names `path:line token=<token> kind=forbiddenToken` (or `countMismatch` for an allowed file); `swift test --filter 'EchoTests.PasteboardInvariantTests'` exits nonzero with \u22651 failure; G5's independent grep also turns red",
+      "coverage": "`R-005`/`R-006`; F-006; T-002/T-003/T-006; G2/G5"
+    },
+    {
+      "id": "UC-008",
+      "scenario": "A preserved allowed site is removed or altered \u2014 Services read deleted; Copy sink made a no-op with the tokens retained only in a comment; a second `setString(`/`setData(` added inside the closure",
+      "expected": "The guard fails with `countMismatch`, `missingRequiredContext` or `forbiddenToken` naming AS-1/AS-2 with expected/observed values; the run is not green",
+      "coverage": "`R-002`/`R-004`/`R-005`; F-006; T-001/T-006; G3"
+    },
+    {
+      "id": "UC-009",
+      "scenario": "The audit cannot enumerate a scope (path missing/unreadable, or the checkout is wrong)",
+      "expected": "The guard fails with `kind=discoveryFailure`; it never reports success with zero files",
+      "coverage": "`R-005`; F-006; T-005; G3"
+    },
+    {
+      "id": "UC-010",
+      "scenario": "Copy fails (pasteboard refuses the write) or the requested tile is no longer projected",
+      "expected": "Status reports the failure; no silent success claim; at most one attempted write; for a vanished entry, **zero** writes and a failure completion",
+      "coverage": "`R-002`/`R-007`; F-003; T-009 (existing copy tests)"
+    },
+    {
+      "id": "UC-011",
+      "scenario": "Inspect the run's diff after the gates",
+      "expected": "Only the files in \u00a73.1 changed: the new guard suite, one AGENTS.md line, the evidence document, `devlogs.md`. No `Sources/**`, `Package.swift`, `ios/**`, `scripts/**`, `.hai/**`, other spec, no new dependency, no added `catch`",
+      "coverage": "\u00a71 non-goals, `R-007`\u2013`R-010`; G7; MV-006"
+    },
+    {
+      "id": "UC-012",
+      "scenario": "Someone tries to hide a real pasteboard call inside the guard suite file \u2014 adds `NSPasteboard.general` **as code** (outside a string literal), adds `import AppKit`, or spells a family-B token in a comment",
+      "expected": "The guard fails: T-008's no-call rule (no AppKit; no family token after string-literal removal; comments are code) rejects it, so the literal permission cannot host a call; the run is not green",
+      "coverage": "`R-005`; F-006; T-008; G3; SD-005"
+    }
+  ],
+  "manual_verification_checks": [
+    {
+      "id": "MV-001",
+      "check": "Guard is green **and non-vacuous**, with a **narrow** exemption",
+      "steps": "run G2 and G3; inspect the suite: 8 `func test`, no `XCTSkip`, matcher fixture tests present, discovery floors asserted, self-exemption via `#filePath`, no `import AppKit`, and after string-literal removal no family token in the exempt file",
+      "expected": "`Executed 8 tests, with 0 failures`; grep shows 8 methods and no skip; the exemption and no-call checks in G3 pass"
+    },
+    {
+      "id": "MV-002",
+      "check": "Baseline suite is green",
+      "steps": "run G4",
+      "expected": "0 failures; executed count recorded and `\u2265 328 + 8`"
+    },
+    {
+      "id": "MV-003",
+      "check": "Live clipboard is untouched by dictation and touched only by tile Copy (**requires authorization: run the app, permissions, provider**)",
+      "steps": "take a clipboard fingerprint `pbpaste \\",
+      "expected": "shasum -a 256`; dictate 3 short phrases; re-fingerprint; then click Copy on one tile; re-fingerprint"
+    },
+    {
+      "id": "MV-004",
+      "check": "Standard text editing preserved (**requires running the app**)",
+      "steps": "focus the credential field; `Cmd+V` a key; use Edit-menu Copy/Cut/Select All/Undo/Redo; confirm the field behaves normally; then dictate and confirm nothing is written to the target app via a menu path",
+      "expected": "paste works (`DEC-010`); menu actions work; dictation still uses typing only"
+    },
+    {
+      "id": "MV-005",
+      "check": "Services read preserved (**requires running the app, a provider credential, and another app with a text selection**)",
+      "steps": "select text in another app; invoke *Speak with Echo*; observe the gated Speak flow",
+      "expected": "the Service is invoked, the selection is read, the flow behaves exactly as before; no pasteboard write occurs"
+    },
+    {
+      "id": "MV-006",
+      "check": "Documentation review (R-010's acceptance mechanism)",
+      "steps": "run G6; then **read every** `clipboard`/`pasteboard` mention in `README.md`, `AGENTS.md`, `docs/SETUP.md`, `docs/troubleshooting-permissions.md` and record a verdict per mention in this exact format: `<file>:<line> \"<phrase>\" \u2192 current-state-consistent (negated/historical) \\",
+      "expected": "VIOLATION`; also read the changed files and `docs/evidence/INT-014/clipboard-audit.md` against the gates"
+    },
+    {
+      "id": "MV-007",
+      "check": "Disclosed boundaries re-checked",
+      "steps": "confirm `ios/` is unchanged and not built by `swift build`/`swift test`; confirm `docs/RESEARCH_superwhisper_echo.md` is unchanged and that this spec discloses it as historical",
+      "expected": "no iOS/scripts change; residual RX-1/RX-2 stated in the acceptance package"
+    }
+  ],
+  "done_gates": {
+    "G0": {
+      "title": "Authority, workspace and scope preconditions",
+      "commands": [
+        "python3 /Users/rawhad/.ai-dotfiles/claude/skills/hai-build-loop/scripts/worktree.py verify --worktree-root \"$WT\"\ngit -C \"$WT\" rev-parse HEAD\ngit -C \"$WT\" log --oneline -1\ngit -C \"$WT\" status --short\nshasum -a 256 \"$WT/.hai/state.yaml\"\ncd /Users/rawhad/1_Projects/personal_projects/superwhisper/.hai\nnpx tsx scripts/validate-state.ts \"$WT/.hai/state.yaml\"\ncd \"$WT\""
+      ],
+      "expected": "verifier reports matching identity and `source_changes: []`; HEAD is `8bad157\u2026` (or a later commit the orchestrator accepted for this run, recorded); the state SHA-256 is `02aacad05d4c998255b8c9e1e866d1a087680e7cb1249b2019481588dc9f1581`; the validator exits 0 with `valid: 15 intents, 64 decisions, 7 instructions, 17 research, 7 assumptions, 8 observations, 4 unapproved actions, 53 evidence, 1 open questions`. No `.hai` file changed by this run."
+    },
+    "G1": {
+      "title": "Compile",
+      "commands": [
+        "cd \"$WT\" && swift build"
+      ],
+      "expected": "exit 0. Record the final line."
+    },
+    "G2": {
+      "title": "Guard suite green (exit-code-honest)",
+      "commands": [
+        "cd \"$WT\"\nmkdir -p \"$TR\"\nif ECHO_TEST_ROOT=\"$TR/guard\" swift test --filter 'EchoTests.PasteboardInvariantTests' > \"$TR/guard.log\" 2>&1\nthen rc=0; else rc=$?; fi\ntail -25 \"$TR/guard.log\"\ntest \"$rc\" = 0\ntest \"$(sed -nE 's/.*Executed ([0-9]+) tests?, with 0 failures.*/\\1/p' \"$TR/guard.log\" | tail -1)\" = 8"
+      ],
+      "expected": "`rc` is **`swift test`'s own exit status** (captured before any pipeline, so a failing run cannot report 0 through `tail`) and must be `0`; the tail shows the summary; the executed count parsed from the log is exactly `8` (T-001\u2026T-008). Zero executed tests or any failure makes the last command fail, which is the gate result."
+    },
+    "G3": {
+      "title": "Guard non-vacuity, exemption and no-call rule",
+      "commands": [
+        "cd \"$WT\"\nmkdir -p \"$TR\"\nG=\"$EXEMPT\"\ncommand -v perl >/dev/null\ntest \"$(grep -c 'func test' \"$G\")\" = 8\nabsent grep -nE 'XCTSkip|XCTExpectFailure' \"$G\"\ngrep -n '#filePath' \"$G\"\nabsent grep -n 'import AppKit' \"$G\"\n# The token tables are present as literals (non-vacuous exemption) ...\ntest \"$(grep -cF 'NSPasteboard' \"$G\")\" -ge 1\ntest \"$(grep -cF 'maskCommand' \"$G\")\" -ge 1\n# ... but the exemption is literal-only: after string literals are removed, no family token remains in code (\u00a72.3 N).\nperl -0pe \"$PERL_STRIP\" \"$G\" > \"$TR/guard-code.txt\"\nabsent grep -nE \"$PAT_A\" \"$TR/guard-code.txt\"\nabsent grep -nE \"$PAT_B\" \"$TR/guard-code.txt\"\nabsent grep -nE \"$PAT_C\" \"$TR/guard-code.txt\"\ngrep -nE 'minimumProductSourceFiles|minimumTestSourceFiles|copyTextToPasteboard: \\{ text in|speakSelection\\(' \"$G\""
+      ],
+      "expected": "the count is `8`; the `!`-prefixed checks exit 0; the `#filePath` line shows the self-exemption is by identity; `perl` is available (`command -v` exits 0; if a host lacks it, T-008 is the authoritative no-call check); the literal-presence checks prove the exemption is actually used (a guard whose token tables were deleted fails here); the three stripped-stream greps prove **no** family token is used as code; the final grep shows the discovery floors and both allowed-site contexts asserted in code. Additionally read the suite and confirm the matcher fixture tests (T-006/T-007) are exercised by real assertions, not dead code."
+    },
+    "G4": {
+      "title": "Full baseline + new suite (exit-code-honest)",
+      "commands": [
+        "cd \"$WT\"\nmkdir -p \"$TR\"\nif ECHO_TEST_ROOT=\"$TR/full\" swift test > \"$TR/full.log\" 2>&1\nthen rc=0; else rc=$?; fi\ntail -25 \"$TR/full.log\"\ntest \"$rc\" = 0\nEXEC=$(sed -nE 's/.*Executed ([0-9]+) tests?, with 0 failures.*/\\1/p' \"$TR/full.log\" | tail -1)\ntest \"${EXEC:-0}\" -ge 336\ntest \"$(swift test list 2>/dev/null | grep -c '/test')\" -eq \"$EXEC\""
+      ],
+      "expected": "`rc` is `swift test`'s own status and must be `0`; the parsed executed count is `\u2265 336` (328 baseline + 8 new; record the exact number); the discovered count equals the executed count. Any baseline failure is a regression from this run's diff."
+    },
+    "G5": {
+      "title": "Independent reviewer audit command (**post-build**; must be run by the reviewer, not the builder)",
+      "commands": [
+        "cd \"$WT\"\n# 1. Exactly two product files contain any family-A token, and they are the two allowed files.\ntest \"$(grep -rlE \"$PAT_A\" Sources/superwhisper | wc -l | tr -d ' ')\" = 2\ntest \"$(grep -rlE \"$PAT_A\" Sources/superwhisper | sort | tr '\\n' ' ')\" = \"Sources/superwhisper/AppDelegate.swift Sources/superwhisper/MainPageRuntime.swift \"\ntest \"$(grep -roE \"$PAT_A\" Sources/superwhisper | wc -l | tr -d ' ')\" = 5\n# 2. Complete per-file family-A accounting (all 24 tokens; the five known ones are the only non-zeros).\ntest \"$(grep -oE \"$PAT_A\" Sources/superwhisper/AppDelegate.swift | sort | uniq -c | awk '{print $2\"=\"$1}' | tr '\\n' ' ')\" = \"NSPasteboard=1 string(forType:=1 \"\ntest \"$(grep -oE \"$PAT_A\" Sources/superwhisper/MainPageRuntime.swift | sort | uniq -c | awk '{print $2\"=\"$1}' | tr '\\n' ' ')\" = \"NSPasteboard=1 clearContents(=1 setString(=1 \"\n# 3. Family B: zero in the product; zero in the test target outside the one exempt guard suite (\u00a72.3).\nabsent grep -rnE \"$PAT_B\" Sources/superwhisper\ngrep -rnE \"$PAT_B\" Tests/EchoTests > \"$TR/familyB-tests.txt\" || true\nabsent grep -v \"^$EXEMPT:\" \"$TR/familyB-tests.txt\"\ntest \"$(grep -rlE \"$PAT_B\" Tests/EchoTests)\" = \"$EXEMPT\"\n# 4. Family C: only the two exact menu allowances; no programmatic editing dispatch; no editing selector strings.\nabsent grep -rnE 'sendAction\\(|NSApp\\.sendAction|perform\\(#selector\\(NSText\\.' Sources/superwhisper\nabsent grep -rnE 'NSSelectorFromString\\(\"(paste|copy|cut|selectAll):' Sources/superwhisper\ntest -z \"$(grep -rn 'NSText\\.' Sources/superwhisper | grep -vE '^Sources/superwhisper/UI/EchoMainMenu\\.swift:')\"\ntest \"$(grep -c 'NSText\\.' Sources/superwhisper/UI/EchoMainMenu.swift)\" = 4\ntest \"$(grep -c 'NSSelectorFromString(' Sources/superwhisper/UI/EchoMainMenu.swift)\" = 2\ntest -z \"$(grep -rn 'NSSelectorFromString(' Sources/superwhisper | grep -vE '^Sources/superwhisper/UI/EchoMainMenu\\.swift:')\"\n# 5. Family A in the test target: zero outside the single exempt guard suite (\u00a72.3).\ngrep -rnE \"$PAT_A\" Tests/EchoTests > \"$TR/familyA-tests.txt\" || true\nabsent grep -v \"^$EXEMPT:\" \"$TR/familyA-tests.txt\"\ntest \"$(grep -rlE \"$PAT_A\" Tests/EchoTests)\" = \"$EXEMPT\"\n# 6. Disclosure measurement (informational, not a gate condition): scripts are clean; the legacy iOS prototype has one\n#    explicit user Copy. Record the output verbatim in the evidence document.\ngrep -rn 'pbcopy\\|pbpaste\\|NSPasteboard' scripts || echo \"scripts: none\"\ngrep -rn 'UIPasteboard' ios"
+      ],
+      "expected": "every `test \u2026` and `!`-prefixed command exits **0**; commands 1\u20135 print nothing on success except the `grep -c` values captured by `test`; command 6 prints `scripts: none` plus exactly one line \u2014 `ios/Echo/ContentView.swift:69` \u2014 the disclosed, out-of-scope legacy prototype. Record each exit status. A nonzero exit is a failed gate; do **not** record an empty grep's exit 1 as the expected state. Commands 1\u20134 reproduce the product audit independently of the guard. Commands 3 and 5 are the **family-B and family-A** halves of the \u00a72.3 exemption: each filters the one exempt file and then asserts, by exact filename equality, that no *other* test file contains the tokens \u2014 so deleting the guard, widening the exemption, or adding a token elsewhere all turn the gate red. The guard's own literal-only status is checked at G3."
+    },
+    "G6": {
+      "title": "Documentation consistency",
+      "commands": [
+        "cd \"$WT\"\n# Hard tripwire: stale affirmative fallback promises (measured 0 at base; negated correct sentences do not match).\nabsent grep -rniE 'copied to clipboard|clipboard-only|clipboard_only|cmdv_fallback|restored after insertion|previous clipboard' \\\n  README.md AGENTS.md docs/SETUP.md docs/troubleshooting-permissions.md\n# One added AGENTS.md line naming the suite + the swift test agreement; exactly one mention.\ntest \"$(grep -c 'PasteboardInvariantTests' AGENTS.md)\" = 1\ntest \"$(grep -c 'Clipboard convention' AGENTS.md)\" = 1\ngrep -n 'Clipboard convention' AGENTS.md\ntest -f docs/evidence/INT-014/clipboard-audit.md"
+      ],
+      "expected": "the `!` grep exits 0 (no stale affirmative promise; `docs/troubleshooting-permissions.md:37`'s \"No clipboard fallback is involved.\" is a correct negated sentence and does not match these patterns); `AGENTS.md` names the enforcing suite exactly once, inside the retained clipboard-convention bullet; the evidence document exists. This gate is a **tripwire, not the whole of `R-010`**: the \"state or imply\" half is adjudicated by T-010/MV-006's documented read-through and fixed verdict format, because a correct sentence may mention the removed fallback in negated form and a stale sentence may avoid every tripwire phrase."
+    },
+    "G7": {
+      "title": "Diff scope and hygiene",
+      "commands": [
+        "cd \"$WT\"\ngit status --short\ngit diff HEAD --stat\ngit diff --cached --stat\ngit ls-files --others --exclude-standard\n# Product and other intents must be untouched:\ntest -z \"$(git diff HEAD --name-only -- Sources/superwhisper Package.swift ios scripts .hai spec.md docs/transcription-history-spec.md docs/speak-with-echo-spec.md)\"\n# Exactly one new spec exists for this run:\ntest -f docs/clipboard-free-dictation-spec.md\n# No added catch (staged + unstaged tracked changes; staging cannot hide it):\ntest -z \"$(git diff HEAD -U0 -- Sources Tests | grep -E '^\\+[^+].*\\bcatch\\b')\"\n# No catch in new untracked source/test files:\ntest -z \"$(git ls-files --others --exclude-standard -- Sources Tests | while IFS= read -r f; do grep -nE '\\bcatch\\b' \"$f\"; done)\"\n# Baseline catch count must not grow (7 at base):\ngrep -rcE '\\bcatch\\b' Sources/superwhisper | awk -F: '{s+=$2} END {print s}'"
+      ],
+      "expected": "the diff contains **only** `Tests/EchoTests/PasteboardInvariantTests.swift` (new), `AGENTS.md` (exactly one added line), `docs/evidence/INT-014/clipboard-audit.md` (new), `devlogs.md`, and this spec file (new, unmodified after acceptance). The first `test -z` exits 0; the catch count prints `7`; of those seven, **four** are in `SpeechService.swift` (:123, :138, :239, :254) and the other three are `Transcriber.swift:376` and `GeminiTranscriber.swift:73/88` \u2014 all pre-existing, none a target. No `.hai`, `Package.swift`, iOS, scripts, other-spec or `Sources/**` change."
+    },
+    "G8": {
+      "title": "Evidence document (executable checks) and acceptance package",
+      "commands": [
+        "cd \"$WT\"\nEV=docs/evidence/INT-014/clipboard-audit.md\ntest -f \"$EV\"\ntest \"$(grep -cE '^\\| G[0-9]' \"$EV\")\" = 10\ntest \"$(grep -cE '^\\| G[0-9].*\\| 0 \\|$' \"$EV\")\" = 10\ntest \"$(grep -cE '^\\| AS-(1|2) ' \"$EV\")\" = 2\ngrep -qE \"$PAT_A\" \"$EV\"\ngrep -q 'RX-1' \"$EV\"; grep -q 'RX-2' \"$EV\"; grep -q 'RX-3' \"$EV\"\ngrep -q 'E-001' \"$EV\"\ngrep -q 'MV-003' \"$EV\"; grep -q 'NOT RUN' \"$EV\"\nabsent grep -qE '^\\| G[0-9].*\\| (TBD|PENDING|\\?) \\|$' \"$EV\""
+      ],
+      "expected": "exit 0 \u2014 the document exists, records exactly 10 gate rows all with a recorded `rc` of `0`, records the two allowed sites by ID, contains the family-A accounting, records RX-1\u2026RX-3, mentions the unresolved E-001 (and by implication E-002/E-003 in the same section), discloses `MV-003` as `NOT RUN`, and contains no placeholder gate row. Then the acceptance package (build-loop log) records, in addition to what this gate checks: the exact commands, the G4 executed count, the MV verdicts, and the confirmation that **no** `.hai` write, GitHub mutation, release/tag/DMG/install/TCC/`launchctl`/PR/push action, dependency/target change, or product-source edit occurred. **Residual disclosures (recorded by G8; not requirements, not escalations, not fixed by this run).** - **RX-1** \u2014 `docs/RESEARCH_superwhisper_echo.md` is dated historical research (`Generated: 2026-08-12`) that describes the pre-INT-018 clipboard-first cascade (its lines 12/39/88). It is not a current-state contract, and this run neither rewrites nor annotates it (`SD-009`); the current-state docs (`AGENTS.md`, `README.md`, `docs/SETUP.md`) are correct. - **RX-2** \u2014 `ios/` is outside the audited macOS product boundary (`SD-008`); its explicit user Copy button is consistent with `DEC-067`'s principle but is not covered by this audit, and no iOS change is authorized. - **RX-3** \u2014 `.hai/project.json` is an observed-IR snapshot (revision 7) whose `cap.insert` (line 124), `sys.text_paster` (line 315) and `constraint.post_event` (line 504) descriptions still assert clipboard-first insertion. No supported observed-IR delta tooling is installed in this workspace, so it is not edited here; it is stale metadata, not product behavior, and it is not evidence for or against any `R-*`. - **ASM-L2/L3/L4** \u2014 the audit's disclosed limits: `#filePath`-derived tree resolution, deliberate token obfuscation, unlisted non-content pasteboard methods, and comments counting as code for the guard-file no-call rule. - **E-001/E-002/E-003** \u2014 the three unresolved human decisions (\u00a78); this run makes no `.hai` or GitHub mutation and no shipped-build claim."
+    },
+    "G9": {
+      "title": "Authority unchanged and handoff correctness",
+      "commands": [
+        "cd \"$WT\"\nshasum -a 256 .hai/state.yaml                       # expected: 02aacad0\u2026 (unchanged)\ngit diff HEAD --name-only -- .hai | wc -l           # expected: 0\ngit log --oneline -3                                # no new commit created by the build loop without orchestrator authority"
+      ],
+      "expected": "the state SHA-256 is unchanged from G0; no `.hai` path appears in the diff; no commit/push/tag exists beyond what the orchestrator explicitly authorized. The handoff reports the spec path, version and SHA-256, the state SHA-256 and `captured_through`, full trace coverage (`R-001`\u2013`R-010` \u2192 INT/DEC/INS), every gate's exact command and exit status, the T-*/MV-* results, the three unresolved escalations (E-001/E-002/E-003) with the note that they are **not** resolved here, and the residual disclosures. **No claim of reviewer `PASS` and no claim of INT-014 closure.**"
+    }
+  },
+  "gate_preamble": {
+    "note": "\u00a712 preamble defines WT, TR, set -e, absent(), PAT_A/PAT_B/PAT_C, EXEMPT, PERL_STRIP; every gate block is run after this preamble. The two swift test gates capture the test process status inside an if (set -e exempt) and assert it; absence checks use absent() because bash set -e ignores '!'-inverted failures.",
+    "spec_section": "\u00a712 preamble",
+    "spec_sha256": "777a9ae4667e6b83e4e090f03c8fe28e38e24671a483ad5bd4f07501bc9f0a8c"
+  },
+  "milestone_chunking": [
+    {
+      "id": "M1",
+      "outcome": "Executable clipboard-boundary guard suite plus the single AGENTS.md convention line",
+      "gates": [
+        "G1",
+        "G2",
+        "G3"
+      ],
+      "consumer_gate": "G5 (reviewer-run audit, post-component)",
+      "scope": "New Tests/EchoTests/PasteboardInvariantTests.swift (T-001..T-008, one new suite, 8 methods, source-text audit with the \u00a72.3 single exemption rule, fail-closed discovery, matcher fixtures); exactly one added AGENTS.md line naming the suite inside the retained clipboard-convention bullet. No product source change.",
+      "non_goals": "evidence document, devlogs, full-suite acceptance (M2)"
+    },
+    {
+      "id": "M2",
+      "outcome": "Acceptance package: evidence document, devlogs, full preservation suite and reviewer-owned integration",
+      "gates": [
+        "G4",
+        "G5",
+        "G6",
+        "G7",
+        "G8",
+        "G9"
+      ],
+      "scope": "New docs/evidence/INT-014/clipboard-audit.md in the exact G8 shape (10 gate rows with recorded rc, AS-1/AS-2 accounting, RX-1..RX-3 and ASM-L3/L4 disclosures, E-001..E-003 note, MV-003..MV-005 NOT RUN), devlogs.md phase entry, full 328+8 suite green, MV-001/MV-002/MV-006/MV-007 offline checks, T-009 preservation re-runs.",
+      "non_goals": "no product source change, no release/install/TCC/live/provider action, no .hai or GitHub mutation"
+    }
+  ],
+  "unresolved_soft_assumptions": [
+    {
+      "id": "ASM-009",
+      "statement": "Removing all automatic clipboard writes is safe because transcription history retains the text for manual recovery.",
+      "status": "soft, agent_derived (not upgraded); consequence: if the history store fails, the transcript is not recoverable through the app and the failure must be surfaced (R-007/R-010 of the approved INT-018 contract)"
+    },
+    {
+      "id": "ASM-L2",
+      "statement": "The guard resolves the tree from the test binary's #filePath, so it audits the checkout that built it.",
+      "status": "soft; consequence: a copied or relocated test binary audits the wrong tree; the run's own gates run from the worktree"
+    },
+    {
+      "id": "ASM-L3",
+      "statement": "The audit is a textual source analysis and is not an active-obfuscation defence.",
+      "status": "soft; consequence: deliberately split tokens could evade; the guard's own no-call rule and the reviewer-driven G5 grep are the compensating controls"
+    },
+    {
+      "id": "ASM-L4",
+      "statement": "Only the enumerated token families and pasteboard methods are matched; comments count as code for the guard-file no-call rule.",
+      "status": "soft; consequence: an unlisted non-content pasteboard method could evade detection; disclosed as a residual limit, not claimed away"
+    }
+  ],
+  "reviewer_pass_evidence": {
+    "verdict": "PASS",
+    "round": 3,
+    "report_path": "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-014-clipboard-free-dictation/logs/hai-build-loop/INT-014/spec-review-r3.md",
+    "report_sha256": "7306da718490f10864ec23292fcd83c284410a3572ba29a0ebe5e6a8c10bb88f",
+    "report_raw_log": "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-014-clipboard-free-dictation/logs/hai-build-loop/INT-014/spec-review-r3.md",
+    "reviewers": "three fresh independent reviewer contexts: r1 FAIL (1 SPEC_BLOCKER SR1-001 + 11 WARN + 5 NIT), r2 FAIL (1 SPEC_BLOCKER SR2-001 + 5 WARN + 3 NIT; 3 r1 items partial), r3 PASS (0 HUMAN_ESCALATION, 0 SPEC_BLOCKER, 7 WARN, 4 NIT)",
+    "preserved_reports": {
+      "r1": {
+        "path": "docs/evidence/INT-014/spec-reviews/spec-review-r1.md",
+        "sha256": "2378ea56d4dea7c92fed92424b80ca8a7d4c383ab277bb8d5ca6da5a296cedb5"
+      },
+      "r2": {
+        "path": "docs/evidence/INT-014/spec-reviews/spec-review-r2.md",
+        "sha256": "dc691216be0947816c691a29c40d742a4d9df35f76291f2c6881101d3344230b"
+      },
+      "r3": {
+        "path": "docs/evidence/INT-014/spec-reviews/spec-review-r3.md",
+        "sha256": "7306da718490f10864ec23292fcd83c284410a3572ba29a0ebe5e6a8c10bb88f"
+      }
+    },
+    "harness_reproduction": "r3 reviewer built its own simulated post-build tree (/tmp/int014-r3-check), extracted the \u00a712 gate blocks from the spec text and ran all ten: 10/10 rc=0 with documented expected outputs; 16/17 negative controls rc=1 (C16 not reproducible as described -> SR3-006); real 'swift test list' = 328 so the 336 post-build target is achievable."
+  },
+  "residual_warn_nits": [
+    {
+      "id": "SR3-001",
+      "category": "WARN",
+      "disposition": "carried to build: G3's raw 'import AppKit' grep would reject the most natural T-008 assertion form; the builder must implement T-008's no-AppKit assertion over the string-literal-stripped stream (reviewer verified that repaired form green while a real import stays red). Build reviewer must verify. If the gate text still genuinely conflicts, raise SPEC_CHANGE_REQUESTED instead of weakening either."
+    },
+    {
+      "id": "SR3-002",
+      "category": "WARN",
+      "disposition": "carried to build: G5 needs $TR to exist (mkdir -p \"$TR\") when run in a clean shell; the \u00a712 preamble/G2 create it. Build reviewer runs gates after the preamble, or creates TR first."
+    },
+    {
+      "id": "SR3-003",
+      "category": "WARN",
+      "disposition": "carried to build: dropping a family-A token from the guard's token table would not by itself turn G3/G5 red; T-001's complete 24-token map obligation (and \u00a74.3/\u00a74.4 accounting) is the control. Builder must implement the complete table; reviewer must verify token-table completeness independently."
+    },
+    {
+      "id": "SR3-004",
+      "category": "WARN",
+      "disposition": "carried to build: G7's protected-path list omits Tests/; no baseline test may be renamed/deleted/weakened. Build reviewer must additionally verify 'git diff HEAD -- Tests' shows only the new guard file and T-009 re-runs all pass unmodified."
+    },
+    {
+      "id": "SR3-005",
+      "category": "WARN",
+      "disposition": "carried to build: an unmatched quote in a guard comment could mask a real call from the literal-stripping step, so \u00a72.3's 'a real call cannot hide' is stronger than the mechanism. T-008's no-call rule plus ASM-L4 are the honest bound; reviewer must confirm no unbalanced-quote masking in the implemented guard and must not accept an absolute claim."
+    },
+    {
+      "id": "SR3-006",
+      "category": "WARN",
+      "disposition": "carried to build: the spec's negative-control C16 claim was inaccurate (a faithful guard using #filePath survives the hardcoded-name mutation) and the '#filePath presence' grep does not by itself enforce 'never a hardcoded name'. Builder implements #filePath identification; reviewer verifies by mutation and records the corrected control."
+    },
+    {
+      "id": "SR3-007",
+      "category": "WARN",
+      "disposition": "carried to build: a symlinked directory in scope is compiled by SwiftPM but skipped by the Foundation enumerator/grep/find; no symlinks exist today (reviewer verified). Builder must not introduce symlinks in scope; reviewer records the disclosure."
+    },
+    {
+      "id": "SR3-008",
+      "category": "NIT",
+      "disposition": "carried: stale T-005 wording 'including both allowed sites' contradicts the SR2-006 fix; \u00a74.2/\u00a74.5(1) govern. Implement against the clarified rule."
+    },
+    {
+      "id": "SR3-009",
+      "category": "NIT",
+      "disposition": "carried: \u00a72.3 family-C wording tension with \u00a74.4's product-only scope; \u00a74.4 'Applies to' is authoritative."
+    },
+    {
+      "id": "SR3-010",
+      "category": "NIT",
+      "disposition": "carried: \u00a76 filename-vs-path sketch mismatch; implement with the full repo-relative path per \u00a74.3."
+    },
+    {
+      "id": "SR3-011",
+      "category": "NIT",
+      "disposition": "carried: 'one added AGENTS.md line' is not machine-checked by count; G7 diff scope plus G6's exactly-one suite mention are the controls."
+    }
+  ],
+  "escalations_unresolved": {
+    "E-001": {
+      "title": "INT-014 lifecycle closure",
+      "question": "Question: *Should INT-014 be marked `completed` in `.hai/state.yaml` human_approved content now that its three decisions are implemented and this run's whole-product audit proves the invariant, or should it stay `active`?*"
+    },
+    "E-002": {
+      "title": "GitHub issue #4 disposition",
+      "question": "Question: *How should issue #4 `fix: dictation must not overwrite the user's clipboard` (OPEN, label `bug`/`priority: 1`, milestone `v1.0.0`) be disposed of, given that its body is stale \u2014 it still promises \"the clipboard-only fallback stays available\" and \"previous clipboard contents are restored after insertion where possible\", both of which `H51` + `DEC-066`/`DEC-067` replaced with removal?*"
+    },
+    "E-003": {
+      "title": "release verification claim",
+      "question": "Question: *Should the clipboard-free behavior be verified in a shipped/installed build (install a new build, re-grant TCC as needed, dictate live while observing pasteboard change counts/hashes, then exercise the tile Copy) before any external claim, or does offline evidence suffice for this run?*"
+    }
+  },
+  "non_goals_carried": [
+    "no GitHub mutation (issue #4 disposition is E-002, human-owned; issue #8 is already OPEN in v1.0.0)",
+    "no version bump/release/tag/DMG/install/re-sign/TCC reset/launchctl/login-item mutation/PR",
+    "no live provider or external AI call; no real clipboard read/write in tests or build steps",
+    "no .hai human_approved edit and no .hai/project.json edit (observed-IR staleness is RX-3, disclosed, no supported delta tooling)",
+    "no dictation/history behavior change to the merged INT-018 implementation; no removal/rewiring of the standard Edit menu or the Services speakSelection read",
+    "no new dependency/target/iOS change, no product-source edit, no unrelated refactor/reformat, no new do/catch"
+  ],
+  "exact_command_list": [
+    "python3 /Users/rawhad/.ai-dotfiles/claude/skills/hai-build-loop/scripts/worktree.py verify --worktree-root \"$WT\"\ngit -C \"$WT\" rev-parse HEAD\ngit -C \"$WT\" log --oneline -1\ngit -C \"$WT\" status --short\nshasum -a 256 \"$WT/.hai/state.yaml\"\ncd /Users/rawhad/1_Projects/personal_projects/superwhisper/.hai\nnpx tsx scripts/validate-state.ts \"$WT/.hai/state.yaml\"\ncd \"$WT\"",
+    "cd \"$WT\" && swift build",
+    "cd \"$WT\"\nmkdir -p \"$TR\"\nif ECHO_TEST_ROOT=\"$TR/guard\" swift test --filter 'EchoTests.PasteboardInvariantTests' > \"$TR/guard.log\" 2>&1\nthen rc=0; else rc=$?; fi\ntail -25 \"$TR/guard.log\"\ntest \"$rc\" = 0\ntest \"$(sed -nE 's/.*Executed ([0-9]+) tests?, with 0 failures.*/\\1/p' \"$TR/guard.log\" | tail -1)\" = 8",
+    "cd \"$WT\"\nmkdir -p \"$TR\"\nG=\"$EXEMPT\"\ncommand -v perl >/dev/null\ntest \"$(grep -c 'func test' \"$G\")\" = 8\nabsent grep -nE 'XCTSkip|XCTExpectFailure' \"$G\"\ngrep -n '#filePath' \"$G\"\nabsent grep -n 'import AppKit' \"$G\"\n# The token tables are present as literals (non-vacuous exemption) ...\ntest \"$(grep -cF 'NSPasteboard' \"$G\")\" -ge 1\ntest \"$(grep -cF 'maskCommand' \"$G\")\" -ge 1\n# ... but the exemption is literal-only: after string literals are removed, no family token remains in code (\u00a72.3 N).\nperl -0pe \"$PERL_STRIP\" \"$G\" > \"$TR/guard-code.txt\"\nabsent grep -nE \"$PAT_A\" \"$TR/guard-code.txt\"\nabsent grep -nE \"$PAT_B\" \"$TR/guard-code.txt\"\nabsent grep -nE \"$PAT_C\" \"$TR/guard-code.txt\"\ngrep -nE 'minimumProductSourceFiles|minimumTestSourceFiles|copyTextToPasteboard: \\{ text in|speakSelection\\(' \"$G\"",
+    "cd \"$WT\"\nmkdir -p \"$TR\"\nif ECHO_TEST_ROOT=\"$TR/full\" swift test > \"$TR/full.log\" 2>&1\nthen rc=0; else rc=$?; fi\ntail -25 \"$TR/full.log\"\ntest \"$rc\" = 0\nEXEC=$(sed -nE 's/.*Executed ([0-9]+) tests?, with 0 failures.*/\\1/p' \"$TR/full.log\" | tail -1)\ntest \"${EXEC:-0}\" -ge 336\ntest \"$(swift test list 2>/dev/null | grep -c '/test')\" -eq \"$EXEC\"",
+    "cd \"$WT\"\n# 1. Exactly two product files contain any family-A token, and they are the two allowed files.\ntest \"$(grep -rlE \"$PAT_A\" Sources/superwhisper | wc -l | tr -d ' ')\" = 2\ntest \"$(grep -rlE \"$PAT_A\" Sources/superwhisper | sort | tr '\\n' ' ')\" = \"Sources/superwhisper/AppDelegate.swift Sources/superwhisper/MainPageRuntime.swift \"\ntest \"$(grep -roE \"$PAT_A\" Sources/superwhisper | wc -l | tr -d ' ')\" = 5\n# 2. Complete per-file family-A accounting (all 24 tokens; the five known ones are the only non-zeros).\ntest \"$(grep -oE \"$PAT_A\" Sources/superwhisper/AppDelegate.swift | sort | uniq -c | awk '{print $2\"=\"$1}' | tr '\\n' ' ')\" = \"NSPasteboard=1 string(forType:=1 \"\ntest \"$(grep -oE \"$PAT_A\" Sources/superwhisper/MainPageRuntime.swift | sort | uniq -c | awk '{print $2\"=\"$1}' | tr '\\n' ' ')\" = \"NSPasteboard=1 clearContents(=1 setString(=1 \"\n# 3. Family B: zero in the product; zero in the test target outside the one exempt guard suite (\u00a72.3).\nabsent grep -rnE \"$PAT_B\" Sources/superwhisper\ngrep -rnE \"$PAT_B\" Tests/EchoTests > \"$TR/familyB-tests.txt\" || true\nabsent grep -v \"^$EXEMPT:\" \"$TR/familyB-tests.txt\"\ntest \"$(grep -rlE \"$PAT_B\" Tests/EchoTests)\" = \"$EXEMPT\"\n# 4. Family C: only the two exact menu allowances; no programmatic editing dispatch; no editing selector strings.\nabsent grep -rnE 'sendAction\\(|NSApp\\.sendAction|perform\\(#selector\\(NSText\\.' Sources/superwhisper\nabsent grep -rnE 'NSSelectorFromString\\(\"(paste|copy|cut|selectAll):' Sources/superwhisper\ntest -z \"$(grep -rn 'NSText\\.' Sources/superwhisper | grep -vE '^Sources/superwhisper/UI/EchoMainMenu\\.swift:')\"\ntest \"$(grep -c 'NSText\\.' Sources/superwhisper/UI/EchoMainMenu.swift)\" = 4\ntest \"$(grep -c 'NSSelectorFromString(' Sources/superwhisper/UI/EchoMainMenu.swift)\" = 2\ntest -z \"$(grep -rn 'NSSelectorFromString(' Sources/superwhisper | grep -vE '^Sources/superwhisper/UI/EchoMainMenu\\.swift:')\"\n# 5. Family A in the test target: zero outside the single exempt guard suite (\u00a72.3).\ngrep -rnE \"$PAT_A\" Tests/EchoTests > \"$TR/familyA-tests.txt\" || true\nabsent grep -v \"^$EXEMPT:\" \"$TR/familyA-tests.txt\"\ntest \"$(grep -rlE \"$PAT_A\" Tests/EchoTests)\" = \"$EXEMPT\"\n# 6. Disclosure measurement (informational, not a gate condition): scripts are clean; the legacy iOS prototype has one\n#    explicit user Copy. Record the output verbatim in the evidence document.\ngrep -rn 'pbcopy\\|pbpaste\\|NSPasteboard' scripts || echo \"scripts: none\"\ngrep -rn 'UIPasteboard' ios",
+    "cd \"$WT\"\n# Hard tripwire: stale affirmative fallback promises (measured 0 at base; negated correct sentences do not match).\nabsent grep -rniE 'copied to clipboard|clipboard-only|clipboard_only|cmdv_fallback|restored after insertion|previous clipboard' \\\n  README.md AGENTS.md docs/SETUP.md docs/troubleshooting-permissions.md\n# One added AGENTS.md line naming the suite + the swift test agreement; exactly one mention.\ntest \"$(grep -c 'PasteboardInvariantTests' AGENTS.md)\" = 1\ntest \"$(grep -c 'Clipboard convention' AGENTS.md)\" = 1\ngrep -n 'Clipboard convention' AGENTS.md\ntest -f docs/evidence/INT-014/clipboard-audit.md",
+    "cd \"$WT\"\ngit status --short\ngit diff HEAD --stat\ngit diff --cached --stat\ngit ls-files --others --exclude-standard\n# Product and other intents must be untouched:\ntest -z \"$(git diff HEAD --name-only -- Sources/superwhisper Package.swift ios scripts .hai spec.md docs/transcription-history-spec.md docs/speak-with-echo-spec.md)\"\n# Exactly one new spec exists for this run:\ntest -f docs/clipboard-free-dictation-spec.md\n# No added catch (staged + unstaged tracked changes; staging cannot hide it):\ntest -z \"$(git diff HEAD -U0 -- Sources Tests | grep -E '^\\+[^+].*\\bcatch\\b')\"\n# No catch in new untracked source/test files:\ntest -z \"$(git ls-files --others --exclude-standard -- Sources Tests | while IFS= read -r f; do grep -nE '\\bcatch\\b' \"$f\"; done)\"\n# Baseline catch count must not grow (7 at base):\ngrep -rcE '\\bcatch\\b' Sources/superwhisper | awk -F: '{s+=$2} END {print s}'",
+    "cd \"$WT\"\nEV=docs/evidence/INT-014/clipboard-audit.md\ntest -f \"$EV\"\ntest \"$(grep -cE '^\\| G[0-9]' \"$EV\")\" = 10\ntest \"$(grep -cE '^\\| G[0-9].*\\| 0 \\|$' \"$EV\")\" = 10\ntest \"$(grep -cE '^\\| AS-(1|2) ' \"$EV\")\" = 2\ngrep -qE \"$PAT_A\" \"$EV\"\ngrep -q 'RX-1' \"$EV\"; grep -q 'RX-2' \"$EV\"; grep -q 'RX-3' \"$EV\"\ngrep -q 'E-001' \"$EV\"\ngrep -q 'MV-003' \"$EV\"; grep -q 'NOT RUN' \"$EV\"\nabsent grep -qE '^\\| G[0-9].*\\| (TBD|PENDING|\\?) \\|$' \"$EV\"",
+    "cd \"$WT\"\nshasum -a 256 .hai/state.yaml                       # expected: 02aacad0\u2026 (unchanged)\ngit diff HEAD --name-only -- .hai | wc -l           # expected: 0\ngit log --oneline -3                                # no new commit created by the build loop without orchestrator authority"
+  ],
+  "baseline": {
+    "head_base": "8bad157739290616465261d392de7fe1f9598d83",
+    "baseline_tests": "swift test at base -> Executed 328 tests, with 0 failures (exit 0); swift test list = 328",
+    "baseline_build": "swift build -> Build complete (exit 0)",
+    "product_files": 22,
+    "test_files": 27
+  }
+}
