@@ -484,6 +484,15 @@ evidence:
       get rid of int 15, 16,17, 9
       create an issue for int 018 on github and also add it to milestone
 
+  H52:
+    actor: human
+    type: explicit_selection
+    source_ref: session-c11badf8-8348-41a2-9581-a3e6c5c96d42#question-tool-int-014-closeout
+    selections:
+      E-001: "(a) Close now on offline evidence (Recommended)"
+      E-002: "(a) Close as superseded, with a comment (Recommended)"
+      E-003: "(b) Authorize a follow-up live verification run"
+
 human_approved:
   intents:
     - id: INT-001
@@ -853,11 +862,11 @@ human_approved:
 
     - id: INT-014
       scope: project
-      lifecycle: active
+      lifecycle: completed
       statement: >-
         Dictation does not interact with the clipboard at all; the only clipboard write is the
         user's explicit Copy action on a history tile.
-      evidence: [H46, H51]
+      evidence: [H46, H51, H52]
       decisions:
         - id: DEC-055
           statement: >-
@@ -1199,6 +1208,15 @@ agent_context:
         INSTALL.md and UNINSTALL.md were committed in f4327e2, and the copy-paste prompt sections
         were removed from both in 71d6b7a; main matches origin/main.
       source_ref: seq-517
+
+    - id: OBS-009
+      intent_ids: [INT-014]
+      statement: >-
+        GitHub issue #4 (fix: dictation must not overwrite the user's clipboard) was closed as
+        superseded on 2026-11-04 with a human-authorized comment after the INT-014 clipboard audit
+        passed; the comment cites the merged clipboard-free implementation and H51/DEC-066/DEC-067
+        and makes no release or shipped-build claim.
+      source_ref: session-c11badf8-8348-41a2-9581-a3e6c5c96d42
 
   unapproved_actions:
     - id: ACT-001
