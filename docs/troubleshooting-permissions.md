@@ -30,8 +30,11 @@ INFO post-event access=false
 and a dictation ends with:
 
 ```
-Status: copied to clipboard - grant Accessibility to type automatically
+Status: saved to history — grant Accessibility/PostEvent access to insert at the cursor
 ```
+
+The transcript is kept in Echo's **History** tab; only cursor insertion is blocked.
+No clipboard fallback is involved.
 
 Cause: `AXIsProcessTrusted()` turns true as soon as *any* Accessibility record
 exists for the bundle ID, but `CGPreflightPostEventAccess()` reads a **separate**

@@ -17,6 +17,8 @@ enum AppEffect: Equatable {
     case speakSelection(text: String)
     case validateConnection(ConnectionRequest)
     case login(LoginEffect)
+    case clearHistory
+    case copyHistoryText(TranscriptionHistoryEntry)
 }
 
 enum AppEvent {
@@ -64,6 +66,17 @@ enum AppEvent {
     case loginPreferencePersisted(LoginRequest, Result<Void, LoginFailure>)
     case loginOperationCompleted(LoginRequest, Result<LoginObservation, LoginFailure>)
     case loginRefreshCompleted(LoginQuery, Result<LoginObservation, LoginFailure>)
+    case mainTabChanged(MainTab)
+    case historyLoaded(TranscriptionHistorySnapshot)
+    case historyClearRequested
+    /// `completedAt` is sampled by the runtime after `clearAll` returns. It is the
+    /// reducer-owned ordering marker that stops a late dictation terminal from
+    /// resurrecting entries the successful clear already removed (M3-001).
+    case historyCleared(Result<Void, HistoryStoreFailure>, completedAt: Date)
+    case historyCopyRequested(TranscriptionHistoryEntry)
+    /// `nil` first value: the requested entry is no longer projected, so no pasteboard write
+    /// happened and the completion still carries the failure status.
+    case historyCopyCompleted(TranscriptionHistoryEntry?, Bool)
 }
 
 enum AppReducer {
@@ -75,6 +88,22 @@ enum AppReducer {
 
     private static func reduceEvent(state: inout AppState, event: AppEvent) -> [AppEffect] {
         switch event {
+        case let .mainTabChanged(tab):
+            state.selectedMainTab = tab
+            return []
+        case let .historyLoaded(snapshot):
+            state.history.apply(snapshot)
+            return []
+        case .historyClearRequested:
+            return [.clearHistory]
+        case let .historyCleared(result, completedAt):
+            state.history.completeClear(result, completedAt: completedAt)
+            return []
+        case let .historyCopyRequested(entry):
+            return [.copyHistoryText(entry)]
+        case let .historyCopyCompleted(_, succeeded):
+            state.history.completeCopy(succeeded: succeeded)
+            return []
         case .connectionTestCancelled:
             state.setup.cancelTest()
             return []
@@ -138,6 +167,10 @@ enum AppReducer {
             return []
         case let .dictationUpdated(update):
             state.dictation.accept(update)
+            // Fold only the accepted terminal update; the projection's id check keeps replay idempotent.
+            if state.dictation.latest == update, case let .output(_, history) = update.outcome {
+                state.history.record(history)
+            }
             return []
         case let .refreshEnvironment(
             config,

@@ -556,17 +556,22 @@ final class MainPageIntegrationTests: OfflineTestCase {
     }
 
     func testUC008UC009FailureAndOutputFallbackRemainVisibleWithoutFullSetup() async throws {
-        let cases = ["start", "short", "missing", "empty", "api", "clipboard", "copy-failed", "command-v"]
+        let cases = ["start", "short", "missing", "empty", "api", "no-post-events", "typing-failed", "history-failed"]
         for variant in cases {
             let fixture = try ReviewNativeFixture()
             fixture.storage.permissions = MainPagePermissions(microphone: .granted, accessibility: true, postEvents: false, listenEvents: false)
             fixture.storage.audio.configure { state in
                 state.startResult = variant != "start"
                 state.hasAudio = variant != "missing"
-                state.outputResult = .init(method: variant == "command-v" ? .commandV : .clipboardOnly, copiedToClipboard: variant != "copy-failed")
+                state.outputResult = variant == "no-post-events"
+                    ? .notInserted(.postEventAccessMissing)
+                    : (variant == "typing-failed" ? .notInserted(.typingFailed) : .inserted)
             }
             if variant == "empty" { fixture.http.override(.transcription, with: ReviewHTTP.reply(#"{"text":"  "}"#)) }
             if variant == "api" { fixture.http.override(.transcription, with: ReviewHTTP.reply(#"{"error":{"code":"synthetic_unavailable"}}"#, status: 503)) }
+            let historyURL = TranscriptionHistoryStore.url(alongside: fixture.storage.configURL)
+            let corruptHistory = Data("not a history document".utf8)
+            if variant == "history-failed" { try corruptHistory.write(to: historyURL) }
             await fixture.launch()
             XCTAssertTrue(fixture.runtime.state.isMonitoring)
             XCTAssertFalse(fixture.runtime.state.setupReadiness.isSetupComplete)
@@ -582,9 +587,24 @@ final class MainPageIntegrationTests: OfflineTestCase {
             await waitForState(fixture.runtime) { $0.dictation.outcome != nil }
             XCTAssertFalse(fixture.delegate.recordingHUD.isPresented)
             let feedback = try fixture.text("runtime-feedback")
-            let expected = ["start": "Couldn't start", "short": "slightly longer", "missing": "audio is missing", "empty": "No transcription", "api": "synthetic_unavailable", "clipboard": "Copied to clipboard", "copy-failed": "clipboard write failed", "command-v": "cmdv_fallback"]
-            XCTAssertTrue(feedback.contains(expected[variant]!), "\(variant): \(feedback)")
-            XCTAssertEqual(fixture.storage.audio.snapshot().outputTexts.count, ["clipboard", "copy-failed", "command-v"].contains(variant) ? 1 : 0)
+            let expected = ["start": "Couldn't start", "short": "slightly longer", "missing": "audio is missing",
+                            "empty": "No transcription", "api": "synthetic_unavailable",
+                            "no-post-events": "saved to history", "typing-failed": "saved to history",
+                            "history-failed": "history save failed"]
+            let expectedText = try XCTUnwrap(expected[variant], "\(variant): \(feedback)")
+            XCTAssertTrue(feedback.contains(expectedText), "\(variant): \(feedback)")
+            XCTAssertEqual(fixture.storage.audio.snapshot().outputTexts.count,
+                           ["no-post-events", "typing-failed", "history-failed"].contains(variant) ? 1 : 0)
+            if variant == "history-failed" {
+                XCTAssertFalse(feedback.contains("saved to history"), "a failed save is never reported as saved")
+                XCTAssertEqual(try Data(contentsOf: historyURL), corruptHistory,
+                               "an unreadable history file is never overwritten")
+            }
+            if variant == "no-post-events" || variant == "typing-failed" {
+                let snapshot = await fixture.storage.historyStore.load()
+                XCTAssertEqual(snapshot.entries.count, 1, "the transcript is saved to history")
+            }
+            XCTAssertTrue(fixture.storage.pasteboardWrites.isEmpty, "dictation performs no pasteboard write")
             XCTAssertTrue(fixture.login.mutations.isEmpty)
             await fixture.finish()
         }
@@ -611,6 +631,280 @@ final class MainPageIntegrationTests: OfflineTestCase {
         await actor.handleKeyDown()
         XCTAssertEqual(fixture.storage.audio.snapshot().startCount, 1)
         await fixture.finish()
+    }
+
+    // MARK: - T-007 reviewer-owned integration (spec §10.1, §9.1)
+
+    func testUC001DictationInsertsAndAppendsToHistoryWithoutPasteboard() async throws {
+        let fixture = try HistoryIntegrationFixture()
+        await fixture.launch()
+        defer { fixture.cleanup() }
+
+        // Absent store: empty readable history, empty state, Clear disabled.
+        XCTAssertEqual(fixture.runtime.state.selectedMainTab, .setup)
+        XCTAssertEqual(fixture.runtime.state.history.condition, .readable)
+        XCTAssertTrue(fixture.runtime.state.history.entries.isEmpty)
+        XCTAssertEqual(fixture.runtime.state.history.fileURL, fixture.historyURL)
+        try fixture.showHistory()
+        XCTAssertFalse(try fixture.control("history-page").isHidden)
+        XCTAssertTrue(try fixture.control("setup-scroll").isHidden)
+        XCTAssertFalse(try fixture.text("history-empty").isEmpty)
+        XCTAssertEqual(try fixture.text("history-count"), "0 of 1000 entries")
+        XCTAssertFalse(try fixture.button("history-clear").isEnabled)
+        try fixture.showSetup()
+
+        fixture.provider.enqueue(.success("  synthetic history dictation  "))
+        try await fixture.dictate()
+        let output = fixture.output.snapshot()
+        XCTAssertEqual(fixture.runtime.state.dictationStatus, "inserted at the cursor")
+        XCTAssertEqual(output.typedTexts, ["synthetic history dictation"])
+        XCTAssertEqual(output.insertionAttempts, 1)
+        XCTAssertEqual(output.historyTextsAtInsertion, ["synthetic history dictation"],
+                       "the store commit is observed before insertion is attempted (append before status)")
+        XCTAssertTrue(fixture.pasteboardWrites.isEmpty, "dictation performs zero pasteboard writes")
+        let document = try fixture.readHistoryDocument()
+        XCTAssertEqual(document.version, 1)
+        XCTAssertEqual(document.entries.map(\.text), ["synthetic history dictation"])
+        XCTAssertEqual(fixture.runtime.state.history.entries.map(\.text), ["synthetic history dictation"])
+        XCTAssertEqual(fixture.runtime.state.history.cap, 1000)
+
+        try fixture.showHistory()
+        let saved = document.entries[0]
+        let id = saved.id.uuidString
+        XCTAssertNotNil(try fixture.control("history-tile-\(id)"))
+        XCTAssertEqual(try fixture.text("history-text-\(id)"), "synthetic history dictation",
+                       "the tile shows the full stored text")
+        XCTAssertEqual(try fixture.text("history-time-\(id)"), saved.recordedAt.formatted(date: .abbreviated, time: .shortened))
+        XCTAssertTrue(try fixture.button("history-copy-\(id)").isEnabled)
+        XCTAssertEqual(try fixture.text("history-count"), "1 of 1000 entries")
+        XCTAssertTrue(try fixture.button("history-clear").isEnabled)
+        XCTAssertEqual(try fixture.renderedTileTexts(), ["synthetic history dictation"], "newest-first tile order")
+        XCTAssertEqual(fixture.runtime.state.history.fileURL, fixture.historyURL)
+        XCTAssertTrue(fixture.pasteboardWrites.isEmpty)
+        await fixture.shutdown()
+    }
+
+    func testUC002NoPostEventSavesHistoryAndReportsSaved() async throws {
+        let fixture = try HistoryIntegrationFixture()
+        await fixture.launch()
+        defer { fixture.cleanup() }
+        fixture.output.configure { $0.canPostEvents = false }
+        fixture.provider.enqueue(.success("saved without post events"))
+        try await fixture.dictate()
+        let output = fixture.output.snapshot()
+        XCTAssertEqual(output.insertionAttempts, 1, "the real insertAtCursor ran and observed the missing permission")
+        XCTAssertTrue(output.typedTexts.isEmpty, "no PostEvent means the real insertAtCursor never types")
+        XCTAssertEqual(output.historyTextsAtInsertion, ["saved without post events"],
+                       "the transcript is committed to the store before the insertion attempt")
+        XCTAssertEqual(fixture.runtime.state.dictationStatus,
+                       "saved to history — grant Accessibility/PostEvent access to insert at the cursor")
+        XCTAssertEqual(try fixture.readHistoryDocument().entries.map(\.text), ["saved without post events"])
+        XCTAssertTrue(fixture.pasteboardWrites.isEmpty, "no clipboard fallback on the insertion-unavailable path")
+        try fixture.showHistory()
+        let id = try XCTUnwrap(fixture.runtime.state.history.entries.first).id.uuidString
+        XCTAssertEqual(try fixture.text("history-text-\(id)"), "saved without post events")
+        XCTAssertTrue(try fixture.button("history-copy-\(id)").isEnabled, "the saved tile is copyable")
+        XCTAssertEqual(try fixture.text("history-count"), "1 of 1000 entries")
+        XCTAssertFalse(try fixture.text("history-status").contains("copied"))
+        await fixture.shutdown()
+    }
+
+    func testUC003TypingFailureSavesHistoryWithoutPasteboard() async throws {
+        let fixture = try HistoryIntegrationFixture()
+        await fixture.launch()
+        defer { fixture.cleanup() }
+        fixture.output.configure {
+            $0.canPostEvents = true
+            $0.typingSucceeds = false
+        }
+        fixture.provider.enqueue(.success("typing failed but saved"))
+        try await fixture.dictate()
+        let output = fixture.output.snapshot()
+        XCTAssertEqual(output.insertionAttempts, 1)
+        XCTAssertEqual(output.typedTexts, ["typing failed but saved"], "the real insertAtCursor attempts typing once")
+        XCTAssertEqual(output.historyTextsAtType, ["typing failed but saved"])
+        XCTAssertEqual(fixture.runtime.state.dictationStatus,
+                       "saved to history — couldn't type at the cursor; check the target app accepts text input")
+        XCTAssertNotEqual(fixture.runtime.state.dictationStatus,
+                          "saved to history — grant Accessibility/PostEvent access to insert at the cursor",
+                          "typing failure guidance is distinct from the missing-PostEvent guidance")
+        XCTAssertEqual(try fixture.readHistoryDocument().entries.map(\.text), ["typing failed but saved"])
+        XCTAssertTrue(fixture.pasteboardWrites.isEmpty, "no stale-clipboard paste or write")
+        try fixture.showHistory()
+        let id = try XCTUnwrap(fixture.runtime.state.history.entries.first).id.uuidString
+        XCTAssertEqual(try fixture.text("history-text-\(id)"), "typing failed but saved")
+        await fixture.shutdown()
+    }
+
+    func testUC007CopyWritesExactlyOneTileThenClearEmptiesFileAndState() async throws {
+        let fixture = try HistoryIntegrationFixture()
+        await fixture.launch()
+        defer { fixture.cleanup() }
+        fixture.provider.enqueue(.success("older tile text"))
+        try await fixture.dictate()
+        fixture.clock.set(date: Date(timeIntervalSince1970: 200))
+        fixture.provider.enqueue(.success("newest tile text"))
+        try await fixture.dictate()
+        XCTAssertTrue(fixture.pasteboardWrites.isEmpty)
+
+        try fixture.showHistory()
+        let entries = fixture.runtime.state.history.entries
+        XCTAssertEqual(entries.map(\.text), ["newest tile text", "older tile text"])
+        XCTAssertEqual(try fixture.renderedTileTexts(), ["newest tile text", "older tile text"])
+        let older = try XCTUnwrap(entries.last)
+        try fixture.click("history-copy-\(older.id.uuidString)")
+        XCTAssertEqual(fixture.pasteboardWrites, ["older tile text"], "exactly one sink write with that tile's text")
+        XCTAssertEqual(try fixture.text("history-status"), HistoryStatusText.copySucceeded)
+        XCTAssertEqual(fixture.runtime.state.history.entries, entries, "copy does not mutate history")
+
+        // A dictation after the copy performs zero further pasteboard writes.
+        fixture.clock.set(date: Date(timeIntervalSince1970: 300))
+        fixture.provider.enqueue(.success("after copy"))
+        try await fixture.dictate()
+        XCTAssertEqual(fixture.pasteboardWrites.count, 1)
+        XCTAssertEqual(try fixture.readHistoryDocument().entries.map(\.text), ["after copy", "newest tile text", "older tile text"])
+
+        // Copy failure is surfaced honestly through the injected sink, still exactly one attempt.
+        fixture.copySucceeds = false
+        let newest = try XCTUnwrap(fixture.runtime.state.history.entries.first)
+        try fixture.click("history-copy-\(newest.id.uuidString)")
+        XCTAssertEqual(fixture.pasteboardWrites.count, 2)
+        XCTAssertEqual(try fixture.text("history-status"), HistoryStatusText.copyFailed)
+
+        fixture.copySucceeds = true
+        try fixture.click("history-clear")
+        await fixture.runtime.finishEffects()
+        XCTAssertTrue(fixture.runtime.state.history.entries.isEmpty)
+        XCTAssertEqual(fixture.runtime.state.history.statusText, HistoryStatusText.cleared)
+        let cleared = try fixture.readHistoryDocument()
+        XCTAssertEqual(cleared.version, 1)
+        XCTAssertTrue(cleared.entries.isEmpty, "Clear writes the empty version-1 document")
+        XCTAssertFalse(try fixture.text("history-empty").isEmpty)
+        XCTAssertTrue(fixture.renderedTileTexts().isEmpty, "cleared tiles are removed from the rendered page")
+        XCTAssertTrue(try fixture.control("history-empty").isHidden == false)
+        XCTAssertFalse(try fixture.button("history-clear").isEnabled)
+        XCTAssertEqual(try fixture.text("history-count"), "0 of 1000 entries")
+        XCTAssertEqual(fixture.pasteboardWrites.count, 2, "Clear performs no pasteboard write")
+        await fixture.shutdown()
+    }
+
+    func testUC006ClearThenCompletionAppearsAfter() async throws {
+        let fixture = try HistoryIntegrationFixture()
+        await fixture.launch()
+        defer { fixture.cleanup() }
+        fixture.clock.set(date: Date(timeIntervalSince1970: 100))
+        fixture.provider.enqueue(.success("before clear"))
+        try await fixture.dictate()
+        XCTAssertEqual(try fixture.readHistoryDocument().entries.map(\.text), ["before clear"])
+
+        fixture.clock.set(date: Date(timeIntervalSince1970: 200))
+        try fixture.showHistory()
+        try fixture.click("history-clear")
+        await fixture.runtime.finishEffects()
+        XCTAssertTrue(fixture.runtime.state.history.entries.isEmpty)
+        XCTAssertEqual(fixture.runtime.state.history.statusText, HistoryStatusText.cleared)
+        XCTAssertTrue(try fixture.readHistoryDocument().entries.isEmpty)
+        XCTAssertFalse(try fixture.text("history-empty").isEmpty)
+        XCTAssertTrue(try fixture.control("history-empty").isHidden == false)
+        XCTAssertFalse(try fixture.button("history-clear").isEnabled)
+
+        // A transcription that completes after Clear is saved and appears as the newest tile.
+        fixture.clock.set(date: Date(timeIntervalSince1970: 300))
+        fixture.provider.enqueue(.success("appears after clear"))
+        try await fixture.dictate()
+        XCTAssertEqual(fixture.runtime.state.history.entries.map(\.text), ["appears after clear"])
+        XCTAssertEqual(try fixture.readHistoryDocument().entries.map(\.text), ["appears after clear"])
+        XCTAssertEqual(try fixture.text("history-count"), "1 of 1000 entries")
+        XCTAssertTrue(try fixture.button("history-clear").isEnabled)
+        XCTAssertEqual(try fixture.renderedTileTexts(), ["appears after clear"])
+        XCTAssertEqual(fixture.runtime.state.dictationStatus, "inserted at the cursor")
+        XCTAssertTrue(fixture.pasteboardWrites.isEmpty)
+        await fixture.shutdown()
+    }
+
+    func testUC008CorruptStoreBannerPreservesBytes() async throws {
+        let corrupt = Data("not a valid transcription history document".utf8)
+        let fixture = try HistoryIntegrationFixture(corruptHistory: corrupt)
+        await fixture.launch()
+        defer { fixture.cleanup() }
+        XCTAssertEqual(fixture.runtime.state.history.condition, .unreadable)
+        XCTAssertEqual(fixture.runtime.state.history.fileURL, fixture.historyURL)
+        XCTAssertEqual(try Data(contentsOf: fixture.historyURL), corrupt, "loading never rewrites the unreadable file")
+        try fixture.showHistory()
+        let banner = try fixture.text("history-unreadable")
+        XCTAssertTrue(banner.contains(fixture.historyURL.path), "the banner names the run-owned store path: \(banner)")
+        XCTAssertFalse(banner.contains(HistoryIntegrationFixture.productionDefaultPath) &&
+                       fixture.historyURL.path != HistoryIntegrationFixture.productionDefaultPath,
+                       "a run-owned path is never replaced by the production default")
+        XCTAssertFalse(try fixture.button("history-clear").isEnabled, "Clear is disabled for an unreadable store")
+        XCTAssertTrue(try fixture.control("history-count").isHidden)
+
+        fixture.provider.enqueue(.success("cannot be saved"))
+        try await fixture.dictate()
+        XCTAssertEqual(fixture.runtime.state.dictationStatus,
+                       "inserted at the cursor, but the history save failed — the history file is unreadable")
+        XCTAssertEqual(fixture.output.snapshot().typedTexts, ["cannot be saved"], "insertion is still attempted")
+        XCTAssertTrue(fixture.output.snapshot().historyTextsAtInsertion.isEmpty)
+        XCTAssertTrue(fixture.pasteboardWrites.isEmpty)
+        XCTAssertEqual(try Data(contentsOf: fixture.historyURL), corrupt, "a failed save never overwrites the file")
+        XCTAssertEqual(fixture.runtime.state.history.condition, .unreadable)
+        await fixture.shutdown()
+    }
+
+    func testUC011RelaunchLoadsPersistedHistory() async throws {
+        let first = try HistoryIntegrationFixture()
+        defer { first.cleanup() }
+        await first.launch()
+        first.clock.set(date: Date(timeIntervalSince1970: 500))
+        first.provider.enqueue(.success("first persisted"))
+        try await first.dictate()
+        first.clock.set(date: Date(timeIntervalSince1970: 600))
+        first.provider.enqueue(.success("second persisted"))
+        try await first.dictate()
+        let persisted = try first.readHistoryDocument()
+        XCTAssertEqual(persisted.entries.map(\.text), ["second persisted", "first persisted"])
+        XCTAssertTrue(first.pasteboardWrites.isEmpty)
+        await first.shutdown()
+
+        let second = try HistoryIntegrationFixture(directory: first.directory)
+        await second.launch()
+        XCTAssertEqual(second.runtime.state.selectedMainTab, .setup, "the tab defaults to Setup on every launch")
+        XCTAssertEqual(second.runtime.state.history.entries.map(\.text), ["second persisted", "first persisted"],
+                       "relaunch loads the persisted content unchanged in order")
+        XCTAssertEqual(second.runtime.state.history.entries.map(\.id), persisted.entries.map(\.id),
+                       "reload creates no duplicate entries")
+        XCTAssertEqual(second.runtime.state.history.entries.map(\.recordedAt), persisted.entries.map(\.recordedAt),
+                       "timestamps survive the round trip")
+        try second.showHistory()
+        XCTAssertEqual(try second.renderedTileTexts(), ["second persisted", "first persisted"])
+        XCTAssertEqual(try second.text("history-count"), "2 of 1000 entries")
+        XCTAssertTrue(try second.control("history-clear").isHidden == false)
+        XCTAssertTrue(try second.button("history-clear").isEnabled)
+        XCTAssertTrue(second.pasteboardWrites.isEmpty)
+        await second.shutdown()
+    }
+
+    func testUC013CombinedInsertionAndStoreFailureClaimsNeither() async throws {
+        let corrupt = Data("corrupt history for combined failure".utf8)
+        let fixture = try HistoryIntegrationFixture(corruptHistory: corrupt)
+        await fixture.launch()
+        defer { fixture.cleanup() }
+        fixture.output.configure { $0.canPostEvents = false }
+        fixture.provider.enqueue(.success("text that is neither inserted nor saved"))
+        try await fixture.dictate()
+        let status = fixture.runtime.state.dictationStatus
+        XCTAssertEqual(status, "couldn't insert (Accessibility/PostEvent access missing) and the history save failed — the history file is unreadable; check the history file and log")
+        XCTAssertFalse(try XCTUnwrap(status).contains("saved to history"), "the combined failure never claims a save")
+        XCTAssertFalse(try XCTUnwrap(status).contains("copied"), "the combined failure never claims a clipboard fallback")
+        XCTAssertTrue(try XCTUnwrap(status).contains("couldn't insert"))
+        XCTAssertTrue(try XCTUnwrap(status).contains("history save failed"))
+        XCTAssertTrue(fixture.output.snapshot().typedTexts.isEmpty)
+        XCTAssertTrue(fixture.output.snapshot().historyTextsAtInsertion.isEmpty)
+        XCTAssertTrue(fixture.pasteboardWrites.isEmpty)
+        XCTAssertEqual(try Data(contentsOf: fixture.historyURL), corrupt)
+        XCTAssertEqual(fixture.runtime.state.history.condition, .unreadable)
+        XCTAssertTrue(fixture.runtime.state.history.entries.isEmpty)
+        await fixture.shutdown()
     }
 }
 
@@ -677,7 +971,9 @@ private final class ReviewNativeFixture {
             diagnostics: { storage.actions.append("diagnostics"); return "synthetic diagnostics only" },
             outputTest: { _ in storage.actions.append("output"); return OutputTestReport(diagnosticsText: "synthetic output only", method: "fixture") },
             waitForOutputTest: { _ in storage.actions.append("wait-output") },
-            openPrivacySettings: { storage.actions.append("privacy") }, now: { Self.instant })
+            openPrivacySettings: { storage.actions.append("privacy") }, now: { Self.instant },
+            historyStore: storage.historyStore,
+            copyTextToPasteboard: { [storage] text in storage.pasteboardWrites.append(text); return true })
         return EchoAppDelegate(runtime: MainPageRuntime(dependencies: dependencies), windowController: EchoWindowController(),
             recordingHUD: RecordingHudController(show: { _ in }, hide: { _ in }),
             application: EchoApplicationIO(showMainWindow: { [self] _ in shown += 1 }, registerServices: { [self] _ in registrations += 1 }, replyToTermination: { [self] reply in
@@ -688,6 +984,7 @@ private final class ReviewNativeFixture {
 
     func makeController(_ config: AppConfig, _ generation: UUID, _ update: @escaping @Sendable (DictationUpdate) -> Void, _ auth: VertexTokenProvider) -> DictationController {
         let audio = storage.audio, base = audio.dependencies, http = http, directory = storage.directory, onRemoved = onRemoved
+        let historyStore = storage.historyStore
         let currentFile = OSAllocatedUnfairLock<URL?>(initialState: nil)
         let transcribe: @Sendable (URL) async -> Result<String, TranscriptionError>
         if config.provider == .openai {
@@ -711,9 +1008,8 @@ private final class ReviewNativeFixture {
             audio.configure { $0.transcribedFiles.append(url); $0.ledger.append("transcribe") }
             return await transcribe(url)
         }, outputText: { text in
-            let result = base.outputText(text)
-            return TextPaster.pasteAtCursor(text, dependencies: .init(canPostEvents: { result.method != .clipboardOnly }, copy: { _ in result.copiedToClipboard }, type: { _ in result.method == .unicode }, commandV: { result.method == .commandV }, context: { "synthetic-m3-output" }))
-        }, now: base.now, byteCount: { url in
+            base.outputText(text)
+        }, recordTranscript: DictationDependencies.recordSeam(historyStore: historyStore), now: base.now, byteCount: { url in
             guard let url else { return 0 }
             return (try? Data(contentsOf: url))?.count ?? 0
         }, removeFile: { url in
@@ -900,5 +1196,322 @@ private final class ReviewLoginIO {
                 self.legacyStatus = self.launchDisabled == true ? .notRegistered : .enabled
                 return .success(LoginProcessReply(exitCode: 0, standardOutput: "", standardError: ""))
             }))
+    }
+}
+
+// MARK: - T-007 reviewer-owned integration fixture
+
+private struct HistoryDocumentFixture: Decodable {
+    let version: Int
+    let entries: [TranscriptionHistoryEntry]
+}
+
+private final class HistoryProviderSpy: @unchecked Sendable {
+    private let lock = NSLock()
+    private var queue: [Result<String, TranscriptionError>] = []
+
+    func enqueue(_ result: Result<String, TranscriptionError>) {
+        lock.lock()
+        queue.append(result)
+        lock.unlock()
+    }
+
+    func next() -> Result<String, TranscriptionError> {
+        lock.lock()
+        defer { lock.unlock() }
+        guard !queue.isEmpty else { return .failure(.transportUnavailable) }
+        return queue.removeFirst()
+    }
+}
+
+private final class HistoryTestClock: @unchecked Sendable {
+    private let lock = NSLock()
+    private var monotonicValue: TimeInterval = 10
+    private var dateValue = Date(timeIntervalSince1970: 100)
+
+    var monotonic: TimeInterval {
+        lock.lock()
+        defer { lock.unlock() }
+        return monotonicValue
+    }
+
+    var now: Date {
+        lock.lock()
+        defer { lock.unlock() }
+        return dateValue
+    }
+
+    func set(monotonic value: TimeInterval) {
+        lock.lock()
+        monotonicValue = value
+        lock.unlock()
+    }
+
+    func set(date value: Date) {
+        lock.lock()
+        dateValue = value
+        lock.unlock()
+    }
+}
+
+/// Real `TextPaster.insertAtCursor` dependency injector. It records what the shared history file
+/// contained at the moment insertion was attempted/typed, so "append committed before status"
+/// is proven without inspecting private controller state.
+private final class HistoryOutputSpy: @unchecked Sendable {
+    struct State {
+        var canPostEvents = true
+        var typingSucceeds = true
+        var typedTexts: [String] = []
+        var insertionAttempts = 0
+        var historyTextsAtInsertion: [String] = []
+        var historyTextsAtType: [String] = []
+        var historyFileURL: URL?
+    }
+
+    private let lock = NSLock()
+    private var state = State()
+
+    func configure(_ change: (inout State) -> Void) {
+        lock.lock()
+        change(&state)
+        lock.unlock()
+    }
+
+    func snapshot() -> State {
+        lock.lock()
+        defer { lock.unlock() }
+        return state
+    }
+
+    func dependencies() -> TextPaster.Dependencies {
+        TextPaster.Dependencies(
+            canPostEvents: { self.snapshot().canPostEvents },
+            type: { text in
+                var succeeded = true
+                self.configure { state in
+                    state.typedTexts.append(text)
+                    state.historyTextsAtType = Self.historyTexts(at: state.historyFileURL)
+                    succeeded = state.typingSucceeds
+                }
+                return succeeded
+            },
+            context: {
+                self.configure { state in
+                    state.insertionAttempts += 1
+                    state.historyTextsAtInsertion = Self.historyTexts(at: state.historyFileURL)
+                }
+                return "fixture frontmost=com.example.target"
+            }
+        )
+    }
+
+    private static func historyTexts(at url: URL?) -> [String] {
+        guard let url,
+              let data = try? Data(contentsOf: url),
+              let document = try? JSONDecoder().decode(HistoryDocumentFixture.self, from: data) else { return [] }
+        return document.entries.map(\.text)
+    }
+}
+
+@MainActor
+private final class HistoryIntegrationFixture {
+    static var productionDefaultPath: String { TranscriptionHistoryStore.defaultFileURL.path }
+
+    let directory: URL
+    let configURL: URL
+    let historyURL: URL
+    let historyStore: TranscriptionHistoryStore
+    let output = HistoryOutputSpy()
+    let clock = HistoryTestClock()
+    let provider = HistoryProviderSpy()
+    let login = MainPageLoginFixture()
+    let windowController: EchoWindowController
+    var permissions = MainPagePermissions(microphone: .granted, accessibility: true, postEvents: true, listenEvents: true)
+    var pasteboardWrites: [String] = []
+    var copySucceeds = true
+    var monitors: [MainPageMonitorFixture] = []
+    var shown = 0
+    var registrations = 0
+    private(set) var runtime: MainPageRuntime!
+    private(set) var delegate: EchoAppDelegate!
+
+    init(directory: URL? = nil, corruptHistory: Data? = nil) throws {
+        let ownedDirectory = try directory ?? TestPaths.makeDirectory()
+        self.directory = ownedDirectory
+        configURL = ownedDirectory.appendingPathComponent("config.json")
+        historyURL = TranscriptionHistoryStore.url(alongside: configURL)
+        historyStore = TranscriptionHistoryStore(fileURL: historyURL)
+        _ = NSApplication.shared
+        windowController = EchoWindowController()
+        XCTAssertTrue(AppConfig.write(
+            PersistedConfig(provider: TranscriptionProvider.openai.rawValue, apiKey: "fixture-key", model: "fixture-model"),
+            to: configURL))
+        if let corruptHistory {
+            try corruptHistory.write(to: historyURL)
+        }
+        output.configure { $0.historyFileURL = self.historyURL }
+    }
+
+    func launch() async {
+        let application = EchoApplicationIO(
+            showMainWindow: { [weak self] _ in self?.shown += 1 },
+            registerServices: { [weak self] _ in self?.registrations += 1 },
+            replyToTermination: { _ in })
+        runtime = makeRuntime()
+        delegate = EchoAppDelegate(runtime: runtime, windowController: windowController,
+            recordingHUD: RecordingHudController(show: { _ in }, hide: { _ in }), application: application)
+        delegate.applicationDidFinishLaunching(Notification(
+            name: NSApplication.didFinishLaunchingNotification, object: NSApplication.shared))
+        await delegate.launchTask?.value
+        await runtime.finishEffects()
+        XCTAssertEqual(shown, 1, "the retained window is presented once")
+    }
+
+    func makeRuntime() -> MainPageRuntime {
+        let store = historyStore
+        let output = output
+        let clock = clock
+        let provider = provider
+        let directory = directory
+        return MainPageRuntime(dependencies: MainPageDependencies(
+            prepareConfiguration: { [self] in SetupDraft(config: AppConfig.loadForDisplay(from: configURL) ?? AppConfig()) },
+            readSaved: { [self] in AppConfig.loadForDisplay(from: configURL) },
+            saveDraft: { [self] draft in AppConfig.save(draft: draft, to: configURL) },
+            saveProvider: { [self] provider in
+                guard AppConfig.save(provider: provider, to: configURL),
+                      let saved = AppConfig.loadForDisplay(from: configURL) else { return .failure(.writeFailed) }
+                return .success(saved)
+            },
+            authContext: { nil },
+            validateConnection: { _ in .failure(.invalidConfiguration) },
+            loadConnectionReceipt: { _ in nil },
+            saveConnectionReceipt: { _, _ in },
+            permissions: { [self] in permissions },
+            requestPermission: { _ in nil },
+            makeMonitor: { [self] down, up in
+                let monitor = MainPageMonitorFixture(down: down, up: up)
+                monitors.append(monitor)
+                return monitor
+            },
+            makeController: { config, generation, update in
+                let dependencies = DictationDependencies(
+                    startRecording: { true },
+                    stopRecording: {
+                        let url = directory.appendingPathComponent("synthetic-audio-\(UUID().uuidString).m4a")
+                        FileManager.default.createFile(atPath: url.path, contents: Data("synthetic-history-audio".utf8))
+                        return url
+                    },
+                    transcribe: { _ in provider.next() },
+                    outputText: { text in TextPaster.insertAtCursor(text, dependencies: output.dependencies()) },
+                    recordTranscript: DictationDependencies.recordSeam(historyStore: store),
+                    now: { clock.now },
+                    byteCount: { url in
+                        guard let url else { return 0 }
+                        return (try? Data(contentsOf: url))?.count ?? 0
+                    },
+                    removeFile: { url in
+                        precondition(url.resolvingSymlinksInPath().deletingLastPathComponent() == directory.resolvingSymlinksInPath())
+                        try? FileManager.default.removeItem(at: url)
+                    },
+                    averagePower: { nil },
+                    meterTicks: { AsyncStream { $0.finish() } },
+                    monotonicTime: { clock.monotonic }
+                )
+                return DictationController(dependencies: dependencies,
+                    providerLabel: config.provider.displayName, controllerGeneration: generation,
+                    engineLabel: config.engineLabel, onUpdate: update, onStatus: { _ in })
+            },
+            loadLoginPreference: { .success(Optional<Bool>.none) },
+            persistLoginPreference: { _ in .success(()) },
+            login: login,
+            diagnostics: { "fixture diagnostics" },
+            outputTest: { _ in OutputTestReport(diagnosticsText: "fixture output", method: "fixture") },
+            waitForOutputTest: { _ in },
+            openPrivacySettings: {},
+            now: { clock.now },
+            historyStore: store,
+            copyTextToPasteboard: { [weak self] text in
+                guard let self else { return false }
+                pasteboardWrites.append(text)
+                return copySucceeds
+            }
+        ))
+    }
+
+    func dictate() async throws {
+        let monitor = try XCTUnwrap(monitors.last, "a monitor must exist before dictating")
+        let previous = runtime.state.dictation.latest?.sequence ?? 0
+        clock.set(monotonic: 10)
+        monitor.down()
+        await waitForState(runtime) { $0.dictation.recording != nil }
+        clock.set(monotonic: 11)
+        monitor.up()
+        await runtime.finishKeyEvents()
+        await waitForState(runtime) { state in
+            (state.dictation.latest?.sequence ?? 0) > previous && state.dictation.latest?.phase == .idle
+        }
+    }
+
+    func showHistory() throws {
+        let selector: NSSegmentedControl = try control("main-tab-selector")
+        XCTAssertEqual(selector.segmentCount, 2)
+        selector.selectedSegment = 1
+        XCTAssertTrue(selector.sendAction(selector.action, to: selector.target))
+        XCTAssertEqual(runtime.state.selectedMainTab, .history)
+    }
+
+    func showSetup() throws {
+        let selector: NSSegmentedControl = try control("main-tab-selector")
+        selector.selectedSegment = 0
+        XCTAssertTrue(selector.sendAction(selector.action, to: selector.target))
+        XCTAssertEqual(runtime.state.selectedMainTab, .setup)
+    }
+
+    func readHistoryDocument() throws -> HistoryDocumentFixture {
+        try JSONDecoder().decode(HistoryDocumentFixture.self, from: Data(contentsOf: historyURL))
+    }
+
+    func renderedTileTexts() -> [String] {
+        views(windowController.window?.contentView).compactMap { view in
+            guard let id = view.identifier?.rawValue, id.hasPrefix("history-text-"),
+                  let field = view as? NSTextField else { return nil }
+            return field.stringValue
+        }
+    }
+
+    func views(_ view: NSView?) -> [NSView] {
+        guard let view else { return [] }
+        return [view] + view.subviews.flatMap { views($0) }
+    }
+
+    func control<T: NSView>(_ id: String) throws -> T {
+        try XCTUnwrap(views(windowController.window?.contentView).first { $0.identifier?.rawValue == id } as? T, id)
+    }
+
+    func button(_ id: String) throws -> NSButton {
+        try control(id)
+    }
+
+    func text(_ id: String) throws -> String {
+        let field: NSTextField = try control(id)
+        return field.stringValue
+    }
+
+    func click(_ id: String) throws {
+        let button = try button(id)
+        XCTAssertTrue(button.isEnabled, id)
+        button.performClick(nil)
+    }
+
+    func shutdown() async {
+        await runtime.shutdown()
+        await runtime.finishEffects()
+        let remaining = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
+        XCTAssertFalse(remaining.contains { $0.pathExtension == "m4a" }, "owned audio is cleaned up")
+    }
+
+    func cleanup() {
+        XCTAssertTrue(directory.standardizedFileURL.pathComponents.starts(with: TestPaths.root.standardizedFileURL.pathComponents))
+        XCTAssertNoThrow(try FileManager.default.removeItem(at: directory))
     }
 }

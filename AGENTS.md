@@ -16,13 +16,14 @@
   - [ProviderConnection.swift](<Sources/superwhisper/ProviderConnection.swift>) — non-generating HTTP probes and sanitized typed results
   - [LaunchAtLogin.swift](<Sources/superwhisper/LaunchAtLogin.swift>) — desired/observed login policy, installed-app and verified legacy adapters
   - [DictationController.swift](<Sources/superwhisper/DictationController.swift>) — serialized recorder/meter, sequenced actor feedback, text output and retirement
+  - [TranscriptionHistory.swift](<Sources/superwhisper/TranscriptionHistory.swift>) — versioned history document, 1000-entry actor store, transient projection/status text
   - `HotkeyMonitor.swift` — event tap + global monitor + poll backends
   - `Transcriber.swift` — `AppConfig`/`PersistedConfig`, `OpenAITranscriber`, `TranscriberFactory` (provider dispatch)
   - `GeminiTranscriber.swift` — `VertexGeminiTranscriber` (Gemini on Vertex AI)
   - `VertexAuth.swift` — `VertexTokenProvider` (ADC OAuth token minting + cache)
   - `ShellEnvSeed.swift` — first-run config seeding from shell profiles
   - `Logging.swift`
-  - [EchoWindowController.swift](<Sources/superwhisper/UI/EchoWindowController.swift>) — persistent setup cards/controls; [RecordingHudController.swift](<Sources/superwhisper/UI/RecordingHudController.swift>) — read-only nonactivating recording HUD
+  - [EchoWindowController.swift](<Sources/superwhisper/UI/EchoWindowController.swift>) — persistent setup cards plus the Setup/History tab shell; [HistoryPageView.swift](<Sources/superwhisper/UI/HistoryPageView.swift>) — newest-first history tiles, per-tile Copy, Clear and the unreadable banner; [RecordingHudController.swift](<Sources/superwhisper/UI/RecordingHudController.swift>) — read-only nonactivating recording HUD
   - [EchoMainMenu.swift](<Sources/superwhisper/UI/EchoMainMenu.swift>) — app/Edit responder actions; existing speech Service/backend is separate from INT-009 UI
 - Installer script: `scripts/install_app.sh`; release packaging: `scripts/package_release.sh` (`dist/Echo-<version>.dmg`).
 - Runtime config path: `~/Library/Application Support/Echo/config.json`.
@@ -148,8 +149,10 @@
 - Keep window/controller wiring explicit in app delegate setup; the runtime owns production effects.
 - Use selector-based actions and typed closures; rendering itself must not perform I/O.
 - Use structured recording generation/session/sequence and outcomes, never parse status strings to drive the HUD.
-- Setup completion is separate from legacy polling/clipboard runtime eligibility and never requires a provider Test: readiness tracks saved settings + OS permissions, the last successful Test receipt persists (`connection-receipt.json`, fingerprinted against saved settings/ADC) and permissions are re-read on app activation. Ready guidance has no action; close is not Quit; recording feedback never activates the setup window.
+- Setup completion is separate from runtime eligibility and never requires a provider Test: readiness tracks saved settings + OS permissions, the last successful Test receipt persists (`connection-receipt.json`, fingerprinted against saved settings/ADC) and permissions are re-read on app activation. Ready guidance has no action; close is not Quit; recording feedback never activates the setup window.
 - Keep desired login preference separate from observed OS state; refresh does not silently reconcile.
+- Clipboard convention: dictation never reads or writes the pasteboard and has no `Cmd+V` fallback. The only Echo-initiated pasteboard write in the dictation/history feature is the explicit per-tile History **Copy** action; the standard Edit-menu text-field responder actions (`EchoMainMenu` Copy/Cut/Paste/Select All/Undo/Redo) are preserved, user-initiated only, and never invoked programmatically by dictation, history, output or diagnostic code.
+- History privacy and persistence: never log transcript text — log ids, character counts, entry counts, typed methods/reasons and the history file path only. History is always on and persists at `~/Library/Application Support/Echo/transcription-history.json`, newest-first, capped at 1000 entries (oldest dropped FIFO); an unreadable file is never overwritten, truncated or deleted.
 
 ### Testing Guidelines
 - Add tests under `Tests/EchoTests`.
@@ -158,7 +161,7 @@
 - Native controls/layout may be constructed offscreen; inject presentation and Service-registration spies. Never call real login/TCC/microphone/clipboard/provider operations from tests.
 - Keep test logs/temp files under the chosen root via `OfflineTestCase`/`TestPaths`; no user config, ADC or shell profiles.
 - In iteration loops, run single tests via `swift test --filter` and verify a nonzero executed count.
-- Cover at least: key hold timing, missing config, transcription empty result, output fallback, stale receipts/feedback, native Quit admission and owned-audio cleanup.
+- Cover at least: key hold timing, missing config, transcription empty result, insertion-unavailable output (saved to History, no clipboard), stale receipts/feedback, native Quit admission and owned-audio cleanup.
 - Offline native flags/fixtures do not establish global focus, TCC, next-login or live-provider success; disclose unrun manual checks.
 
 ### Git / Patch Hygiene

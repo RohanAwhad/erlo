@@ -2,8 +2,6 @@ import AppKit
 import AVFoundation
 import Foundation
 
-private let vKeyCode: CGKeyCode = 9
-
 final class AudioRecorder: @unchecked Sendable {
     private var recorder: AVAudioRecorder?
     private var outputURL: URL?
@@ -56,31 +54,36 @@ final class AudioRecorder: @unchecked Sendable {
     }
 }
 
-enum TextPaster {
-    enum OutputMethod: String, Sendable, Equatable {
-        case unicode
-        case commandV = "cmdv_fallback"
-        case clipboardOnly = "clipboard_only"
-    }
+/// Why cursor insertion was unavailable. Raw values are the stable diagnostic vocabulary.
+enum TextInsertionFailure: String, Equatable, Sendable {
+    case postEventAccessMissing = "post_event_access_missing"
+    case typingFailed = "typing_failed"
+}
 
-    struct OutputResult: Sendable {
-        let method: OutputMethod
-        let copiedToClipboard: Bool
+enum TextPaster {
+    enum OutputResult: Equatable, Sendable {
+        case inserted
+        case notInserted(TextInsertionFailure)
+
+        var logValue: String {
+            switch self {
+            case .inserted:
+                return "inserted"
+            case let .notInserted(reason):
+                return "insertion_unavailable:\(reason.rawValue)"
+            }
+        }
     }
 
     struct Dependencies {
         let canPostEvents: () -> Bool
-        let copy: (String) -> Bool
         let type: (String) -> Bool
-        let commandV: () -> Bool
         let context: () -> String
 
         static func live(canPostEvents: (() -> Bool)? = nil) -> Dependencies {
             Dependencies(
                 canPostEvents: canPostEvents ?? { CGPreflightPostEventAccess() },
-                copy: TextPaster.copyToClipboard,
                 type: TextPaster.typeAtCursor,
-                commandV: TextPaster.pasteWithCommandV,
                 context: {
                     let bundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "unknown"
                     return "frontmost=\(bundleID) access ax=\(AXIsProcessTrusted()) listen=\(CGPreflightListenEventAccess())"
@@ -89,44 +92,33 @@ enum TextPaster {
         }
     }
 
-    static func pasteAtCursor(_ text: String) -> OutputResult {
-        pasteAtCursor(text, dependencies: .live())
+    static func insertAtCursor(_ text: String) -> OutputResult {
+        insertAtCursor(text, dependencies: .live())
     }
 
-    static func pasteAtCursor(_ text: String, canPostEvents: Bool) -> OutputResult {
-        pasteAtCursor(text, dependencies: .live(canPostEvents: { canPostEvents }))
+    static func insertAtCursor(_ text: String, canPostEvents: Bool) -> OutputResult {
+        insertAtCursor(text, dependencies: .live(canPostEvents: { canPostEvents }))
     }
 
-    static func pasteAtCursor(_ text: String, dependencies: Dependencies) -> OutputResult {
+    /// Types at the cursor through PostEvent only. It never reads or writes the pasteboard and
+    /// never sends Cmd+V: there is no clipboard dependency to call.
+    static func insertAtCursor(_ text: String, dependencies: Dependencies) -> OutputResult {
         let canPostEvents = dependencies.canPostEvents()
-        EchoLogger.log("text_output \(dependencies.context()) post=\(canPostEvents)")
-
-        let copiedToClipboard = dependencies.copy(text)
-        EchoLogger.log("text_output clipboard=\(copiedToClipboard)")
-
-        guard canPostEvents else {
-            EchoLogger.log("text_output method=clipboard_only reason=post_event_access_missing")
-            return OutputResult(method: .clipboardOnly, copiedToClipboard: copiedToClipboard)
+        let context = dependencies.context()
+        let result: OutputResult
+        if canPostEvents {
+            result = dependencies.type(text) ? .inserted : .notInserted(.typingFailed)
+        } else {
+            result = .notInserted(.postEventAccessMissing)
         }
-
-        if dependencies.type(text) {
-            EchoLogger.log("text_output method=unicode")
-            return OutputResult(method: .unicode, copiedToClipboard: copiedToClipboard)
-        }
-
-        if dependencies.commandV() {
-            EchoLogger.log("text_output method=cmdv_fallback")
-            return OutputResult(method: .commandV, copiedToClipboard: copiedToClipboard)
-        }
-
-        EchoLogger.log("text_output method=clipboard_only")
-        return OutputResult(method: .clipboardOnly, copiedToClipboard: copiedToClipboard)
+        EchoLogger.log("text_output \(context) post=\(canPostEvents) method=\(result.logValue)"
+            + Self.reasonSuffix(for: result))
+        return result
     }
 
-    private static func copyToClipboard(_ text: String) -> Bool {
-        let pasteboard = NSPasteboard.general
-        pasteboard.clearContents()
-        return pasteboard.setString(text, forType: .string)
+    private static func reasonSuffix(for result: OutputResult) -> String {
+        guard case let .notInserted(reason) = result else { return "" }
+        return " reason=\(reason.rawValue)"
     }
 
     private static func typeAtCursor(_ text: String) -> Bool {
@@ -164,24 +156,6 @@ enum TextPaster {
 
         return true
     }
-
-    private static func pasteWithCommandV() -> Bool {
-        usleep(30_000)
-
-        guard let source = CGEventSource(stateID: .hidSystemState) else {
-            return false
-        }
-
-        let keyDown = CGEvent(keyboardEventSource: source, virtualKey: vKeyCode, keyDown: true)
-        keyDown?.flags = .maskCommand
-        keyDown?.post(tap: .cghidEventTap)
-
-        let keyUp = CGEvent(keyboardEventSource: source, virtualKey: vKeyCode, keyDown: false)
-        keyUp?.flags = .maskCommand
-        keyUp?.post(tap: .cghidEventTap)
-
-        return true
-    }
 }
 
 enum DictationOutcome: Equatable, Sendable {
@@ -190,7 +164,7 @@ enum DictationOutcome: Equatable, Sendable {
     case missingAudio
     case emptyTranscript
     case transcriptionFailed(String)
-    case output(method: TextPaster.OutputMethod, copiedToClipboard: Bool)
+    case output(insertion: TextPaster.OutputResult, history: HistoryRecordOutcome)
     case cancelled
 }
 
@@ -232,6 +206,9 @@ struct DictationDependencies: Sendable {
     let stopRecording: @Sendable () -> URL?
     let transcribe: @Sendable (URL) async -> Result<String, TranscriptionError>
     let outputText: @Sendable (String) -> TextPaster.OutputResult
+    /// Saves a live, non-empty, trimmed transcript before insertion is attempted. Non-optional:
+    /// production composition cannot silently skip history.
+    let recordTranscript: @Sendable (String, Date) async -> Result<TranscriptionHistoryEntry, HistoryStoreFailure>
     let now: @Sendable () -> Date
     let byteCount: @Sendable (URL?) -> Int
     let removeFile: @Sendable (URL) -> Void
@@ -244,6 +221,7 @@ struct DictationDependencies: Sendable {
         stopRecording: @escaping @Sendable () -> URL?,
         transcribe: @escaping @Sendable (URL) async -> Result<String, TranscriptionError>,
         outputText: @escaping @Sendable (String) -> TextPaster.OutputResult,
+        recordTranscript: @escaping @Sendable (String, Date) async -> Result<TranscriptionHistoryEntry, HistoryStoreFailure>,
         now: @escaping @Sendable () -> Date,
         byteCount: @escaping @Sendable (URL?) -> Int,
         removeFile: @escaping @Sendable (URL) -> Void,
@@ -255,6 +233,7 @@ struct DictationDependencies: Sendable {
         self.stopRecording = stopRecording
         self.transcribe = transcribe
         self.outputText = outputText
+        self.recordTranscript = recordTranscript
         self.now = now
         self.byteCount = byteCount
         self.removeFile = removeFile
@@ -263,8 +242,25 @@ struct DictationDependencies: Sendable {
         self.monotonicTime = monotonicTime
     }
 
+    /// The single production save closure. It trims and refuses empty text before the store is
+    /// called (the fixed failure enum has no empty-text case; the controller never offers empty
+    /// text), then appends with the injected clock date.
+    static func recordSeam(historyStore: TranscriptionHistoryStore)
+        -> @Sendable (String, Date) async -> Result<TranscriptionHistoryEntry, HistoryStoreFailure> {
+        { text, date in
+            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty else {
+                EchoLogger.log("history_record_rejected reason=empty_text")
+                return .failure(.writeFailed)
+            }
+            return await historyStore.append(text: trimmed, recordedAt: date)
+        }
+    }
+
+    /// Production factory: the history store is required (there is no store-less overload).
     static func live(
-        transcribe: @escaping @Sendable (URL) async -> Result<String, TranscriptionError>
+        transcribe: @escaping @Sendable (URL) async -> Result<String, TranscriptionError>,
+        historyStore: TranscriptionHistoryStore
     ) -> DictationDependencies {
         let recorder = AudioRecorder()
         return DictationDependencies(
@@ -276,8 +272,9 @@ struct DictationDependencies: Sendable {
             },
             transcribe: transcribe,
             outputText: { text in
-                TextPaster.pasteAtCursor(text)
+                TextPaster.insertAtCursor(text)
             },
+            recordTranscript: recordSeam(historyStore: historyStore),
             now: {
                 Date()
             },
@@ -322,13 +319,14 @@ actor DictationController {
 
     init(
         transcribe: @escaping @Sendable (URL) async -> Result<String, TranscriptionError>,
+        historyStore: TranscriptionHistoryStore,
         providerLabel: String = "",
         controllerGeneration: UUID = UUID(),
         engineLabel: String? = nil,
         onUpdate: (@Sendable (DictationUpdate) -> Void)? = nil,
         onStatus: @escaping @Sendable (String) -> Void
     ) {
-        dependencies = .live(transcribe: transcribe)
+        dependencies = .live(transcribe: transcribe, historyStore: historyStore)
         self.providerLabel = providerLabel
         self.controllerGeneration = controllerGeneration
         self.engineLabel = engineLabel ?? providerLabel
@@ -436,15 +434,12 @@ actor DictationController {
                     onStatus("Status: no transcription returned")
                     outcome = .emptyTranscript
                 } else {
-                    let output = dependencies.outputText(text)
-                    outcome = .output(method: output.method, copiedToClipboard: output.copiedToClipboard)
-                    if !output.copiedToClipboard {
-                        onStatus("Status: output via \(output.method.rawValue); clipboard write failed")
-                    } else if output.method == .clipboardOnly {
-                        onStatus("Status: copied to clipboard - grant Accessibility to type automatically")
-                    } else {
-                        onStatus("Status: transcription copied; output via \(output.method.rawValue)")
-                    }
+                    // Save before insertion (R-003); a failed save never aborts insertion.
+                    let history = await recordHistory(text)
+                    guard !isRetired, !Task.isCancelled, sessionID == transcribingSession else { return }
+                    let insertion = dependencies.outputText(text)
+                    outcome = .output(insertion: insertion, history: history)
+                    onStatus("Status: \(DictationStatusText.output(insertion: insertion, history: history))")
                 }
             case let .failure(error):
                 let prefix = providerLabel.isEmpty ? "" : "\(providerLabel) "
@@ -478,6 +473,15 @@ actor DictationController {
 
     private func currentTime() -> TimeInterval {
         dependencies.monotonicTime?() ?? dependencies.now().timeIntervalSinceReferenceDate
+    }
+
+    private func recordHistory(_ text: String) async -> HistoryRecordOutcome {
+        switch await dependencies.recordTranscript(text, dependencies.now()) {
+        case let .success(entry):
+            return .saved(entry)
+        case let .failure(failure):
+            return .failed(failure)
+        }
     }
 
     private func updateElapsed() {

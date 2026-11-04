@@ -12,6 +12,30 @@ struct MainPagePermissions {
 
 enum MainPagePermissionRequest { case microphone, accessibility, inputMonitoring }
 
+/// Pure output-diagnostic report builder (T-008). Insertion cannot be self-verified without a
+/// clipboard or accessibility read, so the report asks the user to verify the token visually.
+enum OutputTestReportBuilder {
+    static func make(token: String, frontmost: String, permissions: MainPagePermissions,
+                     result: TextPaster.OutputResult) -> OutputTestReport {
+        var lines = ["OUTPUT TEST token=\(token)", "INFO frontmost=\(frontmost)",
+            "INFO ax_trusted=\(permissions.accessibility)", "INFO post_event_access=\(permissions.postEvents)",
+            "INFO listen_event_access=\(permissions.listenEvents)", "INFO method=\(result.logValue)"]
+        switch result {
+        case .inserted:
+            break
+        case let .notInserted(reason):
+            switch reason {
+            case .postEventAccessMissing:
+                lines.append("TIP grant Echo Accessibility/PostEvent access, then rerun the output test")
+            case .typingFailed:
+                lines.append("TIP posting keystrokes was blocked for the target app")
+            }
+        }
+        lines.append("TIP verify the token appeared at the cursor in the target app")
+        return OutputTestReport(diagnosticsText: lines.joined(separator: "\n"), method: result.logValue)
+    }
+}
+
 /// These are the production composition boundaries, also supplied explicitly by offline drivers.
 @MainActor
 struct MainPageDependencies {
@@ -35,6 +59,8 @@ struct MainPageDependencies {
     let waitForOutputTest: (TimeInterval) async -> Void
     let openPrivacySettings: () -> Void
     let now: () -> Date
+    let historyStore: TranscriptionHistoryStore
+    let copyTextToPasteboard: (String) -> Bool
 }
 
 /// The app delegate uses this same store/effect runner; tests replace I/O, never its behavior.
@@ -70,6 +96,9 @@ final class MainPageRuntime {
     func start() async {
         guard !didStart, !isShutdown else { return }
         didStart = true
+        // Load before the first render and before refresh()/monitor creation so no
+        // dictation can race an unloaded store. Loading never creates or rewrites a file.
+        send(.historyLoaded(await dependencies.historyStore.load()))
         let draft = dependencies.prepareConfiguration()
         await observeSavedSettings()
         send(.setupDraftEdited(draft))
@@ -316,6 +345,27 @@ final class MainPageRuntime {
                     self.send(.outputTestCompleted(self.dependencies.outputTest(token)))
                 }
             case let .speakSelection(text): onSpeak?(text)
+            case .clearHistory:
+                schedule { [weak self] in
+                    guard let self else { return }
+                    let result = await self.dependencies.historyStore.clearAll()
+                    // Sample the ordering marker after the store committed: a saved
+                    // dictation terminal with an earlier save time is pre-clear even
+                    // when its main-actor delivery lands after this event.
+                    self.send(.historyCleared(result, completedAt: self.dependencies.now()))
+                }
+            case let .copyHistoryText(requestedEntry):
+                // Resolve the requested entry by id from current state before writing (M1R2-003):
+                // the sink gets exactly that tile's text, one call per request. Duplicate-text
+                // entries are distinct (§4.4/SD-006), so id is authoritative; a text match would
+                // resolve a different entry. If the entry is no longer projected, write nothing
+                // and still complete the request so the status is never silent.
+                if let entry = state.history.entries.first(where: { $0.id == requestedEntry.id }) {
+                    let copied = dependencies.copyTextToPasteboard(entry.text)
+                    send(.historyCopyCompleted(entry, copied))
+                } else {
+                    send(.historyCopyCompleted(nil, false))
+                }
             }
         }
     }
@@ -411,6 +461,9 @@ extension MainPageDependencies {
     static func live() -> MainPageDependencies {
         let configURL = AppConfig.configFileURL
         let auth = VertexTokenProvider()
+        // Exactly one production store instance, shared by the runtime and (in the
+        // output milestone) the controller's save seam.
+        let historyStore = TranscriptionHistoryStore(fileURL: TranscriptionHistoryStore.defaultFileURL)
         return MainPageDependencies(
             prepareConfiguration: {
                 ShellEnvSeed.seedIfConfigMissing()
@@ -446,7 +499,9 @@ extension MainPageDependencies {
                     onKeyUp: { MainActor.assumeIsolated { up() } })
             },
             makeController: { config, generation, update in
+                // The same store instance backs the controller's required save seam.
                 DictationController(transcribe: TranscriberFactory.makeTranscribe(config: config),
+                    historyStore: historyStore,
                     providerLabel: config.provider.displayName, controllerGeneration: generation,
                     engineLabel: config.engineLabel, onUpdate: update,
                     onStatus: { EchoLogger.log("dictation_status \($0)") })
@@ -462,7 +517,13 @@ extension MainPageDependencies {
             outputTest: liveOutputTest,
             waitForOutputTest: { seconds in try? await Task.sleep(for: .seconds(seconds)) },
             openPrivacySettings: { NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/System Settings.app")) },
-            now: { Date() }
+            now: { Date() },
+            historyStore: historyStore,
+            copyTextToPasteboard: { text in
+                let pasteboard = NSPasteboard.general
+                pasteboard.clearContents()
+                return pasteboard.setString(text, forType: .string)
+            }
         )
     }
 
@@ -515,13 +576,9 @@ extension MainPageDependencies {
         let frontmost = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "unknown"
         let snapshot = livePermissions()
         EchoLogger.log("output_test begin token=\(token) frontmost=\(frontmost) ax=\(snapshot.accessibility) post=\(snapshot.postEvents) listen=\(snapshot.listenEvents)")
-        let result = TextPaster.pasteAtCursor(token)
-        let matches = NSPasteboard.general.string(forType: .string) == token
-        let lines = ["OUTPUT TEST token=\(token)", "INFO frontmost=\(frontmost)",
-            "INFO ax_trusted=\(snapshot.accessibility)", "INFO post_event_access=\(snapshot.postEvents)",
-            "INFO listen_event_access=\(snapshot.listenEvents)", "INFO method=\(result.method.rawValue)",
-            "INFO clipboard_matches=\(matches)", "TIP if token did not appear at cursor, posting keystrokes is blocked for target app"]
-        return OutputTestReport(diagnosticsText: lines.joined(separator: "\n"), method: result.method.rawValue)
+        // Types the token through the no-clipboard path; the report reads no pasteboard.
+        return OutputTestReportBuilder.make(token: token, frontmost: frontmost,
+            permissions: snapshot, result: TextPaster.insertAtCursor(token))
     }
 
     private static func liveDiagnostics() -> String {

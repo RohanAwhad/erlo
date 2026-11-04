@@ -27,6 +27,7 @@ final class MainPageRuntimeTests: OfflineTestCase {
         await consumer.value
         XCTAssertEqual(audio.snapshot().removedFiles, [audio.snapshot().audioURL], "cleanup always precedes cancellation guard")
         XCTAssertTrue(audio.snapshot().outputTexts.isEmpty)
+        XCTAssertTrue(audio.snapshot().recordedTexts.isEmpty, "a cancelled transcript never records history")
         let retirement = Task { await controller.shutdown() }
         retirement.cancel()
         await retirement.value
@@ -293,6 +294,350 @@ final class MainPageRuntimeTests: OfflineTestCase {
         await runtime.shutdown()
         fixture.cleanup()
     }
+
+    func testProductionRecordSeamCommitsToRealStoreAndRejectsEmptyText() async throws {
+        let fixture = try MainPageFixture()
+        let seam = DictationDependencies.recordSeam(historyStore: fixture.historyStore)
+        let date = Date(timeIntervalSince1970: 123)
+
+        let saved = await seam("  report seam  ", date)
+        guard case let .success(entry) = saved else { return XCTFail("the production seam must commit to the store") }
+        XCTAssertEqual(entry.text, "report seam")
+        XCTAssertEqual(entry.recordedAt, date)
+        let snapshot = await fixture.historyStore.load()
+        XCTAssertEqual(snapshot.entries.map(\.text), ["report seam"])
+
+        let rejected = await seam("  \n\t ", Date(timeIntervalSince1970: 124))
+        guard case .failure(.writeFailed) = rejected else {
+            return XCTFail("empty text is refused before the store, without a new failure case")
+        }
+        let afterReject = await fixture.historyStore.load()
+        XCTAssertEqual(afterReject.entries.map(\.text), ["report seam"], "a refused seam write changes nothing")
+        fixture.cleanup()
+    }
+
+    func testLaunchLoadsHistoryBeforeMonitoring() async throws {
+        let fixture = try MainPageFixture()
+        let seeded = await fixture.historyStore.append(text: "seeded history", recordedAt: Date(timeIntervalSince1970: 5))
+        guard case let .success(entry) = seeded else { return XCTFail("seed failed") }
+        let runtime = fixture.makeRuntime()
+        var firstRenderEntries: [TranscriptionHistoryEntry]?
+        var firstRenderFileURL: URL?
+        var monitorsAtFirstRender: Int?
+        runtime.onRender = { state in
+            guard firstRenderEntries == nil else { return }
+            firstRenderEntries = state.history.entries
+            firstRenderFileURL = state.history.fileURL
+            monitorsAtFirstRender = fixture.monitors.count
+        }
+
+        await runtime.start()
+        await runtime.finishEffects()
+
+        XCTAssertEqual(firstRenderEntries, [entry], "the first render already carries the loaded history")
+        XCTAssertEqual(firstRenderFileURL, TranscriptionHistoryStore.url(alongside: fixture.configURL))
+        XCTAssertEqual(monitorsAtFirstRender, 0, "history load precedes monitor creation")
+        XCTAssertEqual(fixture.monitors.count, 1)
+        XCTAssertEqual(runtime.state.history.entries, [entry])
+        await runtime.shutdown()
+        fixture.cleanup()
+    }
+
+    func testRuntimeDictationSavesThroughProductionRecordSeam() async throws {
+        let fixture = try MainPageFixture()
+        let runtime = fixture.makeRuntime()
+        await runtime.start()
+        await runtime.finishEffects()
+        fixture.monitors[0].down()
+        await waitForState(runtime) { $0.dictation.recording != nil }
+        fixture.audio.configure { $0.time = 10.5 }
+        fixture.monitors[0].up()
+        await runtime.finishKeyEvents()
+        await runtime.finishEffects()
+        await waitForState(runtime) { $0.dictation.latest?.phase == .idle }
+
+        let snapshot = await fixture.historyStore.load()
+        XCTAssertEqual(snapshot.entries.map(\.text), ["hello world"])
+        XCTAssertEqual(snapshot.entries.first?.recordedAt, Date(timeIntervalSince1970: 10.5))
+        XCTAssertEqual(runtime.state.history.entries.map(\.text), ["hello world"])
+        XCTAssertEqual(runtime.state.dictationStatus, "inserted at the cursor")
+        XCTAssertTrue(fixture.pasteboardWrites.isEmpty, "dictation performs no pasteboard write")
+        await runtime.shutdown()
+        fixture.cleanup()
+    }
+
+    func testOutputTestReportBuilderDescribesTypedInsertionWithoutClipboardVerification() {
+        let permissions = MainPagePermissions(microphone: .granted, accessibility: true,
+                                              postEvents: true, listenEvents: true)
+        let inserted = OutputTestReportBuilder.make(token: "echo-output-test-7", frontmost: "com.example.target",
+                                                    permissions: permissions, result: .inserted)
+        XCTAssertEqual(inserted.method, "inserted")
+        XCTAssertTrue(inserted.diagnosticsText.contains("OUTPUT TEST token=echo-output-test-7"))
+        XCTAssertTrue(inserted.diagnosticsText.contains("INFO frontmost=com.example.target"))
+        XCTAssertTrue(inserted.diagnosticsText.contains("INFO ax_trusted=true"))
+        XCTAssertTrue(inserted.diagnosticsText.contains("INFO post_event_access=true"))
+        XCTAssertTrue(inserted.diagnosticsText.contains("INFO listen_event_access=true"))
+        XCTAssertTrue(inserted.diagnosticsText.contains("verify the token appeared"))
+
+        let blocked = OutputTestReportBuilder.make(token: "echo-output-test-8", frontmost: "com.example.target",
+            permissions: MainPagePermissions(microphone: .granted, accessibility: false,
+                                             postEvents: false, listenEvents: true),
+            result: .notInserted(.postEventAccessMissing))
+        XCTAssertEqual(blocked.method, "insertion_unavailable:post_event_access_missing")
+        XCTAssertTrue(blocked.diagnosticsText.contains("verify the token appeared"))
+        XCTAssertTrue(blocked.diagnosticsText.contains("Accessibility/PostEvent"))
+        for report in [inserted, blocked] {
+            XCTAssertFalse(report.diagnosticsText.localizedCaseInsensitiveContains("clipboard"))
+            XCTAssertFalse(report.diagnosticsText.localizedCaseInsensitiveContains("pasteboard"))
+        }
+    }
+
+    func testCopyEffectWritesExactlyTheTileTextThroughInjectedSink() async throws {
+        let fixture = try MainPageFixture()
+        let first = await fixture.historyStore.append(text: "older tile", recordedAt: Date(timeIntervalSince1970: 5))
+        let duplicateA = await fixture.historyStore.append(text: "duplicate text", recordedAt: Date(timeIntervalSince1970: 6))
+        _ = await fixture.historyStore.append(text: "duplicate text", recordedAt: Date(timeIntervalSince1970: 7))
+        guard case let .success(olderEntry) = first, case let .success(duplicateEntry) = duplicateA else {
+            return XCTFail("seed failed")
+        }
+        let runtime = fixture.makeRuntime()
+        await runtime.start()
+        await runtime.finishEffects()
+        XCTAssertEqual(runtime.state.history.entries.map(\.text), ["duplicate text", "duplicate text", "older tile"])
+
+        runtime.send(.historyCopyRequested(duplicateEntry))
+        XCTAssertEqual(fixture.pasteboardWrites, ["duplicate text"],
+                       "exactly one sink call with exactly the tile text")
+        XCTAssertEqual(runtime.state.history.statusText, HistoryStatusText.copySucceeded)
+
+        fixture.pasteboardWrites.removeAll()
+        runtime.send(.historyCopyRequested(TranscriptionHistoryEntry(recordedAt: Date(timeIntervalSince1970: 8),
+                                                                     text: "older tile")))
+        XCTAssertTrue(fixture.pasteboardWrites.isEmpty,
+                      "a non-projected request never copies a different entry that shares its text")
+        XCTAssertEqual(runtime.state.history.statusText, HistoryStatusText.copyFailed,
+                       "the requested id is authoritative: a same-text sibling is never substituted")
+
+        fixture.pasteboardWrites.removeAll()
+        let beforeCopy = await fixture.historyStore.load()
+        runtime.send(.historyCopyRequested(TranscriptionHistoryEntry(recordedAt: Date(timeIntervalSince1970: 8),
+                                                                     text: "text that is not in history")))
+        XCTAssertTrue(fixture.pasteboardWrites.isEmpty, "an unresolved copy write never reaches the sink")
+        XCTAssertEqual(runtime.state.history.statusText, HistoryStatusText.copyFailed,
+                       "a miss still completes so the status is never silently lost")
+        let afterCopy = await fixture.historyStore.load()
+        XCTAssertEqual(afterCopy.entries, beforeCopy.entries, "a copy never mutates history")
+
+        fixture.pasteboardWrites.removeAll()
+        fixture.copySucceeds = false
+        runtime.send(.historyCopyRequested(olderEntry))
+        XCTAssertEqual(fixture.pasteboardWrites, ["older tile"])
+        XCTAssertEqual(runtime.state.history.statusText, HistoryStatusText.copyFailed, "sink failure is surfaced")
+
+        await runtime.shutdown()
+        let afterShutdown = await fixture.historyStore.load()
+        fixture.pasteboardWrites.removeAll()
+        runtime.send(.historyClearRequested)
+        runtime.send(.historyCopyRequested(olderEntry))
+        await runtime.finishEffects()
+        XCTAssertTrue(fixture.pasteboardWrites.isEmpty, "a copy after shutdown never touches the sink")
+        let stillStored = await fixture.historyStore.load()
+        XCTAssertEqual(stillStored.entries, afterShutdown.entries, "a clear after shutdown never reaches the store")
+        fixture.cleanup()
+    }
+
+    func testClearEffectEmptiesStoreAndState() async throws {
+        let fixture = try MainPageFixture()
+        _ = await fixture.historyStore.append(text: "first", recordedAt: Date(timeIntervalSince1970: 5))
+        _ = await fixture.historyStore.append(text: "second", recordedAt: Date(timeIntervalSince1970: 6))
+        let runtime = fixture.makeRuntime()
+        await runtime.start()
+        await runtime.finishEffects()
+        XCTAssertEqual(runtime.state.history.entries.map(\.text), ["second", "first"])
+
+        runtime.send(.historyClearRequested)
+        await runtime.finishEffects()
+        XCTAssertTrue(runtime.state.history.entries.isEmpty, "the clear completes through the store before the state update")
+        XCTAssertEqual(runtime.state.history.condition, .readable)
+        XCTAssertEqual(runtime.state.history.statusText, HistoryStatusText.cleared)
+        let cleared = await fixture.historyStore.load()
+        XCTAssertTrue(cleared.entries.isEmpty)
+        let historyURL = TranscriptionHistoryStore.url(alongside: fixture.configURL)
+        let object = try JSONSerialization.jsonObject(with: Data(contentsOf: historyURL))
+        let document = try XCTUnwrap(object as? [String: Any])
+        XCTAssertEqual(document["version"] as? Int, 1)
+        XCTAssertEqual((document["entries"] as? [Any])?.count, 0)
+
+        runtime.send(.historyClearRequested)
+        await runtime.finishEffects()
+        XCTAssertEqual(runtime.state.history.statusText, HistoryStatusText.cleared, "a second clear is an idempotent no-op")
+        await runtime.shutdown()
+        fixture.cleanup()
+
+        let unreadableFixture = try MainPageFixture()
+        let unreadableURL = TranscriptionHistoryStore.url(alongside: unreadableFixture.configURL)
+        let corrupt = Data("not a history document".utf8)
+        try corrupt.write(to: unreadableURL)
+        let unreadableRuntime = unreadableFixture.makeRuntime()
+        await unreadableRuntime.start()
+        await unreadableRuntime.finishEffects()
+        XCTAssertEqual(unreadableRuntime.state.history.condition, .unreadable)
+        unreadableRuntime.send(.historyClearRequested)
+        await unreadableRuntime.finishEffects()
+        XCTAssertEqual(unreadableRuntime.state.history.condition, .unreadable)
+        XCTAssertTrue(unreadableRuntime.state.history.entries.isEmpty)
+        XCTAssertEqual(unreadableRuntime.state.history.statusText,
+                       HistoryStatusText.clearFailed(.unreadableExistingFile))
+        XCTAssertEqual(try Data(contentsOf: unreadableURL), corrupt, "an unreadable history file is never overwritten")
+        await unreadableRuntime.shutdown()
+        unreadableFixture.cleanup()
+    }
+
+    func testRuntimeClearSuppressesLatePreClearTerminalAndProjectsPostClearSave() async throws {
+        let fixture = try MainPageFixture()
+        guard case let .success(preClear) = await fixture.historyStore.append(
+            text: "pre clear", recordedAt: Date(timeIntervalSince1970: 5)) else {
+            return XCTFail("seeding the real store failed")
+        }
+        let runtime = fixture.makeRuntime()
+        await runtime.start()
+        await runtime.finishEffects()
+        XCTAssertEqual(runtime.state.history.entries.map(\.text), ["pre clear"])
+
+        runtime.send(.historyClearRequested)
+        await runtime.finishEffects()
+        XCTAssertTrue(runtime.state.history.entries.isEmpty)
+        XCTAssertEqual(runtime.state.history.statusText, HistoryStatusText.cleared)
+
+        let generation = try XCTUnwrap(runtime.state.dictation.controllerGeneration)
+        let session = UUID()
+        func update(_ sequence: UInt64, _ entry: TranscriptionHistoryEntry) -> DictationUpdate {
+            DictationUpdate(controllerGeneration: generation, sessionID: session, sequence: sequence,
+                phase: .idle, elapsedSeconds: 0, normalizedLevel: nil, engineLabel: "pinned",
+                outcome: .output(insertion: .inserted, history: .saved(entry)))
+        }
+
+        // The pre-Clear save's terminal is accepted after the clear; the completion-time
+        // marker keeps it out of the projection while the store stays authoritative.
+        runtime.send(.dictationUpdated(update(1, preClear)))
+        XCTAssertEqual(runtime.state.dictation.latest?.sequence, 1, "the late pre-clear terminal is accepted")
+        XCTAssertTrue(runtime.state.history.entries.isEmpty, "a late pre-clear terminal cannot resurrect a cleared tile")
+        XCTAssertEqual(runtime.state.history.statusText, HistoryStatusText.cleared)
+
+        guard case let .success(postClear) = await fixture.historyStore.append(
+            text: "post clear", recordedAt: Date(timeIntervalSince1970: 43)) else {
+            return XCTFail("real post-clear append failed")
+        }
+        runtime.send(.dictationUpdated(update(2, postClear)))
+        XCTAssertEqual(runtime.state.history.entries.map(\.text), ["post clear"])
+        let storedAfter = await fixture.historyStore.load()
+        XCTAssertEqual(runtime.state.history.entries, storedAfter.entries,
+                       "a post-clear save is projected and the live state agrees with the store")
+        await runtime.shutdown()
+        fixture.cleanup()
+    }
+
+    func testMidSaveCancellationRecoversCommittedEntryOnNextLoad() async throws {
+        let directory = try TestPaths.makeDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let storeURL = directory.appendingPathComponent("transcription-history.json")
+        let store = TranscriptionHistoryStore(fileURL: storeURL)
+        let gate = SuspendingRecordGate()
+        let audioURL = directory.appendingPathComponent("cancelled.m4a")
+        let clock = TickClock([10, 10.5, 10.75])
+        let outputs = LockedValues<String>()
+        let outcomes = LockedValues<DictationOutcome>()
+        let removed = LockedValues<URL>()
+        let controller = DictationController(dependencies: DictationDependencies(
+            startRecording: { true },
+            stopRecording: { audioURL },
+            transcribe: { _ in .success(" mid-save cancellation ") },
+            outputText: { text in outputs.append(text); return .inserted },
+            recordTranscript: { text, date in
+                await gate.suspend()
+                return await store.append(text: text, recordedAt: date)
+            },
+            now: { Date(timeIntervalSince1970: clock.next()) },
+            byteCount: { _ in 128 },
+            removeFile: { removed.append($0) }
+        ), onUpdate: { update in
+            if let outcome = update.outcome { outcomes.append(outcome) }
+        }, onStatus: { _ in })
+
+        await controller.handleKeyDown()
+        let release = Task { await controller.handleKeyUp() }
+        await gate.waitUntilSuspended()
+        await controller.shutdown()
+        await gate.release()
+        await release.value
+
+        XCTAssertTrue(outputs.snapshot().isEmpty, "retirement suppresses insertion")
+        XCTAssertEqual(outcomes.snapshot(), [.cancelled], "no terminal output update is published after retirement")
+        XCTAssertEqual(removed.snapshot(), [audioURL])
+        let saved = await store.load()
+        XCTAssertEqual(saved.entries.map(\.text), ["mid-save cancellation"], "the live save commits exactly once")
+        XCTAssertEqual(saved.entries.count, 1)
+        let reloaded = await TranscriptionHistoryStore(fileURL: storeURL).load()
+        XCTAssertEqual(reloaded.entries.map(\.text), ["mid-save cancellation"],
+                       "no rollback: the committed entry is recovered on the next load")
+    }
+
+    func testRejectedLateTerminalUpdateCannotCorruptStateAndRecoversOnNextLoad() async throws {
+        let fixture = try MainPageFixture()
+        let runtime = fixture.makeRuntime()
+        await runtime.start()
+        await runtime.finishEffects()
+        guard let generation = runtime.state.dictation.controllerGeneration else {
+            return XCTFail("expected a configured controller")
+        }
+        let session = UUID()
+        let accepted = await fixture.historyStore.append(text: "accepted entry", recordedAt: Date(timeIntervalSince1970: 10))
+        let late = await fixture.historyStore.append(text: "late committed entry", recordedAt: Date(timeIntervalSince1970: 11))
+        guard case let .success(acceptedEntry) = accepted, case let .success(lateEntry) = late else {
+            return XCTFail("seed failed")
+        }
+        func update(_ sequence: UInt64, _ entry: TranscriptionHistoryEntry) -> DictationUpdate {
+            DictationUpdate(controllerGeneration: generation, sessionID: session, sequence: sequence,
+                phase: .idle, elapsedSeconds: 0, normalizedLevel: nil, engineLabel: "pinned",
+                outcome: .output(insertion: .inserted, history: .saved(entry)))
+        }
+
+        runtime.send(.dictationUpdated(update(5, acceptedEntry)))
+        XCTAssertEqual(runtime.state.history.entries.map(\.text), ["accepted entry"])
+        runtime.send(.dictationUpdated(update(4, lateEntry)))
+        XCTAssertEqual(runtime.state.dictation.latest?.sequence, 5)
+        XCTAssertEqual(runtime.state.history.entries.map(\.text), ["accepted entry"],
+                       "a rejected late terminal update is never folded")
+        XCTAssertEqual(runtime.state.history.condition, .readable)
+        XCTAssertNil(runtime.state.history.statusText, "a rejected update never corrupts status")
+        XCTAssertEqual(runtime.state.dictationStatus, "inserted at the cursor")
+
+        runtime.send(.historyLoaded(await fixture.historyStore.load()))
+        XCTAssertEqual(runtime.state.history.entries.map(\.text), ["late committed entry", "accepted entry"],
+                       "the store is authoritative: the next load recovers the committed entry")
+        await runtime.shutdown()
+        fixture.cleanup()
+    }
+
+    func testProductionControllerCompositionRequiresHistoryStoreBySourceAudit() throws {
+        let sourceRoot = TestPaths.worktreeRoot.appendingPathComponent("Sources/superwhisper")
+        let controllerSource = try String(contentsOf: sourceRoot.appendingPathComponent("DictationController.swift"),
+                                          encoding: .utf8)
+        XCTAssertTrue(controllerSource.contains(
+            "static func live(\n        transcribe: @escaping @Sendable (URL) async -> Result<String, TranscriptionError>,\n        historyStore: TranscriptionHistoryStore\n    ) -> DictationDependencies"),
+            "the production factory requires the history store")
+        XCTAssertTrue(controllerSource.contains(
+            "init(\n        transcribe: @escaping @Sendable (URL) async -> Result<String, TranscriptionError>,\n        historyStore: TranscriptionHistoryStore,"),
+            "the production convenience init requires the history store")
+        XCTAssertFalse(controllerSource.contains("func live(transcribe:"), "no store-less production factory exists")
+        XCTAssertFalse(controllerSource.contains("init(transcribe:"), "no store-less production controller init exists")
+        let runtimeSource = try String(contentsOf: sourceRoot.appendingPathComponent("MainPageRuntime.swift"),
+                                       encoding: .utf8)
+        XCTAssertTrue(runtimeSource.contains(
+            "DictationController(transcribe: TranscriberFactory.makeTranscribe(config: config),\n                    historyStore: historyStore,"),
+            "the single production construction is store-backed")
+        XCTAssertTrue(runtimeSource.contains("historyStore: historyStore,\n            copyTextToPasteboard: { text in"))
+    }
 }
 
 @MainActor
@@ -321,6 +666,9 @@ final class MainPageFixture {
     let directory: URL
     let configURL: URL
     let adcURL: URL
+    let historyStore: TranscriptionHistoryStore
+    var pasteboardWrites: [String] = []
+    var copySucceeds = true
     let probe = MainPageProbeFixture()
     let audio = FeedbackRuntime()
     let login = MainPageLoginFixture()
@@ -335,6 +683,7 @@ final class MainPageFixture {
         directory = try TestPaths.makeDirectory()
         configURL = directory.appendingPathComponent("config.json")
         adcURL = directory.appendingPathComponent("adc.json")
+        historyStore = TranscriptionHistoryStore(fileURL: TranscriptionHistoryStore.url(alongside: configURL))
         XCTAssertTrue(AppConfig.write(PersistedConfig(provider: provider.rawValue, apiKey: "fixture-key", geminiProject: "fixture-project"), to: configURL))
         try writeADC(refreshToken: "fixture-refresh")
     }
@@ -346,6 +695,12 @@ final class MainPageFixture {
 
     func makeRuntime(loginAdapter: (any LoginItemManaging)? = nil) -> MainPageRuntime {
         let auth = VertexTokenProvider(adcURL: adcURL, http: { [probe] request in await probe.http(request) })
+        // Production composition: the controller's required seam is the single production closure
+        // over this fixture's real, run-owned store instance.
+        let historyStore = self.historyStore
+        audio.configure { [historyStore] in
+            $0.recordHandler = DictationDependencies.recordSeam(historyStore: historyStore)
+        }
         let dependencies = MainPageDependencies(
             prepareConfiguration: { [self] in SetupDraft(config: AppConfig.loadForDisplay(from: configURL) ?? AppConfig()) },
             readSaved: { [self] in AppConfig.loadForDisplay(from: configURL) },
@@ -393,7 +748,9 @@ final class MainPageFixture {
             outputTest: { [self] _ in actions.append("output"); return OutputTestReport(diagnosticsText: "fixture output", method: "fixture") },
             waitForOutputTest: { [self] _ in actions.append("wait-output") },
             openPrivacySettings: { [self] in actions.append("privacy") },
-            now: { Date(timeIntervalSince1970: 42) }
+            now: { Date(timeIntervalSince1970: 42) },
+            historyStore: historyStore,
+            copyTextToPasteboard: { [self] text in pasteboardWrites.append(text); return copySucceeds }
         )
         return MainPageRuntime(dependencies: dependencies)
     }
@@ -470,5 +827,66 @@ actor MainPageProbeFixture {
     func release(_ index: Int) {
         let (request, continuation) = pending.remove(at: index)
         continuation.resume(returning: reply(request))
+    }
+}
+
+/// Sendable accumulator for values recorded from `@Sendable` dependency closures.
+private final class LockedValues<Value>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var values: [Value] = []
+
+    func append(_ value: Value) {
+        lock.lock()
+        values.append(value)
+        lock.unlock()
+    }
+
+    func snapshot() -> [Value] {
+        lock.lock()
+        defer { lock.unlock() }
+        return values
+    }
+}
+
+/// Injected clock: successive reads return the queued timestamps so a hold is long enough.
+private final class TickClock: @unchecked Sendable {
+    private let lock = NSLock()
+    private var ticks: [TimeInterval]
+
+    init(_ ticks: [TimeInterval]) {
+        self.ticks = ticks
+    }
+
+    func next() -> TimeInterval {
+        lock.lock()
+        defer { lock.unlock() }
+        return ticks.isEmpty ? 0 : ticks.removeFirst()
+    }
+}
+
+/// Suspends the production record seam mid-save so a test can retire the controller before the
+/// save returns, with no sleeps: continuations are released explicitly.
+private actor SuspendingRecordGate {    private var entered = false
+    private var releasedEarly = false
+    private var enteredWaiter: CheckedContinuation<Void, Never>?
+    private var releaseWaiter: CheckedContinuation<Void, Never>?
+
+    func suspend() async {
+        entered = true
+        enteredWaiter?.resume()
+        enteredWaiter = nil
+        guard !releasedEarly else { return }
+        await withCheckedContinuation { releaseWaiter = $0 }
+    }
+
+    func waitUntilSuspended() async {
+        guard !entered else { return }
+        await withCheckedContinuation { enteredWaiter = $0 }
+    }
+
+    func release() {
+        releasedEarly = true
+        releaseWaiter?.resume()
+        releaseWaiter = nil
     }
 }

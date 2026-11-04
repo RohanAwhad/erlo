@@ -16,6 +16,9 @@ final class EchoWindowController: NSWindowController, NSWindowDelegate, NSTextFi
     var onRetryLogin: (() -> Void)?
     var onLoginEnabled: ((Bool) -> Void)?
     var onAdvancedChanged: ((Bool) -> Void)?
+    var onMainTabChanged: ((MainTab) -> Void)?
+    var onHistoryCopy: ((TranscriptionHistoryEntry) -> Void)?
+    var onHistoryClear: (() -> Void)?
 
     private let providerControl = NSSegmentedControl()
     private let apiKeyField = NSSecureTextField()
@@ -39,7 +42,18 @@ final class EchoWindowController: NSWindowController, NSWindowDelegate, NSTextFi
     private let runtimeLabel = NSTextField(wrappingLabelWithString: "Status: starting…")
     private let diagnosticsLabel = NSTextField(wrappingLabelWithString: "Diagnostics: not run yet")
     private let editUndoManager = UndoManager()
+    private let setupScroll = NSScrollView()
+    private let historyPage = HistoryPageView()
     private var isRendering = false
+
+    private lazy var tabSelector: NSSegmentedControl = {
+        let control = NSSegmentedControl(labels: ["Setup", "History"], trackingMode: .selectOne,
+                                         target: self, action: #selector(tabPressed))
+        control.segmentDistribution = .fillEqually
+        control.selectedSegment = 0
+        identify(control, "main-tab-selector", "Main window tab")
+        return control
+    }()
 
     private lazy var saveButton = button("Save API Key", "save-settings", #selector(savePressed))
     private lazy var testButton = button("Test", "test-connection", #selector(testPressed))
@@ -112,6 +126,11 @@ final class EchoWindowController: NSWindowController, NSWindowDelegate, NSTextFi
     func render(_ state: AppState) {
         isRendering = true
         defer { isRendering = false }
+        let showingSetup = state.selectedMainTab == .setup
+        tabSelector.selectedSegment = showingSetup ? 0 : 1
+        setupScroll.isHidden = !showingSetup
+        historyPage.isHidden = showingSetup
+        historyPage.render(state.history)
         let setup = state.setup
         let draft = setup.draft
         providerControl.selectedSegment = TranscriptionProvider.allCases.firstIndex(of: draft.provider) ?? 0
@@ -181,9 +200,9 @@ final class EchoWindowController: NSWindowController, NSWindowDelegate, NSTextFi
         if keyboardGranted {
             accessibilityDetail.stringValue = "Accessibility and PostEvent access granted for cursor insertion."
         } else if state.accessibilityTrusted {
-            accessibilityDetail.stringValue = "Accessibility is granted, but PostEvent access is missing. Toggle Echo off and on in Accessibility; Echo re-checks when you return. If it still shows missing, quit and reopen Echo. Clipboard-only output may still be available."
+            accessibilityDetail.stringValue = "Accessibility is granted, but PostEvent access is missing. Toggle Echo off and on in Accessibility; Echo re-checks when you return. If it still shows missing, quit and reopen Echo. Until PostEvent is granted, dictation is saved to the History tab instead of being inserted; grant Accessibility/PostEvent to insert at the cursor."
         } else {
-            accessibilityDetail.stringValue = "Grant Accessibility for cursor insertion. Enable Echo in Accessibility; Echo re-checks when you return. If it still shows missing, quit and reopen Echo. PostEvent access: \(state.postEventAccess ? "granted" : "missing")."
+            accessibilityDetail.stringValue = "Grant Accessibility for cursor insertion. Enable Echo in Accessibility; Echo re-checks when you return. If it still shows missing, quit and reopen Echo. PostEvent access: \(state.postEventAccess ? "granted" : "missing"). Until insertion works, transcripts are saved to the History tab."
         }
         inputStatus.stringValue = state.listenEventAccess ? "Granted" : "Needs action"
         inputStatus.textColor = state.listenEventAccess ? .systemGreen : .secondaryLabelColor
@@ -271,6 +290,7 @@ final class EchoWindowController: NSWindowController, NSWindowDelegate, NSTextFi
     @objc private func retryLoginPressed() { onRetryLogin?() }
     @objc private func loginPressed() { onLoginEnabled?(loginSwitch.state == .on) }
     @objc private func advancedPressed() { onAdvancedChanged?(advancedButton.state == .on) }
+    @objc private func tabPressed() { onMainTabChanged?(tabSelector.selectedSegment == 1 ? .history : .setup) }
     @objc private func providerPressed() {
         let index = providerControl.selectedSegment
         guard TranscriptionProvider.allCases.indices.contains(index) else { return }
@@ -280,22 +300,35 @@ final class EchoWindowController: NSWindowController, NSWindowDelegate, NSTextFi
     private func setupUI() {
         guard let content = window?.contentView else { return }
         content.identifier = NSUserInterfaceItemIdentifier("setup-page")
-        let scroll = NSScrollView()
-        scroll.identifier = NSUserInterfaceItemIdentifier("setup-scroll")
-        scroll.hasVerticalScroller = true
-        scroll.drawsBackground = false
-        scroll.translatesAutoresizingMaskIntoConstraints = false
-        content.addSubview(scroll)
+        tabSelector.translatesAutoresizingMaskIntoConstraints = false
+        content.addSubview(tabSelector)
+        setupScroll.identifier = NSUserInterfaceItemIdentifier("setup-scroll")
+        setupScroll.hasVerticalScroller = true
+        setupScroll.drawsBackground = false
+        setupScroll.translatesAutoresizingMaskIntoConstraints = false
+        content.addSubview(setupScroll)
+        historyPage.translatesAutoresizingMaskIntoConstraints = false
+        historyPage.isHidden = true
+        content.addSubview(historyPage)
+        historyPage.onCopy = { [weak self] entry in self?.onHistoryCopy?(entry) }
+        historyPage.onClear = { [weak self] in self?.onHistoryClear?() }
         NSLayoutConstraint.activate([
-            scroll.leadingAnchor.constraint(equalTo: content.leadingAnchor),
-            scroll.trailingAnchor.constraint(equalTo: content.trailingAnchor),
-            scroll.topAnchor.constraint(equalTo: content.topAnchor),
-            scroll.bottomAnchor.constraint(equalTo: content.bottomAnchor),
+            tabSelector.topAnchor.constraint(equalTo: content.topAnchor, constant: 12),
+            tabSelector.centerXAnchor.constraint(equalTo: content.centerXAnchor),
+            tabSelector.widthAnchor.constraint(equalToConstant: 300),
+            setupScroll.leadingAnchor.constraint(equalTo: content.leadingAnchor),
+            setupScroll.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+            setupScroll.topAnchor.constraint(equalTo: tabSelector.bottomAnchor, constant: 8),
+            setupScroll.bottomAnchor.constraint(equalTo: content.bottomAnchor),
+            historyPage.leadingAnchor.constraint(equalTo: content.leadingAnchor),
+            historyPage.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+            historyPage.topAnchor.constraint(equalTo: setupScroll.topAnchor),
+            historyPage.bottomAnchor.constraint(equalTo: content.bottomAnchor),
         ])
         let document = SetupDocumentView()
         document.translatesAutoresizingMaskIntoConstraints = false
-        scroll.documentView = document
-        document.widthAnchor.constraint(equalTo: scroll.contentView.widthAnchor).isActive = true
+        setupScroll.documentView = document
+        document.widthAnchor.constraint(equalTo: setupScroll.contentView.widthAnchor).isActive = true
 
         let title = label("Echo")
         title.font = .systemFont(ofSize: 32, weight: .bold)

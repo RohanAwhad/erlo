@@ -159,8 +159,8 @@ three, then wait for one confirmation — do not ask row by row.
 >
 > 1. **Microphone** — **Grant** → **Allow** in the macOS prompt.
 > 2. **Accessibility** — **Grant** → enable **Echo** under Accessibility → return to
->    Echo. This also covers PostEvent cursor insertion; without it, output falls back
->    to clipboard-only.
+>    Echo. This also covers PostEvent cursor insertion; without it, the transcript is
+>    saved to the History tab instead of being inserted.
 > 3. **Input Monitoring** — **Grant** → enable **Echo** under Input Monitoring.
 >    Optional but recommended — it makes hotkey release detection smoother.
 >
@@ -199,9 +199,10 @@ That dictation is the verification. Collect the evidence:
   ```bash
   tail -20 ~/logs/echo_diagnostics.log
   ```
-  - Success: `text_output method=unicode`.
-  - `method=clipboard_only` → Accessibility/PostEvent isn't live yet: re-check
-    System Settings ▸ Accessibility and try the dictation once more.
+  - Success: `text_output ... method=inserted`.
+  - `method=insertion_unavailable:post_event_access_missing` → Accessibility/PostEvent
+    isn't live yet: the transcript was saved to the History tab instead of typed.
+    Re-check System Settings ▸ Accessibility and try the dictation once more.
 - **Start at login**: once setup is complete, Echo defaults to **Start Echo at login**
   on (when no preference was saved). Tell the user; they can turn it off with the
   switch on the setup page.
@@ -215,7 +216,8 @@ Reply with:
 - Permission state (Microphone / Accessibility / Input Monitoring) and whether the
   setup banner still shows steps left.
 - The `~/logs/echo_diagnostics.log` evidence line from the test dictation.
-- Any deviation, e.g. Not connected on Test, clipboard-only output, setup incomplete.
+- Any deviation, e.g. Not connected on Test, insertion unavailable (transcript saved
+  to History instead), setup incomplete.
 
 ---
 
