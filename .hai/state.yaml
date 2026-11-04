@@ -493,6 +493,13 @@ evidence:
       E-002: "(a) Close as superseded, with a comment (Recommended)"
       E-003: "(b) Authorize a follow-up live verification run"
 
+  H53:
+    actor: human
+    type: direct_instruction
+    source_ref: session-c11badf8-8348-41a2-9581-a3e6c5c96d42#close-int-018-and-push-main
+    quote: |-
+      yes, and push to origin main
+
 human_approved:
   intents:
     - id: INT-001
@@ -886,12 +893,12 @@ human_approved:
 
     - id: INT-018
       scope: project
-      lifecycle: active
+      lifecycle: completed
       statement: >-
         Echo keeps a transcription history so dictated text is never lost: newest-first tiles in a
         tab inside the main window, capped at 1000 entries with full text preserved, and a per-tile
         Copy button as the only clipboard write.
-      evidence: [H49, H50, H51]
+      evidence: [H49, H50, H51, H53]
       decisions:
         - id: DEC-059
           statement: >-
@@ -1216,6 +1223,14 @@ agent_context:
         superseded on 2026-11-04 with a human-authorized comment after the INT-014 clipboard audit
         passed; the comment cites the merged clipboard-free implementation and H51/DEC-066/DEC-067
         and makes no release or shipped-build claim.
+      source_ref: session-c11badf8-8348-41a2-9581-a3e6c5c96d42
+
+    - id: OBS-010
+      intent_ids: [INT-018]
+      statement: >-
+        GitHub issue #8 was closed as delivered on 2026-11-04 after the merged PR #10 and the
+        INT-018 final PASS, with a human-authorized comment that makes no release or shipped-build
+        claim; INT-018 was marked completed in .hai alongside this closure.
       source_ref: session-c11badf8-8348-41a2-9581-a3e6c5c96d42
 
   unapproved_actions:
