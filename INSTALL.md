@@ -31,7 +31,7 @@ gh api repos/RohanAwhad/superwhisper-clone >/dev/null   # collaborator access
 - Use the version the user was told to test. For a normal install, omit the tag and
   `gh` uses the latest **stable** release.
 - Prereleases must be named explicitly — `gh release download <tag>` — because `gh`
-  treats a prerelease as *not* latest. Example: `v0.4.0.rc.1`.
+  treats a prerelease as *not* latest. Example: `v0.4.0.rc.2`.
 - `gh release list --repo RohanAwhad/superwhisper-clone` shows which tags exist
   (prereleases are marked `Pre-release`).
 
