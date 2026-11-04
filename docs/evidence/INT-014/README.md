@@ -45,6 +45,34 @@ claim; those three decisions are recorded as unresolved escalations E-001–E-00
 
 ## Build loop
 
-Milestone and final verdicts, integration evidence and devlogs are added by the
-build loop; see `docs/evidence/INT-014/clipboard-audit.md` for the executable
-audit package once it exists.
+The executable audit package is `docs/evidence/INT-014/clipboard-audit.md`
+(enumerated pasteboard sites, complete token accounting, done-gate rows G0–G9
+with recorded `rc`, documentation read-through, residual disclosures and the
+manual checks marked NOT RUN).
+
+- **M1 — `bd47af8`**: the guard suite
+  (`Tests/EchoTests/PasteboardInvariantTests.swift`, 8 methods T-001–T-008) plus
+  the one-line `AGENTS.md` convention entry. Independent review verdict
+  `PASS_WITH_WARN` (1 `WARN`: `#filePath` identity check failed for
+  symlink-canonicalised checkouts; 4 `NIT`s, no blocker). Gates G1–G3 green,
+  reviewer-run G5 audit green, 336/336 tests.
+- **M2 — `07ba442`**: the `WARN` repaired (both root and candidate paths
+  canonicalised; verified load-bearing by mutation) and the cheap `NIT`s fixed,
+  plus the evidence document, the devlogs phase entry and the offline acceptance
+  checks. Independent review verdict **`PASS`** (4 documentation-only `NIT`s, 3
+  fixed afterwards; the fourth is the pre-existing baseline test *names*, which
+  §10.2 forbids renaming and which are disclosed rather than "fixed").
+- **Final integrated review — `PASS`** over the whole run (fresh reviewer: all
+  ten gates re-executed from the spec's own §12 blocks, 336/336 tests, 328
+  baseline methods untouched, six mutation controls red, authority unchanged,
+  no GitHub/release/install/TCC/live action). Five documentation-fidelity `NIT`s
+  were fixed after that verdict and the same reviewer independently re-verified
+  the exact final tree with a `PASS` addendum; one further documentation-only
+  `NIT` (the historical G7 status snapshot in the evidence document does not
+  enumerate a later evidence-index edit; every G7 assertion still passes) is
+  disclosed, not fixed.
+- Verbatim independent review reports: `build-loop/m1-review-r1.md`,
+  `build-loop/m2-review-r1.md`, `build-loop/final-integration-review.md`
+  (including the post-PASS addendum). Raw gate logs, control transcripts and the
+  builder notes remain local under the git-ignored
+  `logs/hai-build-loop/INT-014/`.
