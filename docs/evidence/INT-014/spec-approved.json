@@ -278,8 +278,8 @@
     {
       "id": "MV-003",
       "check": "Live clipboard is untouched by dictation and touched only by tile Copy (**requires authorization: run the app, permissions, provider**)",
-      "steps": "take a clipboard fingerprint `pbpaste \\",
-      "expected": "shasum -a 256`; dictate 3 short phrases; re-fingerprint; then click Copy on one tile; re-fingerprint"
+      "steps": "take a clipboard fingerprint `pbpaste | shasum -a 256`; dictate 3 short phrases; re-fingerprint; then click Copy on one tile; re-fingerprint",
+      "expected": "fingerprint **unchanged** across the three dictations; after Copy it equals the sha256 of that tile's text; logs show `method=inserted` and no clipboard vocabulary. Note: the fingerprint commands are the *observer's* actions, never Echo's"
     },
     {
       "id": "MV-004",
@@ -296,8 +296,8 @@
     {
       "id": "MV-006",
       "check": "Documentation review (R-010's acceptance mechanism)",
-      "steps": "run G6; then **read every** `clipboard`/`pasteboard` mention in `README.md`, `AGENTS.md`, `docs/SETUP.md`, `docs/troubleshooting-permissions.md` and record a verdict per mention in this exact format: `<file>:<line> \"<phrase>\" \u2192 current-state-consistent (negated/historical) \\",
-      "expected": "VIOLATION`; also read the changed files and `docs/evidence/INT-014/clipboard-audit.md` against the gates"
+      "steps": "run G6; then **read every** `clipboard`/`pasteboard` mention in `README.md`, `AGENTS.md`, `docs/SETUP.md`, `docs/troubleshooting-permissions.md` and record a verdict per mention in this exact format: `<file>:<line> \"<phrase>\" \u2192 current-state-consistent (negated/historical) | VIOLATION`; also read the changed files and `docs/evidence/INT-014/clipboard-audit.md` against the gates",
+      "expected": "zero `VIOLATION` rows; G6's tripwire exits 0; the evidence document matches the gates; diff contains only \u00a73.1 items"
     },
     {
       "id": "MV-007",
@@ -439,7 +439,7 @@
     "report_path": "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-014-clipboard-free-dictation/logs/hai-build-loop/INT-014/spec-review-r3.md",
     "report_sha256": "7306da718490f10864ec23292fcd83c284410a3572ba29a0ebe5e6a8c10bb88f",
     "report_raw_log": "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-014-clipboard-free-dictation/logs/hai-build-loop/INT-014/spec-review-r3.md",
-    "reviewers": "three fresh independent reviewer contexts: r1 FAIL (1 SPEC_BLOCKER SR1-001 + 11 WARN + 5 NIT), r2 FAIL (1 SPEC_BLOCKER SR2-001 + 5 WARN + 3 NIT; 3 r1 items partial), r3 PASS (0 HUMAN_ESCALATION, 0 SPEC_BLOCKER, 7 WARN, 4 NIT)",
+    "reviewers": "three fresh independent reviewer contexts: r1 FAIL (1 SPEC_BLOCKER SR1-001 + 10 WARN + 5 NIT), r2 FAIL (1 SPEC_BLOCKER SR2-001 + 5 WARN + 3 NIT; 3 r1 items partial), r3 PASS (0 HUMAN_ESCALATION, 0 SPEC_BLOCKER, 7 WARN, 4 NIT)",
     "preserved_reports": {
       "r1": {
         "path": "docs/evidence/INT-014/spec-reviews/spec-review-r1.md",

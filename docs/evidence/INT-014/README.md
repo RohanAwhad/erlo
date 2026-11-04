@@ -17,9 +17,9 @@ durable for later reviewers.
   command blocks, milestone chunking M1–M2, unresolved soft assumptions, reviewer
   PASS evidence and the residual WARN/NIT dispositions carried into the build loop.
 - `spec-reviews/spec-review-r1.md` — independent round 1: `FAIL`
-  (1 `SPEC_BLOCKER`, 11 `WARN`, 5 `NIT`).
+  (1 `SPEC_BLOCKER`, 10 `WARN`, 5 `NIT`).
 - `spec-reviews/spec-review-r2.md` — independent round 2: `FAIL`
-  (1 `SPEC_BLOCKER`, 5 `WARN`, 3 `NIT`; 12 r1 items verified fixed, 3 partial).
+  (1 `SPEC_BLOCKER`, 5 `WARN`, 3 `NIT`; 13 r1 items verified fixed, 3 partial).
 - `spec-reviews/spec-review-r3.md` — independent round 3: **`PASS`**
   (0 escalation, 0 blocker, 7 `WARN`, 4 `NIT`). The reviewer reproduced the spec's
   self-consistency harness in its own simulated post-build tree: 10/10 gate blocks

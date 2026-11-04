@@ -235,11 +235,14 @@ enum PasteboardAudit {
         Set([exemptFilePath].filter { !$0.isEmpty })
     }
 
+    /// Path-canonicalisation robust: both the checkout root and the candidate path are standardized before the
+    /// prefix comparison, so a checkout reached through a symlinked prefix still resolves to the same relative path.
     static func repoRelativePath(of absolutePath: String, under root: URL) -> String? {
         let rootPath = root.standardizedFileURL.path
+        let candidatePath = URL(fileURLWithPath: absolutePath).standardizedFileURL.path
         let prefix = rootPath.hasSuffix("/") ? rootPath : rootPath + "/"
-        guard absolutePath.hasPrefix(prefix) else { return nil }
-        return String(absolutePath.dropFirst(prefix.count))
+        guard candidatePath.hasPrefix(prefix) else { return nil }
+        return String(candidatePath.dropFirst(prefix.count))
     }
 
     // MARK: - Projection and matching
@@ -427,6 +430,14 @@ enum PasteboardAudit {
                                                                    path: path, normalized: normalized))
         }
         return violations
+    }
+
+    /// An allowed site whose file is absent from the product scope is a missing required site, never silence.
+    static func missingAllowedSites(in files: [AuditedFile], allowedSites: [AllowedSite]) -> [AuditViolation] {
+        let paths = Set(files.map(\.path))
+        return allowedSites.filter { !paths.contains($0.path) }.map { site in
+            AuditViolation(path: site.path, line: 0, token: site.siteID, kind: .missingRequiredSite)
+        }
     }
 
     // MARK: - Discovery
@@ -620,6 +631,8 @@ final class PasteboardInvariantTests: OfflineTestCase {
         XCTAssertEqual(PasteboardAudit.occurrenceCount(of: "copyTextToPasteboard: { text in",
                                                        in: seamNormalized), 1, "closure label form")
 
+        assertNoViolations(PasteboardAudit.missingAllowedSites(in: product, allowedSites: PasteboardAudit.allowedSites),
+                           "both allowed-site files are present in the product scope")
         assertNoViolations(productViolations(in: product),
                            "the matcher agrees the product is exactly the two allowed sites")
     }
@@ -741,6 +754,10 @@ final class PasteboardInvariantTests: OfflineTestCase {
     // MARK: - T-005 fail-closed discovery
 
     func testDiscoveryIsFailClosedAndMeetsTheSourceFloor() throws {
+        XCTAssertEqual(PasteboardAudit.minimumProductSourceFiles, 22, "the product source floor is 22 (§4.5(1))")
+        XCTAssertEqual(PasteboardAudit.minimumTestSourceFiles, 27, "the test-target source floor is 27 (§4.5(1))")
+        XCTAssertEqual(Scope.product.minimumFileCount, 22, "the product scope uses the pinned floor")
+        XCTAssertEqual(Scope.testTarget.minimumFileCount, 27, "the test-target scope uses the pinned floor")
         for scope in Scope.allCases {
             let outcome = PasteboardAudit.enumerate(treeRoot: TestPaths.worktreeRoot, scope: scope)
             let files = try XCTUnwrap(outcome.value,
@@ -800,6 +817,14 @@ final class PasteboardInvariantTests: OfflineTestCase {
 
     func testMatcherReportsViolationsAndHonorsCompleteAccounting() throws {
         assertNoViolations(productViolations(in: [copySeamFixture()]), "clean input produces no violation")
+
+        let missingSite = PasteboardAudit.missingAllowedSites(in: [copySeamFixture()],
+                                                              allowedSites: PasteboardAudit.allowedSites)
+        XCTAssertEqual(missingSite.count, 1, "an absent allowed site is reported, never silent")
+        XCTAssertEqual(missingSite.first?.kind, .missingRequiredSite)
+        XCTAssertEqual(missingSite.first?.path, PasteboardAudit.allowedSites[0].path)
+        XCTAssertEqual(missingSite.first?.message,
+                       "Sources/superwhisper/AppDelegate.swift:0 token=AS-1 kind=missingRequiredSite")
 
         let planted = AuditedFile(path: "Sources/superwhisper/PlantedSite.swift",
                                   text: "let planted = \"let pb = NSPasteboard.general\"\n")
