@@ -10,7 +10,7 @@ they fail independently, and **re-signing the app bundle invalidates them**.
 | `microphone status` | Microphone | Audio capture | Privacy & Security › Microphone |
 | `accessibility trusted` | Accessibility | AX APIs (status text only) | Privacy & Security › Accessibility |
 | `post-event access` | PostEvent | **Typing the transcript at the cursor** | App request (no dedicated pane) |
-| `listen-event access` | ListenEvent | The Input Monitoring setup step, which is required to complete setup | Privacy & Security › Input Monitoring |
+| `listen-event access` | ListenEvent | The Input Monitoring setup step (listen-only keyboard event access) | Privacy & Security › Input Monitoring |
 
 Microphone, Accessibility + PostEvent and Input Monitoring are all required setup
 steps. Input Monitoring is required to complete setup, and its setup row states the
