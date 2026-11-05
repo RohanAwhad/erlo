@@ -109,6 +109,14 @@ struct ProviderSetupState: Sendable {
         }
     }
 
+    /// Lossless shortcut-save seam (SR4-W01): assigns the re-observed saved config and nothing
+    /// else. Reusing `observeSaved` would compare connection settings (identical here, so the
+    /// draft survives but `authContext` could reset the receipt), and `savedSettings` would
+    /// overwrite an unsaved draft and invalidate the Gemini connection receipt.
+    mutating func observeShortcutSaved(_ config: AppConfig) {
+        saved = config
+    }
+
     mutating func beginTest(requestID: UUID = UUID()) -> ConnectionRequest? {
         guard canTest, let saved else { return nil }
         let identity = ConnectionIdentity(requestID: requestID, configRevision: configRevision, authRevision: authRevision)
@@ -149,16 +157,18 @@ enum SetupBlocker: String, CaseIterable, Equatable, Sendable {
 struct SetupReadiness: Equatable, Sendable {
     let blockers: [SetupBlocker]
     let isChecking: Bool
+    let dictationShortcut: DictationShortcut
     var remainingSteps: Int { blockers.count }
     var isSetupComplete: Bool { blockers.isEmpty && !isChecking }
     var guidance: String {
         if isChecking { return "Checking hotkey availability…" }
-        if isSetupComplete { return "Ready — hold right Option to dictate; release to transcribe and insert" }
+        if isSetupComplete { return "Ready — hold \(dictationShortcut.displayName) to dictate; release to transcribe and insert" }
         return "\(remainingSteps) \(remainingSteps == 1 ? "step" : "steps") left"
     }
 
     init(engineConfigured: Bool, microphoneGranted: Bool, accessibilityTrusted: Bool,
-         postEventAccess: Bool, listenEventAccess: Bool, isMonitoring: Bool, monitoringIsPending: Bool) {
+         postEventAccess: Bool, listenEventAccess: Bool, isMonitoring: Bool, monitoringIsPending: Bool,
+         dictationShortcut: DictationShortcut = .rightOption) {
         var blockers: [SetupBlocker] = []
         if !engineConfigured { blockers.append(.engine) }
         if !microphoneGranted { blockers.append(.microphone) }
@@ -167,6 +177,7 @@ struct SetupReadiness: Equatable, Sendable {
         if !isMonitoring && !monitoringIsPending { blockers.append(.hotkey) }
         self.blockers = blockers
         self.isChecking = monitoringIsPending
+        self.dictationShortcut = dictationShortcut
     }
 }
 

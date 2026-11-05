@@ -450,6 +450,139 @@ final class MainPageStateTests: OfflineTestCase {
         XCTAssertEqual(state.history.fileURL, fileURL)
     }
 
+    func testReadyGuidanceAndDictationStatusNameBoundShortcut() throws {
+        let custom = try XCTUnwrap(DictationShortcut.key(modifiers: [.shift, .command], keyCode: 2, keyLabel: "D"))
+        var state = AppState()
+        state.setup.savedSettings(.success(AppConfig(provider: .openai, apiKey: "fixture-key",
+                                                     dictationShortcut: .configured(custom))))
+        state.config = AppConfig(provider: .openai, apiKey: "fixture-key", dictationShortcut: .configured(custom))
+        state.microphonePermission = .granted
+        state.accessibilityTrusted = true
+        state.postEventAccess = true
+        state.inputMonitoringAccess = .granted
+        state.isMonitoring = true
+        XCTAssertEqual(state.activeDictationShortcut, custom)
+        XCTAssertEqual(state.setupReadiness.guidance,
+                       "Ready — hold ⇧⌘D to dictate; release to transcribe and insert")
+        XCTAssertEqual(state.dictationStatus, nil)
+
+        let generation = UUID(), session = UUID()
+        state.dictation.replaceController(generation)
+        state.dictation.accept(DictationUpdate(controllerGeneration: generation, sessionID: session, sequence: 1,
+            phase: .recording, elapsedSeconds: 1, normalizedLevel: nil, engineLabel: "fixture", outcome: nil))
+        XCTAssertEqual(state.dictationStatus, "Recording — release ⇧⌘D to transcribe")
+        state.dictation.accept(DictationUpdate(controllerGeneration: generation, sessionID: session, sequence: 2,
+            phase: .idle, elapsedSeconds: 1, normalizedLevel: nil, engineLabel: "fixture", outcome: .shortHold))
+        XCTAssertEqual(state.dictationStatus, "Hold ⇧⌘D slightly longer")
+    }
+
+    func testDefaultCopyMatchesBaseExceptDocumentedCaseFix() {
+        let readiness = SetupReadiness(engineConfigured: true, microphoneGranted: true,
+            accessibilityTrusted: true, postEventAccess: true, listenEventAccess: true,
+            isMonitoring: true, monitoringIsPending: false)
+        XCTAssertEqual(readiness.guidance, "Ready — hold right Option to dictate; release to transcribe and insert")
+        let snapshot = AppRefreshSnapshot(hasConfig: true, microphonePermission: .granted,
+            accessibilityTrusted: true, postEventAccess: true, inputMonitoringAccess: .granted,
+            hotkeyDownCount: 0, hotkeyUpCount: 0, hotkeyBackendDescription: "eventTap,poll", isMonitoring: true)
+        XCTAssertEqual(AppBehavior.runtimeText(for: snapshot, runtimeOverride: nil),
+                       "Status: ready - hold right Option",
+                       "the idle status line is the base copy with the documented case fix only")
+
+        var state = AppState()
+        state.setup.savedSettings(.success(AppConfig(provider: .openai, apiKey: "fixture-key")))
+        state.config = AppConfig(provider: .openai, apiKey: "fixture-key")
+        state.microphonePermission = .granted
+        state.accessibilityTrusted = true
+        state.postEventAccess = true
+        state.inputMonitoringAccess = .granted
+        state.isMonitoring = true
+        XCTAssertEqual(state.savedDictationShortcut, .`default`)
+        XCTAssertEqual(state.setupReadiness.guidance, readiness.guidance)
+        let generation = UUID(), session = UUID()
+        state.dictation.replaceController(generation)
+        state.dictation.accept(DictationUpdate(controllerGeneration: generation, sessionID: session, sequence: 1,
+            phase: .recording, elapsedSeconds: 1, normalizedLevel: nil, engineLabel: "fixture", outcome: nil))
+        XCTAssertEqual(state.dictationStatus, "Recording — release right Option to transcribe")
+        state.dictation.accept(DictationUpdate(controllerGeneration: generation, sessionID: session, sequence: 2,
+            phase: .idle, elapsedSeconds: 1, normalizedLevel: nil, engineLabel: "fixture", outcome: .shortHold))
+        XCTAssertEqual(state.dictationStatus, "Hold right Option slightly longer")
+        XCTAssertEqual(HotkeyDiagnostics.text(binding: .rightOption, backend: "eventTap,poll",
+            hasEventDrivenBackend: true), "PASS hotkey monitor start (event-driven backend active) · binding: right Option\n"
+                + "INFO hotkey backend=eventTap,poll · binding: right Option\n"
+                + "TIP hold right Option for 1s and click Refresh Status")
+    }
+
+    func testShortcutChangedReducerForcesOneRebuildAndObserversConfig() throws {
+        let custom = try XCTUnwrap(DictationShortcut.key(modifiers: [.shift, .command], keyCode: 2, keyLabel: "D"))
+        let updated = AppConfig(provider: .gemini, geminiProject: "fixture-project",
+                                dictationShortcut: .configured(custom))
+        let receipt = ConnectionReceipt(provider: .gemini, model: updated.selectedModel,
+                                        testedAt: Date(timeIntervalSince1970: 42))
+        var state = AppState()
+        let authContext = UUID()
+        _ = AppReducer.reduce(state: &state, event: .savedSettingsObserved(
+            AppConfig(provider: .gemini, geminiProject: "fixture-project"), authContext: authContext))
+        let request = try XCTUnwrap(state.setup.beginTest())
+        _ = AppReducer.reduce(state: &state, event: .connectionTestCompleted(request.identity, .success(receipt)))
+        XCTAssertTrue(state.setup.isConnected)
+        let draftBefore = state.setup.draft
+        let configRevision = state.setup.configRevision
+        let authRevision = state.setup.authRevision
+        // The runtime consumes the observation's rebuild request when it installs the controller.
+        _ = AppReducer.reduce(state: &state, event: .dictationControllerChanged(UUID()))
+        XCTAssertEqual(state.needsControllerReconfiguration, false)
+        state.microphonePermission = .granted
+        state.accessibilityTrusted = true
+        state.isMonitoring = true
+
+        XCTAssertEqual(AppReducer.reduce(state: &state, event: .dictationShortcutChanged(.success(updated))), [])
+        XCTAssertTrue(state.setup.isConnected, "SR4-W01: the Gemini Connected receipt survives a shortcut save")
+        XCTAssertEqual(state.setup.connection, .connected(receipt))
+        XCTAssertEqual(state.setup.configRevision, configRevision)
+        XCTAssertEqual(state.setup.authRevision, authRevision, "the Gemini authContext is not reset")
+        XCTAssertEqual(state.setup.draft, draftBefore, "the saved draft is not rewritten")
+        XCTAssertEqual(state.activeDictationShortcut, custom)
+        XCTAssertTrue(state.needsControllerReconfiguration, "exactly one monitor rebuild is requested")
+        XCTAssertNil(state.dictationShortcutFailure)
+        XCTAssertEqual(state.runtimeText, "Status: ready - hold ⇧⌘D",
+                       "updateDerivedTexts passes the effective binding to the idle status line")
+
+        XCTAssertEqual(AppReducer.reduce(state: &state, event: .dictationShortcutChanged(.failure(.writeFailed))), [])
+        XCTAssertEqual(state.dictationShortcutFailure, .writeFailed)
+        XCTAssertEqual(state.activeDictationShortcut, custom, "a failed save keeps the observed binding")
+
+        // M2-005/M2R3-001: the reducer leaves the unchanged-binding restart to the runtime, which
+        // forces the capture-completion rebuild because the captured chord may still be held.
+        _ = AppReducer.reduce(state: &state, event: .dictationControllerChanged(UUID()))
+        XCTAssertFalse(state.needsControllerReconfiguration)
+        _ = AppReducer.reduce(state: &state, event: .dictationShortcutChanged(.success(updated)))
+        XCTAssertFalse(state.needsControllerReconfiguration,
+                       "the reducer requests no restart for an unchanged binding")
+        XCTAssertEqual(state.activeDictationShortcut, custom)
+
+        // M2-003: a valid hand-edited shortcut observed by a refresh requests the rebuild that
+        // keeps the installed monitor from lagging the projection.
+        let handEdited = AppConfig(provider: .gemini, geminiProject: "fixture-project",
+                                   dictationShortcut: .configured(try XCTUnwrap(
+                                       DictationShortcut.key(modifiers: [.control], keyCode: 8, keyLabel: "C"))))
+        _ = AppReducer.reduce(state: &state, event: .savedSettingsObserved(handEdited, authContext: authContext))
+        XCTAssertTrue(state.needsControllerReconfiguration,
+                      "an observed binding change reaches the installed monitor")
+        XCTAssertEqual(state.setup.connection, .connected(receipt),
+                       "the hand edit keeps the connection receipt")
+        _ = AppReducer.reduce(state: &state, event: .dictationControllerChanged(UUID()))
+
+        // The lossless seam also leaves an unsaved draft untouched (SR4-W01's other regression).
+        var draft = state.setup.draft
+        draft.project = "unsaved-project"
+        _ = AppReducer.reduce(state: &state, event: .setupDraftEdited(draft))
+        XCTAssertTrue(state.setup.isDirty)
+        _ = AppReducer.reduce(state: &state, event: .dictationShortcutChanged(.success(updated)))
+        XCTAssertEqual(state.setup.draft.project, "unsaved-project")
+        XCTAssertTrue(state.setup.isDirty)
+        XCTAssertEqual(state.activeDictationShortcut, custom)
+    }
+
     private func historyEntry(_ text: String, at seconds: TimeInterval) -> TranscriptionHistoryEntry {
         TranscriptionHistoryEntry(id: UUID(), recordedAt: Date(timeIntervalSince1970: seconds), text: text)
     }

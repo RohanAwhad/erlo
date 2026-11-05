@@ -10,11 +10,12 @@
 
 Minimal macOS hold-to-talk transcription tool in Swift:
 
-- Hold `right option` to record audio.
-- Release `right option` to transcribe via the selected provider.
+- Hold `right option` (the default; record another binding in the **Dictation shortcut** card) to record audio.
+- Release the same key to transcribe via the selected provider.
+- Shortcut matching is exact: holding an extra modifier alongside right Option (for example Shift + right Option) no longer starts dictation; right Option alone is unchanged.
 - Transcribed text is inserted at the active cursor (synthetic Unicode keystrokes; no clipboard write and no `Cmd+V` fallback).
 - Every successful transcript is saved automatically to a **History** tab — no toggle, no per-session opt-in.
-- The main window has two tabs: **Setup** (the default: AI engine, Microphone, Keyboard access and Launch at login) and **History**.
+- The main window has two tabs: **Setup** (the default: AI engine, Microphone, Keyboard access, Dictation shortcut and Launch at login) and **History**.
 - Choose **OpenAI** (pasteable secure API-key field) or **Gemini (Vertex)** (Google Application Default Credentials) in the AI engine selector.
 - **Save**, then **Test** the selected provider. Saving alone never means Connected.
 - A separate, nonactivating recording HUD shows microphone levels, elapsed time, the active engine and a release hint.
@@ -59,7 +60,7 @@ probe automatically.
 The setup counter covers saved provider settings (the live Test is advisory, not a
 step), microphone, keyboard output
 (Accessibility **and** PostEvent), Input Monitoring and settled hotkey availability.
-When complete, the same page shows a **ready/right-Option hint**, not a Start button.
+When complete, the same page shows a **ready hint naming the hold key** (right Option by default), not a Start button.
 Existing dictation keeps running with incomplete setup when valid saved provider
 settings and microphone access are present; keyboard access only controls whether the
 transcript is inserted at the cursor. Without Accessibility/PostEvent the transcript is
