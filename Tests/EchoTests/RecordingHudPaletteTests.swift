@@ -90,6 +90,10 @@ final class RecordingHudPaletteTests: OfflineTestCase {
             }
             XCTAssertEqual((gridGlass + gridChips).filter { !RecordingHudPalette.isLowBrightness($0) }, [],
                            "every glass and chip composite over every backdrop stays low brightness")
+            XCTAssertTrue(RecordingHudPalette.isLowBrightness(RGB8(0x59, 0x59, 0x59)),
+                          "max channel 89 is exactly at the inclusive area-fill brightness limit (MR1-001)")
+            XCTAssertFalse(RecordingHudPalette.isLowBrightness(RGB8(0x5A, 0x5A, 0x5A)),
+                           "max channel 90 exceeds the area-fill brightness limit (MR1-001)")
 
             let prohibited: [(String, RGB8)] = [
                 ("#FF0000 red", RGB8(0xFF, 0x00, 0x00)),
@@ -124,6 +128,30 @@ final class RecordingHudPaletteTests: OfflineTestCase {
                                      RecordingHudPalette.channelLimit)
             XCTAssertFalse(RecordingHudPalette.isLowBrightness(brightnessOnly),
                            "#E8C080 fails area brightness only")
+
+            let lowerEdge = RGB8(240, 72, 0)
+            let upperEdge = RGB8(240, 220, 0)
+            XCTAssertEqual(RecordingHudPalette.hue(of: lowerEdge), 18, accuracy: 0.0005)
+            XCTAssertEqual(RecordingHudPalette.hue(of: upperEdge), 55, accuracy: 0.0005)
+            XCTAssertTrue(RecordingHudPalette.isWarm(lowerEdge),
+                          "a hue of exactly 18° is inside the inclusive warm band (MR1-002)")
+            XCTAssertTrue(RecordingHudPalette.isWarm(upperEdge),
+                          "a hue of exactly 55° is inside the inclusive warm band (MR1-002)")
+            let belowLower = RGB8(245, 73, 0)
+            let aboveUpper = RGB8(245, 225, 0)
+            XCTAssertEqual(RecordingHudPalette.hue(of: belowLower), 17.9, accuracy: 0.05,
+                           "≈17.9°, just below the band")
+            XCTAssertEqual(RecordingHudPalette.hue(of: aboveUpper), 55.1, accuracy: 0.05,
+                           "≈55.1°, just above the band")
+            for probe in [belowLower, aboveUpper] {
+                XCTAssertTrue(probe.red > probe.green && probe.green > probe.blue,
+                              "the just-outside hue probes pass the channel-order rule")
+                XCTAssertLessThanOrEqual(max(probe.red, probe.green, probe.blue),
+                                         RecordingHudPalette.channelLimit,
+                                         "the just-outside hue probes pass the channel bound")
+            }
+            XCTAssertFalse(RecordingHudPalette.isWarm(belowLower), "just below 18° is rejected (MR1-002)")
+            XCTAssertFalse(RecordingHudPalette.isWarm(aboveUpper), "just above 55° is rejected (MR1-002)")
 
             let channelOnly = RGB8(0xFF, 0xF0, 0xE0)
             XCTAssertFalse(RecordingHudPalette.isWarm(channelOnly), "#FFF0E0 fails the channel bound only")
@@ -443,6 +471,195 @@ final class RecordingHudPaletteTests: OfflineTestCase {
             }
         }
     }
+
+    func testHudAppliesPaletteToEveryColorSite() async throws {
+        try await MainActor.run {
+            let hud = RecordingHudController(show: { _ in }, hide: { _ in })
+            let background = try XCTUnwrap(hud.panel.contentView as? NSVisualEffectView)
+            XCTAssertEqual(background.material, .hudWindow)
+            XCTAssertEqual(background.blendingMode, .behindWindow)
+            XCTAssertEqual(background.state, .active)
+            XCTAssertEqual(background.layer?.cornerRadius, 14)
+            XCTAssertEqual(background.identifier?.rawValue, "recording-hud")
+            XCTAssertEqual(background.appearance?.name, .darkAqua)
+            XCTAssertEqual(background.effectiveAppearance.name, .darkAqua)
+
+            let tints = hudDescendants(background).compactMap { $0 as? RecordingHudGlassTintView }
+            XCTAssertEqual(tints.count, 1, "exactly one passive glass tint view")
+            let tint = try XCTUnwrap(tints.first)
+            let tintColor = try layerColor(tint.layer)
+            XCTAssertEqual(tintColor.type, .componentBased, "the tint is not a system colour")
+            try assertPaletteColor(tintColor, RecordingHudPalette.smokedGlassTint,
+                                   alpha: RecordingHudPalette.smokedGlassTintAlpha, "glass tint")
+
+            let listening: NSTextField = try XCTUnwrap(hudView("recording-listening", in: background) as? NSTextField)
+            XCTAssertEqual(listening.stringValue, "● Listening…")
+            let title = listening.attributedStringValue
+            XCTAssertEqual(title.string, "● Listening…")
+            let dot = try XCTUnwrap(title.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? NSColor)
+            XCTAssertEqual(dot.type, .componentBased, "the dot is not a system colour")
+            XCTAssertEqual(try paletteRGB8(dot), RecordingHudPalette.emberDot, "the ● glyph is ember")
+            for index in 1..<title.length {
+                let color = try XCTUnwrap(title.attribute(.foregroundColor, at: index, effectiveRange: nil) as? NSColor)
+                XCTAssertEqual(try paletteRGB8(color), RecordingHudPalette.primaryText,
+                               "title character \(index) is primary text")
+            }
+
+            let timer: NSTextField = try XCTUnwrap(hudView("recording-elapsed", in: background) as? NSTextField)
+            let timerColor = try XCTUnwrap(timer.textColor)
+            XCTAssertEqual(timerColor.type, .componentBased, "the timer is not a system colour")
+            XCTAssertEqual(try paletteRGB8(timerColor), RecordingHudPalette.secondaryText)
+            let hint: NSTextField = try XCTUnwrap(hudView("recording-release-hint", in: background) as? NSTextField)
+            let hintColor = try XCTUnwrap(hint.textColor)
+            XCTAssertEqual(hintColor.type, .componentBased, "the hint is not a system colour")
+            XCTAssertEqual(try paletteRGB8(hintColor), RecordingHudPalette.secondaryText)
+            let engine: NSTextField = try XCTUnwrap(hudView("recording-engine", in: background) as? NSTextField)
+            let engineColor = try XCTUnwrap(engine.textColor)
+            XCTAssertEqual(engineColor.type, .componentBased, "the engine label is not a system colour")
+            XCTAssertEqual(try paletteRGB8(engineColor), RecordingHudPalette.primaryText)
+
+            let chip = try XCTUnwrap(engine.superview, "the engine label lives in the chip")
+            let chipColor = try layerColor(chip.layer)
+            XCTAssertEqual(chipColor.type, .componentBased, "the chip fill is not a system colour")
+            try assertPaletteColor(chipColor, RecordingHudPalette.chipFill,
+                                   alpha: RecordingHudPalette.chipFillAlpha, "engine-chip fill")
+
+            // Every site above is pinned to an explicit sRGB palette value, so none resolves to a system colour.
+        }
+    }
+
+    func testHudPinsDarkAppearanceInBothSystemAppearances() async throws {
+        try await MainActor.run {
+            let app = NSApplication.shared
+            let previous = app.appearance
+            defer { app.appearance = previous }
+            for host in [NSAppearance.Name.aqua, .darkAqua] {
+                app.appearance = NSAppearance(named: host)
+                XCTAssertEqual(app.appearance?.name, host)
+                XCTAssertEqual(NSView().effectiveAppearance.name, host,
+                               "the host appearance is applied to an unpinned view")
+                let hud = RecordingHudController(show: { _ in }, hide: { _ in })
+                let background = try XCTUnwrap(hud.panel.contentView as? NSVisualEffectView)
+                XCTAssertEqual(background.appearance?.name, .darkAqua,
+                               "the effect view is pinned under \(host.rawValue)")
+                XCTAssertEqual(background.effectiveAppearance.name, .darkAqua,
+                               "the effective appearance stays dark under \(host.rawValue)")
+
+                let listening: NSTextField = try XCTUnwrap(
+                    hudView("recording-listening", in: background) as? NSTextField)
+                let title = listening.attributedStringValue
+                let dot = try XCTUnwrap(title.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? NSColor)
+                XCTAssertEqual(try paletteRGB8(dot), RecordingHudPalette.emberDot,
+                               "the ember dot does not follow the host appearance")
+                for index in 1..<title.length {
+                    let color = try XCTUnwrap(
+                        title.attribute(.foregroundColor, at: index, effectiveRange: nil) as? NSColor)
+                    XCTAssertEqual(try paletteRGB8(color), RecordingHudPalette.primaryText,
+                                   "title character \(index) is primary under \(host.rawValue)")
+                }
+                let tint = try XCTUnwrap(
+                    hudDescendants(background).compactMap { $0 as? RecordingHudGlassTintView }.first)
+                try assertPaletteColor(try layerColor(tint.layer), RecordingHudPalette.smokedGlassTint,
+                                       alpha: RecordingHudPalette.smokedGlassTintAlpha,
+                                       "the tint stays explicit under \(host.rawValue)")
+            }
+        }
+    }
+
+    func testHudKeepsGeometryControlsAndAccessibilityLabels() async throws {
+        try await MainActor.run {
+            XCTAssertEqual(RecordingHudController.hudFrame(in: NSRect(x: 0, y: 0, width: 1440, height: 875)),
+                           NSRect(x: 505, y: 28, width: 430, height: 140))
+            XCTAssertEqual(RecordingHudController.hudFrame(in: NSRect(x: 0, y: 0, width: 320, height: 200)),
+                           NSRect(x: 0, y: 28, width: 320, height: 140))
+            XCTAssertEqual(RecordingHudController.hudFrame(in: NSRect(x: 0, y: 0, width: 1440, height: 120)),
+                           NSRect(x: 505, y: 0, width: 430, height: 120))
+
+            var shown = 0
+            let hud = RecordingHudController(show: { _ in shown += 1 }, hide: { _ in })
+            let background = try XCTUnwrap(hud.panel.contentView as? NSVisualEffectView)
+            XCTAssertEqual(background.frame.size, NSSize(width: 430, height: 140))
+            XCTAssertTrue(hud.panel.styleMask.contains(.borderless))
+            XCTAssertTrue(hud.panel.styleMask.contains(.nonactivatingPanel))
+            XCTAssertTrue(hud.panel.isFloatingPanel)
+            XCTAssertEqual(hud.panel.level, .floating)
+            XCTAssertTrue(hud.panel.ignoresMouseEvents)
+            XCTAssertFalse(hud.panel.hidesOnDeactivate)
+            XCTAssertTrue(hud.panel.becomesKeyOnlyIfNeeded)
+            XCTAssertFalse(hud.panel.isOpaque)
+            XCTAssertEqual(hud.panel.backgroundColor, .clear)
+            XCTAssertTrue(hud.panel.hasShadow)
+            XCTAssertTrue(hud.panel.collectionBehavior.contains(.canJoinAllSpaces))
+            XCTAssertTrue(hud.panel.collectionBehavior.contains(.fullScreenAuxiliary))
+
+            hud.positionPanel(in: NSRect(x: 0, y: 0, width: 1440, height: 875))
+            XCTAssertEqual(hud.panel.frame, NSRect(x: 505, y: 28, width: 430, height: 140))
+            hud.positionPanel(in: NSRect(x: 0, y: 0, width: 320, height: 200))
+            XCTAssertEqual(hud.panel.frame, NSRect(x: 0, y: 28, width: 320, height: 140))
+            hud.positionPanel(in: NSRect(x: 0, y: 0, width: 1440, height: 120))
+            XCTAssertEqual(hud.panel.frame, NSRect(x: 505, y: 0, width: 430, height: 120))
+
+            let nodes = hudDescendants(background)
+            for identifier in ["recording-hud", "recording-listening", "recording-elapsed", "recording-engine",
+                               "recording-release-hint", "recording-waveform"] {
+                XCTAssertEqual(nodes.filter { $0.identifier?.rawValue == identifier }.count, 1, identifier)
+            }
+            XCTAssertEqual(nodes.compactMap { $0.identifier?.rawValue }.count, 6,
+                           "no identifier is added or duplicated")
+            let controls = nodes.compactMap { $0 as? NSControl }
+            XCTAssertEqual(controls.count, 4, "the HUD has exactly the four labels as controls")
+            XCTAssertTrue(controls.allSatisfy { $0 is NSTextField })
+            XCTAssertTrue(nodes.compactMap { $0 as? NSButton }.isEmpty)
+            XCTAssertTrue(nodes.compactMap { $0 as? NSSlider }.isEmpty)
+            XCTAssertTrue(nodes.compactMap { $0 as? NSSecureTextField }.isEmpty)
+            XCTAssertTrue(nodes.compactMap { $0 as? NSTextView }.isEmpty)
+
+            let tint = try XCTUnwrap(background.subviews.compactMap { $0 as? RecordingHudGlassTintView }.first)
+            XCTAssertNil(tint.identifier)
+            XCTAssertNil(tint.accessibilityLabel())
+            XCTAssertFalse(tint is NSControl)
+            let tintIndex = try XCTUnwrap(background.subviews.firstIndex { $0 === tint })
+            let stackIndex = try XCTUnwrap(background.subviews.firstIndex { $0 is NSStackView })
+            XCTAssertLessThan(tintIndex, stackIndex, "the tint is added below the existing stack")
+
+            let listening: NSTextField = try XCTUnwrap(hudView("recording-listening", in: background) as? NSTextField)
+            let timer: NSTextField = try XCTUnwrap(hudView("recording-elapsed", in: background) as? NSTextField)
+            let engine: NSTextField = try XCTUnwrap(hudView("recording-engine", in: background) as? NSTextField)
+            let hint: NSTextField = try XCTUnwrap(hudView("recording-release-hint", in: background) as? NSTextField)
+            let waveform: RecordingWaveformView = try XCTUnwrap(
+                hudView("recording-waveform", in: background) as? RecordingWaveformView)
+
+            XCTAssertEqual(listening.stringValue, "● Listening…")
+            XCTAssertEqual(timer.stringValue, "0:00")
+            XCTAssertEqual(engine.stringValue, "")
+            XCTAssertEqual(hint.stringValue, "Release right Option to transcribe")
+            XCTAssertEqual(listening.font, .systemFont(ofSize: 18, weight: .semibold))
+            XCTAssertEqual(timer.font, .monospacedDigitSystemFont(ofSize: 18, weight: .regular))
+            XCTAssertEqual(engine.font, .systemFont(ofSize: 11, weight: .medium))
+            XCTAssertEqual(hint.font, .systemFont(ofSize: 10))
+            XCTAssertEqual(listening.accessibilityLabel(), "Recording: listening")
+            XCTAssertEqual(timer.accessibilityLabel(), "Recording elapsed time")
+            XCTAssertEqual(engine.accessibilityLabel(), "Pinned recording engine and model")
+            XCTAssertEqual(hint.accessibilityLabel(), hint.stringValue)
+            XCTAssertEqual(waveform.accessibilityLabel(), "Live microphone levels")
+            XCTAssertNil(engine.toolTip)
+
+            var projection = DictationProjection()
+            let generation = UUID(), session = UUID()
+            projection.replaceController(generation)
+            projection.accept(DictationUpdate(controllerGeneration: generation, sessionID: session, sequence: 1,
+                phase: .recording, elapsedSeconds: 65, normalizedLevel: 0.5,
+                engineLabel: "Gemini · pinned-model", outcome: nil))
+            hud.render(projection)
+            XCTAssertEqual(shown, 1, "the injected show spy receives exactly one presentation")
+            XCTAssertEqual(engine.toolTip, "Gemini · pinned-model")
+            XCTAssertEqual(timer.stringValue, "1:05")
+            if let screen = NSScreen.main ?? NSScreen.screens.first {
+                XCTAssertEqual(hud.panel.frame, RecordingHudController.hudFrame(in: screen.visibleFrame),
+                               "the screen-picking caller uses the pure placement helper")
+            }
+        }
+    }
 }
 
 /// The deterministic 16-value backdrop grid of T-007: 0, 17, …, 238, 255, including all eight corners.
@@ -507,4 +724,30 @@ private func waveformBitmap(levels: [Float]) throws -> NSBitmapImageRep {
     view.levels = levels
     view.draw(bounds)
     return bitmap
+}
+
+@MainActor
+private func hudDescendants(_ root: NSView?) -> [NSView] {
+    guard let root else { return [] }
+    return [root] + root.subviews.flatMap { hudDescendants($0) }
+}
+
+@MainActor
+private func hudView(_ identifier: String, in root: NSView?) -> NSView? {
+    hudDescendants(root).first { $0.identifier?.rawValue == identifier }
+}
+
+@MainActor
+private func layerColor(_ layer: CALayer?) throws -> NSColor {
+    let color = try XCTUnwrap(layer?.backgroundColor, "layer background colour")
+    return try XCTUnwrap(NSColor(cgColor: color), "layer colour converts to NSColor")
+}
+
+@MainActor
+private func assertPaletteColor(_ color: NSColor, _ rgb: RGB8, alpha: CGFloat,
+                                _ message: String = "",
+                                file: StaticString = #filePath, line: UInt = #line) throws {
+    XCTAssertEqual(try paletteRGB8(color), rgb, message, file: file, line: line)
+    let resolved = try XCTUnwrap(color.usingColorSpace(.sRGB), message, file: file, line: line)
+    XCTAssertEqual(resolved.alphaComponent, alpha, accuracy: 0.001, message, file: file, line: line)
 }

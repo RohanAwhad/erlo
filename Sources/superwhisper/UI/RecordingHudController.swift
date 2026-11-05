@@ -142,6 +142,22 @@ enum RecordingHudPalette {
     }
 }
 
+/// Passive smoked-glass tint behind the HUD stack: colour only, no identity, label or control behavior.
+@MainActor
+final class RecordingHudGlassTintView: NSView {
+    init() {
+        super.init(frame: .zero)
+        wantsLayer = true
+        layer?.backgroundColor = RecordingHudPalette.color(
+            RecordingHudPalette.smokedGlassTint,
+            alpha: RecordingHudPalette.smokedGlassTintAlpha
+        ).cgColor
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
+}
+
 @MainActor
 final class RecordingHudController {
     let panel: NSPanel
@@ -212,27 +228,44 @@ final class RecordingHudController {
         background.layer?.cornerRadius = 14
         background.layer?.masksToBounds = true
         background.identifier = NSUserInterfaceItemIdentifier("recording-hud")
+        background.appearance = NSAppearance(named: .darkAqua)
         panel.contentView = background
+
+        let tint = RecordingHudGlassTintView()
+        tint.translatesAutoresizingMaskIntoConstraints = false
+        background.addSubview(tint)
+        NSLayoutConstraint.activate([
+            tint.leadingAnchor.constraint(equalTo: background.leadingAnchor),
+            tint.trailingAnchor.constraint(equalTo: background.trailingAnchor),
+            tint.topAnchor.constraint(equalTo: background.topAnchor),
+            tint.bottomAnchor.constraint(equalTo: background.bottomAnchor),
+        ])
 
         let listening = NSTextField(labelWithString: "● Listening…")
         listening.font = .systemFont(ofSize: 18, weight: .semibold)
-        let title = NSMutableAttributedString(string: listening.stringValue)
-        title.addAttribute(.foregroundColor, value: NSColor.systemRed, range: NSRange(location: 0, length: 1))
+        let title = NSMutableAttributedString(
+            string: listening.stringValue,
+            attributes: [.foregroundColor: RecordingHudPalette.color(RecordingHudPalette.primaryText)]
+        )
+        title.addAttribute(.foregroundColor,
+                           value: RecordingHudPalette.color(RecordingHudPalette.emberDot),
+                           range: NSRange(location: 0, length: 1))
         listening.attributedStringValue = title
         listening.identifier = NSUserInterfaceItemIdentifier("recording-listening")
         listening.setAccessibilityLabel("Recording: listening")
         timerLabel.font = .monospacedDigitSystemFont(ofSize: 18, weight: .regular)
-        timerLabel.textColor = .secondaryLabelColor
+        timerLabel.textColor = RecordingHudPalette.color(RecordingHudPalette.secondaryText)
         timerLabel.identifier = NSUserInterfaceItemIdentifier("recording-elapsed")
         timerLabel.setAccessibilityLabel("Recording elapsed time")
         engineLabel.font = .systemFont(ofSize: 11, weight: .medium)
         engineLabel.lineBreakMode = .byTruncatingTail
+        engineLabel.textColor = RecordingHudPalette.color(RecordingHudPalette.primaryText)
         engineLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         engineLabel.identifier = NSUserInterfaceItemIdentifier("recording-engine")
         engineLabel.setAccessibilityLabel("Pinned recording engine and model")
         let hint = NSTextField(labelWithString: "Release right Option to transcribe")
         hint.font = .systemFont(ofSize: 10)
-        hint.textColor = .secondaryLabelColor
+        hint.textColor = RecordingHudPalette.color(RecordingHudPalette.secondaryText)
         hint.identifier = NSUserInterfaceItemIdentifier("recording-release-hint")
         hint.setAccessibilityLabel(hint.stringValue)
         waveform.identifier = NSUserInterfaceItemIdentifier("recording-waveform")
@@ -240,7 +273,10 @@ final class RecordingHudController {
         let chip = NSView()
         chip.wantsLayer = true
         chip.layer?.cornerRadius = 9
-        chip.layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(0.08).cgColor
+        chip.layer?.backgroundColor = RecordingHudPalette.color(
+            RecordingHudPalette.chipFill,
+            alpha: RecordingHudPalette.chipFillAlpha
+        ).cgColor
         engineLabel.translatesAutoresizingMaskIntoConstraints = false
         chip.addSubview(engineLabel)
         NSLayoutConstraint.activate([
@@ -274,16 +310,23 @@ final class RecordingHudController {
         return row
     }
 
-    private func positionPanel() {
-        guard let screen = NSScreen.main ?? NSScreen.screens.first else { return }
-        let visible = screen.visibleFrame
-        let size = NSSize(width: min(430, visible.width), height: min(140, visible.height))
-        panel.setFrame(NSRect(
-            x: visible.midX - size.width / 2,
-            y: min(visible.maxY - size.height, visible.minY + 28),
+    static func hudFrame(in visibleFrame: NSRect) -> NSRect {
+        let size = NSSize(width: min(430, visibleFrame.width), height: min(140, visibleFrame.height))
+        return NSRect(
+            x: visibleFrame.midX - size.width / 2,
+            y: min(visibleFrame.maxY - size.height, visibleFrame.minY + 28),
             width: size.width,
             height: size.height
-        ), display: false)
+        )
+    }
+
+    func positionPanel(in visibleFrame: NSRect) {
+        panel.setFrame(Self.hudFrame(in: visibleFrame), display: false)
+    }
+
+    private func positionPanel() {
+        guard let screen = NSScreen.main ?? NSScreen.screens.first else { return }
+        positionPanel(in: screen.visibleFrame)
     }
 }
 
