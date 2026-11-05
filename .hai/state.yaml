@@ -6,7 +6,7 @@ project:
 
 snapshot:
   source_session: session-645abfef-68cf-4f65-add9-94e8bf865b27
-  captured_through: seq-1482
+  captured_through: 8afa6282-3e11-4d59-9667-6de528b1169f
   semantics: current_state_at_capture
   superseded_entries: omitted
   historical_source: git
@@ -500,6 +500,30 @@ evidence:
     quote: |-
       yes, and push to origin main
 
+  H54:
+    actor: human
+    type: direct_instruction
+    source_ref: 433e792c-5a5d-4a20-9c99-3d48bcf772e0
+    quote: |-
+      arbitrary combo. anything is allowed. the user can decide on their own
+      warn user for OS combos
+      dont worry about releases
+
+  H55:
+    actor: human
+    type: direct_instruction
+    source_ref: 8afa6282-3e11-4d59-9667-6de528b1169f
+    quote: |-
+      /hai-checkpoint-intent about the shortcut. we should do exact match
+
+  H56:
+    actor: human
+    type: direct_instruction
+    source_ref: b7a36a47-1c18-4536-9db9-0514e9688d60
+    quote: |-
+      lets talk about 
+      #6 feat: user-selectable dictation shortcut — persisted configurable hold-to-talk shortcut (right Option stays default), conflicts reported, shown on setup page. No .hai intent (INT-017 was deleted at H51).
+
 human_approved:
   intents:
     - id: INT-001
@@ -940,6 +964,42 @@ human_approved:
             File the transcription history as a GitHub issue and add it to the v1.0.0 milestone.
           evidence: [H51]
 
+    - id: INT-020
+      scope: project
+      lifecycle: active
+      statement: >-
+        The dictation shortcut is user-selectable: hold-to-talk works with any key combination the
+        user binds (right Option remains the default), the bound combination is matched exactly,
+        persists across launches and is shown on the setup page, and combinations reserved by macOS
+        or other system shortcuts are warned about rather than blocked.
+      evidence: [H46, H54, H55, H56]
+      decisions:
+        - id: DEC-071
+          statement: >-
+            Right Option stays the default hold-to-talk shortcut; a configuration without a saved
+            shortcut keeps today's behaviour.
+          evidence: [H46]
+        - id: DEC-072
+          statement: >-
+            Any key combination may be bound, including modifier-only combinations. Echo pre-blocks
+            nothing, the user decides what combination they want.
+          evidence: [H54]
+        - id: DEC-073
+          statement: >-
+            Matching is exact: the bound combination triggers only when exactly its modifiers and key
+            are held, so holding an extra modifier does not fire the shortcut.
+          evidence: [H55]
+        - id: DEC-074
+          statement: >-
+            Combinations commonly reserved by macOS or other system shortcuts surface a warning; the
+            user may keep the combination anyway.
+          evidence: [H54]
+        - id: DEC-075
+          statement: >-
+            The chosen shortcut persists across launches, applies from the next dictation session, is
+            shown on the setup page, and shortcut conflicts are reported instead of failing silently.
+          evidence: [H56]
+
 agent_context:
   research:
     - id: RES-001
@@ -1095,6 +1155,18 @@ agent_context:
         app delegate's applicationDidBecomeActive.
       basis: code_inspection
       source_ref: seq-1068
+
+    - id: RES-020
+      intent_ids: [INT-020]
+      statement: >-
+        The shipped hotkey path is modifier-only: GlobalModifierMonitor watches .flagsChanged with a
+        hardcoded keyCode 61 + maskAlternate (event tap, NSEvent global monitor, and a 35 ms poll using
+        CGEventSource.keyState), MainPageRuntime builds it from rightOptionKeyCode, PersistedConfig has
+        no shortcut field, and the setup page only prints a static hotkey-status string. A selectable
+        arbitrary shortcut therefore needs a generalized matcher plus key-event backends, a new
+        nullable config field, and a shortcut capture control on the setup page.
+      basis: code_inspection
+      source_ref: seq-1882
 
   assumptions:
     - id: ASM-001
