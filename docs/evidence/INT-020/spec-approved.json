@@ -1,0 +1,169 @@
+{
+  "category": "SPEC_APPROVED",
+  "intent": "INT-020",
+  "workspace": {
+    "source_root": "/Users/rawhad/1_Projects/personal_projects/superwhisper",
+    "worktree_root": "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-020-dictation-shortcut",
+    "branch": "hai/INT-020-dictation-shortcut",
+    "base_commit": "9a268e5442a35285aad2f26ac46689427d019633"
+  },
+  "session_id": "session-6efac402-fdb9-406f-9935-0ca902b6af06",
+  "session_id_prior_provenance": "session-645abfef-68cf-4f65-add9-94e8bf865b27",
+  "spec_path": "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-020-dictation-shortcut/docs/dictation-shortcut-spec.md",
+  "spec_path_repo_relative": "docs/dictation-shortcut-spec.md",
+  "spec_version": "draft 3, revision 3c; independently PASSed by spec-review-r4 (2026-11-04)",
+  "spec_sha256": "4c3a790cd52467d516a7926ad732e68d54613b3b1a7932c718b60806d0ba2d87",
+  "spec_lines": 942,
+  "hai_state_path": "/Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-020-dictation-shortcut/.hai/state.yaml",
+  "hai_state_sha256": "9c427a0cd44daefb8ec39a840db0323b0b5304cf362a4b69cae9b686f9928fad",
+  "hai_state_lines": 1365,
+  "hai_captured_through": "session-6efac402-fdb9-406f-9935-0ca902b6af06#question-int020-spec-conflicts",
+  "hai_validator": "cd <worktree> && bun .hai/scripts/validate-state.ts .hai/state.yaml -> exit 0; valid: 16 intents, 71 decisions, 7 instructions, 18 research, 7 assumptions, 10 observations, 4 unapproved actions, 59 evidence, 1 open questions",
+  "hai_version_or_commit": "working-tree .hai/state.yaml at base 9a268e5; one authorized human checkpoint delta of 3 hunks (captured_through, H60, DEC-079/DEC-080), 23 insertions / 1 deletion; all other INT-020 base records byte-identical",
+  "hai_authority_delta": {
+    "records_added": ["H60 (explicit_selection: exact match everywhere; fn bindable)", "DEC-079 (exact matching applies to every binding, including the implicit right Option default; DEC-071 reads as default-without-migration)", "DEC-080 (fn bindable as a modifier-only hold-to-talk key; Caps Lock excluded because it latches)"],
+    "why": "resolves the two round-2 HUMAN_ESCALATION findings SR2-001 and SR2-002 with verbatim question-tool selections",
+    "recorded_via": "hai-escalation-router -> human answer -> hai-checkpoint-intent (worktree-local checkpoint, validated)",
+    "renumbering": "records were allocated as H60/DEC-079/DEC-080 (above the union-max of the source checkout's newer INT-021/INT-022 records) to keep a later branch-to-main reconciliation a pure union rather than an ID collision"
+  },
+  "source_reconciliation": {
+    "events": 2,
+    "snapshots": [
+      "logs/hai-build-loop/INT-020/source-drift-20261104T2105.json",
+      "logs/hai-build-loop/INT-020/source-drift-20261104T2305.json"
+    ],
+    "disposition_record": "docs/evidence/INT-020/spec/source-reconciliation.md",
+    "result": "source-checkout advances were scoped to other intents; run authority kept the prepared snapshot; worktree.py verify green (\"source_changes\": [])",
+    "delivery_note": "the source checkout's newer copy does not contain H60/DEC-079/DEC-080; delivery must carry this branch's .hai checkpoint delta into the project of record when the branch is reconciled into main (separate, human-authorized step)"
+  },
+  "trace_coverage": {
+    "result": "all 12 normative R-* map to human-approved INT/DEC/INS records; reviewer r4 independently confirmed 26 of 30 applicable records cited by ID with verbatim-matching text and the remaining 4 realized by preservation/exclusion, none contradicted; agent-owned clauses carry explicit 'derived from INT-020; agent-owned detail — SD-*' markers",
+    "rows": [
+      {"id": "R-001", "human_authority": "DEC-071, DEC-079", "realization": "F-004; UC-001/006; T-004/T-007"},
+      {"id": "R-002", "human_authority": "DEC-072, DEC-080, INT-020", "realization": "F-002/006; UC-002/003; T-001/T-002"},
+      {"id": "R-003", "human_authority": "DEC-073, DEC-079", "realization": "F-003; UC-001/004; T-001/T-008"},
+      {"id": "R-004", "human_authority": "INT-020, DEC-075, H46 (+agent-owned SD-008)", "realization": "F-001/002/006; UC-002/003; T-002/T-006"},
+      {"id": "R-005", "human_authority": "DEC-075 (+agent-owned SD-001/SD-015)", "realization": "F-001/004/005; UC-002/003/006; T-004"},
+      {"id": "R-006", "human_authority": "DEC-075", "realization": "F-001/F-005; UC-007; T-005/T-007"},
+      {"id": "R-007", "human_authority": "DEC-075, DEC-071, DEC-043 (+agent-owned SD-011)", "realization": "F-001; UC-001/002; T-006/T-007/T-012"},
+      {"id": "R-008", "human_authority": "DEC-074", "realization": "F-006; UC-005; T-003/T-006"},
+      {"id": "R-009", "human_authority": "DEC-075 (+agent-owned SD-012)", "realization": "F-004/007; UC-008; T-005/T-006/T-012"},
+      {"id": "R-010", "human_authority": "agent-owned (SD-009); resting default from DEC-071", "realization": "F-005; UC-008; T-004"},
+      {"id": "R-011", "human_authority": "INT-009 DEC-029/030/035-041/043; DEC-071; DEC-079; INT-014 DEC-055/066/067; INT-018 DEC-060/061/068", "realization": "T-010 (full suite); G4; disclosed deltas list"},
+      {"id": "R-012", "human_authority": "INT-005 DEC-020, DEC-022", "realization": "G6; docs row in 4.1"}
+    ],
+    "build_constraints": [
+      {"id": "C-001", "rule": "PasteboardInvariantTests passes unmodified (byte-pinned); its family-B tokens including maskCommand are textually forbidden in every scanned product/test file, comments included; the Command flag must be mapped token-free (NSEvent.ModifierFlags rawValue)."},
+      {"id": "C-002", "rule": "No new try/catch or do/catch block in Sources or Tests."},
+      {"id": "C-003", "rule": "Automated tests stay offline; inject capture source, key/flag state, clock, monitor factory, config URLs."},
+      {"id": "C-004", "rule": "Minimal diff; no new dependency/target; new source in the existing Echo target."},
+      {"id": "C-005", "rule": "devlogs.md is updated per repo policy (not a human requirement)."}
+    ]
+  },
+  "automated_tests": {
+    "counts": {"baseline_discovered": 336, "new_methods": 47, "expected_total": 383},
+    "suites": [
+      {"id": "T-001", "suite": "ShortcutMatcherTests", "methods": 9},
+      {"id": "T-002", "suite": "ShortcutCaptureReducerTests", "methods": 8},
+      {"id": "T-003", "suite": "ShortcutReservedClassifierTests", "methods": 6},
+      {"id": "T-008", "suite": "ShortcutPressTrackerTests", "methods": 6},
+      {"id": "T-004", "suite": "AppConfigTests", "methods": 6},
+      {"id": "T-005", "suite": "MainPageRuntimeTests", "methods": 4},
+      {"id": "T-012", "suite": "MainPageRuntimeTests", "methods": 1},
+      {"id": "T-006", "suite": "MainPageViewTests", "methods": 4},
+      {"id": "T-007", "suite": "MainPageStateTests", "methods": 3},
+      {"id": "T-009", "suite": "PasteboardInvariantTests (unmodified, byte-pinned)", "methods": 8},
+      {"id": "T-010", "suite": "full swift test", "methods": 383},
+      {"id": "T-011", "suite": "reviewer scope audits (G5/G6)"}
+    ],
+    "commands": [
+      "swift build",
+      "swift test --filter 'EchoTests.ShortcutMatcherTests'",
+      "swift test --filter 'EchoTests.ShortcutCaptureReducerTests'",
+      "swift test --filter 'EchoTests.ShortcutReservedClassifierTests'",
+      "swift test --filter 'EchoTests.ShortcutPressTrackerTests'",
+      "swift test --filter 'EchoTests.AppConfigTests'",
+      "swift test --filter 'EchoTests.MainPageRuntimeTests'",
+      "swift test --filter 'EchoTests.MainPageViewTests'",
+      "swift test --filter 'EchoTests.MainPageStateTests'",
+      "swift test --filter 'EchoTests.PasteboardInvariantTests'",
+      "swift test list | grep -c 'EchoTests\\.'",
+      "swift test"
+    ]
+  },
+  "manual_use_cases": [
+    {"id": "UC-001", "steps": ["fresh install with no config.json", "hold right Option", "release to transcribe"], "expected_outcomes": ["dictation starts", "release transcribes+inserts", "R-007 strings match base copy apart from the two documented case fixes"]},
+    {"id": "UC-002", "steps": ["open Setup", "record Cmd+Shift+D", "hold Cmd+Shift+D", "release"], "expected_outcomes": ["binding saved", "named in card, idle status line, dictation status and diagnostics", "dictation transcribes"]},
+    {"id": "UC-003", "steps": ["bind a modifier-only combo (right Option re-bound explicitly, Ctrl+Option, or fn alone)", "use it", "quit and relaunch", "use it again"], "expected_outcomes": ["binding persists", "works on the first session after relaunch"]},
+    {"id": "UC-004", "steps": ["default: hold Shift+right Option", "custom: hold Cmd+Shift+Ctrl+D", "start Cmd+Shift+D and press Ctrl mid-hold, then release Ctrl, then release D"], "expected_outcomes": ["no dictation for the extra-modifier cases", "mid-hold extra modifier keeps recording", "only releasing D ends it"]},
+    {"id": "UC-005", "steps": ["record Cmd+Space"], "expected_outcomes": ["reserved warning visible beside the control", "binding kept and functional"]},
+    {"id": "UC-006", "steps": ["bind a shortcut", "quit and relaunch"], "expected_outcomes": ["binding restored and active from the first monitor build"]},
+    {"id": "UC-007", "steps": ["start a dictation", "save a different binding before release", "release", "dictate again"], "expected_outcomes": ["current session finishes on the old binding", "next session uses the new binding"]},
+    {"id": "UC-008", "steps": ["force monitor start failure", "hand-edit an unusable dictation_shortcut", "make the shortcut write fail", "press Reset to default"], "expected_outcomes": ["each conflict is visible in the UI (not log-only)", "reset restores right Option and removes the field"]}
+  ],
+  "manual_checks": [
+    {"id": "MV-001", "status": "NOT RUN"}, {"id": "MV-002", "status": "NOT RUN"}, {"id": "MV-003", "status": "NOT RUN"},
+    {"id": "MV-004", "status": "NOT RUN"}, {"id": "MV-005", "status": "NOT RUN"}, {"id": "MV-006", "status": "NOT RUN"},
+    {"id": "MV-007", "status": "NOT RUN"}
+  ],
+  "done_gates": {
+    "G0a": "bun .hai/scripts/validate-state.ts .hai/state.yaml -> exact validator summary; shasum -a 256 .hai/state.yaml -> 9c427a0c…; git status --porcelain pre-build exactly [' M .hai/state.yaml','?? docs/dictation-shortcut-spec.md','?? docs/evidence/INT-020/']; post-build exactly the G5 allowlist",
+    "G0b": "orchestrator-owned: worktree.py verify -> matching identity + source_changes []; source drift by another intent is a reconciliation event, never a builder defect",
+    "G1": "swift build -> exit 0",
+    "G2": "the four new pure suites -> 0 failures (G2 requires exact listed counts; if the builder adds methods while stabilizing, G4's >= 383 and 0 failures govern and the reviewer records the deviation)",
+    "G3": "AppConfigTests >= 19, MainPageRuntimeTests >= 25, MainPageViewTests >= 24, MainPageStateTests >= 23, PasteboardInvariantTests green",
+    "G4": "swift test list | grep -c -> >= 383; full swift test -> 0 failures",
+    "G5": "scope tripwires: .hai delta limited to the authorized checkpoint, C-002 scan of tracked diff + untracked files, path allowlist, pasteboard guard status+sha pin vs HEAD, no NSPasteboard in the six changed files",
+    "G6": "case-insensitive doc greps: README/SETUP/AGENTS/devlogs right-option mentions described as the default; docs/SETUP.md documents dictation_shortcut; README/SETUP named",
+    "G7": "git rev-parse HEAD == base, empty 9a268e5..HEAD, test ! -e dist",
+    "G8": "reviewer-owned integration evidence under logs/hai-build-loop/INT-020/ verified against raw logs"
+  },
+  "milestones": [
+    {"id": "M1", "title": "Shortcut contracts, config persistence, matcher/capture/tracker and the generalized monitor", "includes": ["Sources/superwhisper/DictationShortcut.swift (new)", "Transcriber.swift persisted field + encode contract + save seam", "HotkeyMonitor.swift rename/generalization/capture source/filter widening", "pure suite T-001/T-002/T-003/T-008 + T-004 config tests", "compile-preserving updates to MainPageRuntime and test fixtures"], "gates": ["G0a/G0b", "G1", "G2", "G3 partial (AppConfigTests, PasteboardInvariantTests)", "G5", "G7"]},
+    {"id": "M2", "title": "Runtime, state and setup-page consumers", "includes": ["MainPageRuntime seams (makeMonitor binding, save seam, set/reset, launch log, HotkeyDiagnostics)", "AppStore event/open arm + updateDerivedTexts threading", "AppState/SetupState projections and copy", "EchoWindowController capture card + copy propagation", "AppDelegate wires", "HUD/History neutral copy", "T-005/T-006/T-007/T-012 + fixture updates"], "gates": ["G1", "G3", "G4 (targeted)", "G5"]},
+    {"id": "M3", "title": "Integration, documentation and hardening", "includes": ["MainPageIntegrationTests through the real delegate composition", "README/SETUP/AGENTS docs + devlogs entry", "full suite", "reviewer-owned integration runner for UC-001..008 where offline-provable"], "gates": ["G4 full", "G5", "G6", "G7", "G8"]}
+  ],
+  "unresolved_soft_assumptions": [
+    {"id": "ASM-001", "consequence": "if keyDown/keyUp are not observable under the existing Input Monitoring grant, key combinations degrade to poll-only and are reported through R-009(b); no new permission prompt"},
+    {"id": "ASM-002", "consequence": "if charactersIgnoringModifiers is unusable, the label falls back to the static table then 'Key N'; matching is unaffected"},
+    {"id": "ASM-003", "consequence": "no event replay: begin is evaluated over state observed since monitor start; a pre-held right Option fires the base-equivalent poll path"},
+    {"id": "ASM-004", "consequence": "reserved-combination coverage is a static, incomplete advisory table"},
+    {"id": "ASM-005", "consequence": "pure logic is testable without a run loop; if not, C-003 would be unsatisfiable"},
+    {"id": "ASM-006", "consequence": "336 baseline methods pass at this commit (independently confirmed by review r4: Executed 336, 0 failures)"}
+  ],
+  "reviewer_pass_evidence": {
+    "round": "spec-review-r4",
+    "verdict": "PASS",
+    "artifact": "docs/evidence/INT-020/spec-reviews/spec-review-r4.md (verbatim copy; raw logs/hai-build-loop/INT-020/spec-review-r4.md)",
+    "prior_rounds": ["r1 FAIL (precondition only)", "r2 FAIL (2 HUMAN_ESCALATION + 7 SPEC_BLOCKER + WARN/NIT)", "r3 FAIL (1 SPEC_BLOCKER + 2 WARN + 11 NIT)", "r4 PASS (no escalation, no blocker; 1 WARN + 7 NIT)"],
+    "independently_run_gates": "G0b green; G0a exact; swift build exit 0; baseline suites AppConfig 13 / MainPageRuntime 20 / MainPageView 20 / MainPageState 20 / AppBehavior 6 / PasteboardInvariant 8; full swift test Executed 336, 0 failures; G5.1/5.2/5.3/5.5 green or vacuous-pre-build; G5.4/G6 red only pre-build as designed; G7 green; C-001 token grep hits only the guard"
+  },
+  "warn_nit_dispositions": [
+    {"id": "SR4-W01", "severity": "WARN", "disposition": "carried into the build loop: the dictationShortcutChanged success arm must update ProviderSetupState without losing the Gemini Connected receipt, the authContext or an unsaved draft (add a lossless seam or re-observe); builder records the two-way choice and adds the regression assertion to T-007; reviewer verifies"},
+    {"id": "SR4-N01", "severity": "NIT", "disposition": "VoiceOver labels: builder updates the two accessibility labels when the visible strings become dynamic (or the reviewer records the accepted residual)"},
+    {"id": "SR4-N02", "severity": "NIT", "disposition": "the §8 sketch comment contains a forbidden literal; builder must not copy the literal — encode token-free per C-001"},
+    {"id": "SR4-N03", "severity": "NIT", "disposition": "G2 exact-count tension: builder aims for the listed counts; if stability requires extras, G4 ≥383 + 0 failures govern and the deviation is recorded"},
+    {"id": "SR4-N04", "severity": "NIT", "disposition": "Reset control UI action: fold an assertion into T-006 if cheap, else record as manual-only (MV-004)"},
+    {"id": "SR4-N05", "severity": "NIT", "disposition": "cross-wired token cases added to T-004's unusable-value method"},
+    {"id": "SR4-N06", "severity": "NIT", "disposition": "§4.1 must cover AppConfig.init(persisted:) mapping and the defaulted AppConfig parameter (55 construction sites)"},
+    {"id": "SR4-N07", "severity": "NIT", "disposition": "capture start() false branch must be specified: stay out of the recording state and surface the typed failure"}
+  ],
+  "exact_command_list": [
+    "cd /Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-020-dictation-shortcut",
+    "python3 /Users/rawhad/.dsh/skills/hai-build-loop/scripts/worktree.py verify --worktree-root /Users/rawhad/1_Projects/personal_projects/superwhisper/.hai-worktrees/INT-020-dictation-shortcut",
+    "bun .hai/scripts/validate-state.ts .hai/state.yaml",
+    "shasum -a 256 .hai/state.yaml",
+    "swift build",
+    "swift test --filter 'EchoTests.ShortcutMatcherTests'",
+    "swift test --filter 'EchoTests.ShortcutCaptureReducerTests'",
+    "swift test --filter 'EchoTests.ShortcutReservedClassifierTests'",
+    "swift test --filter 'EchoTests.ShortcutPressTrackerTests'",
+    "swift test --filter 'EchoTests.AppConfigTests'",
+    "swift test --filter 'EchoTests.MainPageRuntimeTests'",
+    "swift test --filter 'EchoTests.MainPageViewTests'",
+    "swift test --filter 'EchoTests.MainPageStateTests'",
+    "swift test --filter 'EchoTests.PasteboardInvariantTests'",
+    "swift test list | grep -c 'EchoTests\\.'",
+    "swift test"
+  ]
+}

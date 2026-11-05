@@ -19,18 +19,19 @@
 Echo is a macOS **hold-to-talk dictation** utility written in Swift (SwiftPM
 executable named `Echo`, in the directory `superwhisper/`):
 
-1. Hold the **right Option** key → the microphone records.
+1. Hold the **right Option** key (the default hold-to-talk shortcut; record another in **Dictation shortcut** on the Setup page) → the microphone records.
 2. Release → the audio is transcribed by the selected provider.
 3. The transcript is inserted at the cursor in whatever app is focused
    (synthetic Unicode keystrokes; no clipboard write and no `Cmd+V` fallback).
    Every successful dictation is also saved automatically to the **History** tab.
 
 The main window has two tabs: **Setup** (the default) and **History**. Setup is
-grouped into AI engine, Microphone, Keyboard access and Launch at login. A separate
-nonactivating HUD shows levels, elapsed time, the pinned engine/model and a release
-hint only while recording. Release hides the HUD; the setup page retains
-transcription/output outcomes. There is no Start button or third ready page:
-readiness shows right-Option guidance.
+grouped into AI engine, Microphone, Keyboard access, Dictation shortcut and Launch
+at login. A separate nonactivating HUD shows levels, elapsed time, the pinned
+engine/model and a release hint only while recording. Release hides the HUD; the
+setup page retains transcription/output outcomes. There is no Start button or third
+ready page: readiness shows guidance naming the active hold shortcut (right Option
+by default).
 
 The **History** tab lists saved transcripts newest-first with their full text and a
 **Copy** button per tile; **Clear** removes the whole list (the file becomes an empty
@@ -276,7 +277,8 @@ Blank Gemini location/model normalize to `global` / `gemini-3.5-flash` on Save.
   Refresh and Test re-read local saved state, and refresh never probes the
   network. Remote revocation/outages are not continuously monitored.
 - Typed failures remain visible without exposing credentials/response bodies. On
-  complete setup, the same page displays a non-actionable ready/right-Option hint.
+  complete setup, the same page displays a non-actionable ready hint naming the active
+  hold shortcut (right Option by default).
 
 ---
 
@@ -417,6 +419,7 @@ Path: `~/Library/Application Support/Echo/config.json` (plaintext JSON).
 | `gemini_location` | Gemini | `global` |
 | `gemini_model` | Gemini | `gemini-3.5-flash` |
 | `launch_at_login` | startup | optional Boolean; missing enables the once-after-setup default; explicit `false` wins |
+| `dictation_shortcut` | hold-to-talk | optional object; absent means the right Option default (see §10.2) |
 
 Example (Gemini on your own project):
 
@@ -456,6 +459,25 @@ commented lines are skipped, matching quotes and trailing `# comments` are
 stripped. Values produced by command substitution (`NAME=$(op read ...)`) are
 not resolved — put those directly in `config.json` instead.
 
+### 10.2 Dictation shortcut
+
+The Setup page's **Dictation shortcut** card shows the binding the next session will
+use. **Record shortcut** captures a new one (the button becomes **Cancel**; Escape
+also cancels), and **Reset to default** removes the saved override so the right
+Option default is used again.
+
+Bindings live under the optional `dictation_shortcut` key; absent means the right
+Option default. A modifier-only binding uses the sided physical keys
+(`{"dictation_shortcut":{"kind":"modifier_keys","modifier_keys":["option_right"]}}`);
+a key combination uses modifier flags plus a key code
+(`{"dictation_shortcut":{"kind":"key_combination","modifiers":["shift","command"],"key_code":2,"key_label":"D"}}`).
+
+Modifier-only combinations, including `fn` alone, are bindable; Caps Lock is not
+(it latches on press and has no hold gesture). A combination macOS commonly reserves
+(for example ⌘Space or ⌘⇧3) shows an advisory warning beside the card but is still
+saved and used. A new binding applies from the next session; a live recording
+finishes on the old one.
+
 ---
 
 ## 11. Verify end to end
@@ -466,7 +488,7 @@ login/TCC, write your clipboard or record microphone audio.
 
 1. Launch Echo; choose/save the provider; press Test (§7.1); grant permissions (§6).
    Review the startup preference (§5.1) before completing setup.
-2. Focus an editable target app. Hold **right Option**, speak a sentence, release.
+2. Focus an editable target app. Hold the default **right Option** (or your recorded shortcut), speak a sentence, release.
    The HUD should show levels/time/engine without taking focus, then hide on release.
 3. Confirm insertion, or — when Accessibility/PostEvent is missing — that the
    transcript is saved to the History tab. Close the setup
