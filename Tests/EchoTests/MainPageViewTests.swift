@@ -605,7 +605,7 @@ final class MainPageViewTests: OfflineTestCase {
             XCTAssertEqual(try XCTUnwrap(view("recording-elapsed", in: hud.panel.contentView) as? NSTextField).stringValue, "1:05")
             XCTAssertEqual(try XCTUnwrap(view("recording-engine", in: hud.panel.contentView) as? NSTextField).stringValue, "Gemini · pinned-model")
             XCTAssertEqual(try XCTUnwrap(view("recording-waveform", in: hud.panel.contentView) as? RecordingWaveformView).levels, [0, 0.25, 1])
-            XCTAssertTrue(try XCTUnwrap(view("recording-release-hint", in: hud.panel.contentView) as? NSTextField).stringValue.contains("right Option"))
+            XCTAssertTrue(try XCTUnwrap(view("recording-release-hint", in: hud.panel.contentView) as? NSTextField).stringValue.contains("Release to transcribe"))
             projection.accept(DictationUpdate(controllerGeneration: generation, sessionID: session,
                 sequence: 4, phase: .transcribing, elapsedSeconds: 65, normalizedLevel: nil,
                 engineLabel: "Gemini · pinned-model", outcome: nil))
@@ -728,7 +728,9 @@ final class MainPageViewTests: OfflineTestCase {
             controller.render(state)
             let empty: NSTextField = try control("history-empty", in: controller)
             XCTAssertFalse(empty.isHiddenOrHasHiddenAncestor)
-            XCTAssertFalse(empty.stringValue.isEmpty)
+            XCTAssertEqual(empty.stringValue,
+                           "No transcriptions yet. Hold your dictation shortcut to dictate; transcripts appear here.",
+                           "R-007: the History empty state stays binding-neutral")
             XCTAssertEqual(try text("history-count", in: controller), "0 of 1000 entries")
             XCTAssertFalse(try button("history-clear", in: controller).isEnabled, "Clear is disabled when history is empty")
             XCTAssertTrue(try control("history-unreadable", in: controller).isHiddenOrHasHiddenAncestor)
@@ -833,6 +835,164 @@ final class MainPageViewTests: OfflineTestCase {
             XCTAssertFalse(controller.window?.isVisible ?? true)
         }
     }
+
+    func testShortcutCardShowsDefaultAndSavedBinding() async throws {
+        try await MainActor.run {
+            let controller = EchoWindowController()
+            let custom = try XCTUnwrap(DictationShortcut.key(modifiers: [.shift, .command], keyCode: 2, keyLabel: "D"))
+            var state = makeState()
+            controller.render(state)
+            XCTAssertNotNil(view("shortcut-card", in: controller.window?.contentView))
+            XCTAssertEqual(try text("shortcut-value", in: controller), "right Option")
+            XCTAssertEqual(try button("shortcut-record", in: controller).title, "Record shortcut")
+            XCTAssertEqual(try button("shortcut-reset", in: controller).title, "Reset to default")
+            let subtitle: NSTextField = try control("setup-subtitle", in: controller)
+            XCTAssertEqual(subtitle.stringValue, "Hold right Option to dictate. Release to transcribe and insert.")
+            XCTAssertEqual(subtitle.accessibilityLabel(), "right Option dictation guidance")
+            XCTAssertEqual(try control("ready-hint", in: controller).accessibilityLabel(),
+                           "right Option dictation instruction")
+            // R-007: the hotkey status appends the effective binding next to the backend.
+            XCTAssertTrue(try text("hotkey-status", in: controller)
+                .contains("backend: poll · binding: right Option"))
+
+            state.setup.savedSettings(.success(AppConfig(provider: .openai, apiKey: "fixture-key",
+                                                         dictationShortcut: .configured(custom))))
+            controller.render(state)
+            XCTAssertEqual(try text("shortcut-value", in: controller), "⇧⌘D")
+            XCTAssertTrue(try text("hotkey-status", in: controller)
+                .contains("backend: poll · binding: ⇧⌘D"))
+            XCTAssertEqual(subtitle.stringValue, "Hold ⇧⌘D to dictate. Release to transcribe and insert.")
+            XCTAssertEqual(subtitle.accessibilityLabel(), "⇧⌘D dictation guidance")
+            XCTAssertEqual(try control("ready-hint", in: controller).accessibilityLabel(),
+                           "⇧⌘D dictation instruction")
+
+            // R-009(a): the .hotkey blocker status names the bound binding.
+            state.isMonitoring = false
+            state.monitoringIsPending = false
+            controller.render(state)
+            XCTAssertTrue(try text("hotkey-status", in: controller).contains("Hotkey unavailable for ⇧⌘D"))
+
+            // R-009(c): an unreadable setting renders the advisory beside the control.
+            var unreadable = makeState()
+            unreadable.config = AppConfig(apiKey: "fixture-key")
+            unreadable.setup.savedSettings(.success(AppConfig(apiKey: "fixture-key", dictationShortcut: .unreadable)))
+            controller.render(unreadable)
+            XCTAssertEqual(try text("shortcut-value", in: controller), "right Option")
+            XCTAssertTrue(try text("shortcut-detail", in: controller)
+                .contains("Saved shortcut couldn't be read; using right Option until you record a new one."))
+        }
+    }
+
+    func testReservedWarningRendersBesideControl() async throws {
+        try await MainActor.run {
+            let controller = EchoWindowController()
+            let reserved = try XCTUnwrap(DictationShortcut.key(modifiers: [.command], keyCode: 49, keyLabel: nil))
+            var state = makeState()
+            state.setup.savedSettings(.success(AppConfig(provider: .openai, apiKey: "fixture-key",
+                                                         dictationShortcut: .configured(reserved))))
+            controller.render(state)
+            XCTAssertEqual(try text("shortcut-value", in: controller), "⌘Space")
+            let warning = try text("shortcut-detail", in: controller)
+            XCTAssertTrue(warning.contains("macOS commonly uses this combination for Spotlight"))
+            XCTAssertTrue(warning.contains("Echo will still use it"))
+            XCTAssertTrue(warning.contains("change the shortcut if it doesn't reach Echo"))
+            XCTAssertNotNil(view("shortcut-card", in: controller.window?.contentView))
+        }
+    }
+
+    func testCaptureRecordingStateAndCancelRestore() async throws {
+        try await MainActor.run {
+            let controller = EchoWindowController()
+            var state = makeState()
+            controller.render(state)
+            var captured: [DictationShortcut] = []
+            var resets = 0
+            var captureActive: [Bool] = []
+            controller.onShortcutCaptured = { captured.append($0) }
+            controller.onShortcutReset = { resets += 1 }
+            controller.onShortcutCaptureActiveChanged = { captureActive.append($0) }
+            let source = CaptureSourceFixture()
+            controller.makeCaptureSource = { source }
+            controller.heldModifierState = { ([], []) }
+
+            try button("shortcut-record", in: controller).performClick(nil)
+            XCTAssertEqual(source.startCount, 1)
+            XCTAssertEqual(captureActive, [true], "recording activates the capture gate")
+            XCTAssertEqual(try button("shortcut-record", in: controller).title, "Cancel")
+            XCTAssertTrue(try text("shortcut-detail", in: controller)
+                .contains("Press the combination you want to hold. Escape cancels."))
+            let custom = try XCTUnwrap(DictationShortcut.key(modifiers: [.shift, .command], keyCode: 2, keyLabel: "D"))
+            source.emit(ShortcutCaptureInput(kind: .keyDown, keyCode: 2,
+                activeModifiers: [.shift, .command], charactersIgnoringModifiers: "d"))
+            XCTAssertEqual(captured, [custom])
+            XCTAssertEqual(source.stopCount, 1, "capture completion stops the source")
+            XCTAssertEqual(captureActive, [true, false], "capture completion releases the gate")
+            XCTAssertEqual(try button("shortcut-record", in: controller).title, "Record shortcut")
+            XCTAssertFalse(try text("shortcut-detail", in: controller).contains("Press the combination"))
+
+            // M1-005: a modifier held before capture starts seeds the draft; its release captures it.
+            let seeded = CaptureSourceFixture()
+            controller.makeCaptureSource = { seeded }
+            controller.heldModifierState = { ([.optionRight], [.option]) }
+            try button("shortcut-record", in: controller).performClick(nil)
+            seeded.emit(ShortcutCaptureInput(kind: .flagsChanged, keyCode: 61,
+                activeModifiers: [], charactersIgnoringModifiers: nil))
+            XCTAssertEqual(captured.last, .rightOption, "a pre-held modifier is not misread as a press")
+            XCTAssertEqual(seeded.stopCount, 1)
+            XCTAssertEqual(captureActive, [true, false, true, false])
+
+            let cancelled = CaptureSourceFixture()
+            controller.makeCaptureSource = { cancelled }
+            try button("shortcut-record", in: controller).performClick(nil)
+            try button("shortcut-record", in: controller).performClick(nil)
+            XCTAssertEqual(cancelled.stopCount, 1, "cancel stops the source")
+            XCTAssertEqual(captured.count, 2, "cancel dispatches no captured binding")
+            XCTAssertEqual(try button("shortcut-record", in: controller).title, "Record shortcut")
+            XCTAssertEqual(captureActive, [true, false, true, false, true, false])
+
+            let closing = CaptureSourceFixture()
+            controller.makeCaptureSource = { closing }
+            try button("shortcut-record", in: controller).performClick(nil)
+            controller.window?.close()
+            XCTAssertEqual(closing.stopCount, 1, "window close stops the source")
+            XCTAssertEqual(captureActive, [true, false, true, false, true, false, true, false])
+
+            let resetting = CaptureSourceFixture()
+            controller.makeCaptureSource = { resetting }
+            try button("shortcut-record", in: controller).performClick(nil)
+            try button("shortcut-reset", in: controller).performClick(nil)
+            XCTAssertEqual(resets, 1, "Reset to default dispatches the reset action")
+            XCTAssertEqual(resetting.stopCount, 1, "reset stops an active capture")
+            XCTAssertEqual(captureActive, [true, false, true, false, true, false, true, false, true, false])
+        }
+    }
+
+    func testShortcutSaveFailureRendersBesideControl() async throws {
+        try await MainActor.run {
+            let controller = EchoWindowController()
+            var state = makeState()
+            state.dictationShortcutFailure = .writeFailed
+            controller.render(state)
+            XCTAssertTrue(try text("shortcut-detail", in: controller).contains("Couldn't save the shortcut"))
+            XCTAssertEqual(try text("shortcut-value", in: controller), "right Option")
+            state.dictationShortcutFailure = .invalidExistingConfig
+            controller.render(state)
+            XCTAssertTrue(try text("shortcut-detail", in: controller).contains("existing configuration is unreadable"))
+
+            // SR4-N07: a failed capture start stays out of the recording state and reports a detail.
+            let failed = CaptureSourceFixture()
+            failed.startResult = false
+            var captureActive: [Bool] = []
+            controller.makeCaptureSource = { failed }
+            controller.onShortcutCaptureActiveChanged = { captureActive.append($0) }
+            controller.render(makeState())
+            try button("shortcut-record", in: controller).performClick(nil)
+            XCTAssertEqual(try button("shortcut-record", in: controller).title, "Record shortcut")
+            XCTAssertTrue(try text("shortcut-detail", in: controller).contains("Couldn't start shortcut capture"))
+            XCTAssertEqual(failed.stopCount, 1)
+            XCTAssertFalse(captureActive.contains(true), "a failed start never activates the capture gate")
+        }
+    }
 }
 
 @MainActor
@@ -879,6 +1039,28 @@ private func button(_ id: String, in controller: EchoWindowController) throws ->
 private func text(_ id: String, in controller: EchoWindowController) throws -> String {
     let field: NSTextField = try control(id, in: controller)
     return field.stringValue
+}
+
+@MainActor
+private final class CaptureSourceFixture: ShortcutCaptureSource {
+    private(set) var startCount = 0
+    private(set) var stopCount = 0
+    var startResult = true
+    private var handler: ((ShortcutCaptureInput) -> Void)?
+
+    func start(onEvent: @escaping (ShortcutCaptureInput) -> Void) -> Bool {
+        startCount += 1
+        guard startResult else { return false }
+        handler = onEvent
+        return true
+    }
+
+    func stop() {
+        stopCount += 1
+        handler = nil
+    }
+
+    func emit(_ input: ShortcutCaptureInput) { handler?(input) }
 }
 
 private final class ViewActionLedger: Sendable {

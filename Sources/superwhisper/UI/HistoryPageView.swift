@@ -9,7 +9,7 @@ final class HistoryPageView: NSView {
 
     private let countLabel = NSTextField(labelWithString: "")
     private let statusLabel = NSTextField(wrappingLabelWithString: "")
-    private let emptyLabel = NSTextField(wrappingLabelWithString: "No transcriptions yet. Hold right Option to dictate; transcripts appear here.")
+    private let emptyLabel = NSTextField(wrappingLabelWithString: "No transcriptions yet. Hold your dictation shortcut to dictate; transcripts appear here.")
     private let unreadableLabel = NSTextField(wrappingLabelWithString: "")
     private let scroll = NSScrollView()
     private let document = HistoryDocumentView()
