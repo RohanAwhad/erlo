@@ -12,6 +12,7 @@ Minimal macOS hold-to-talk transcription tool in Swift:
 
 - Hold `right option` (the default; record another binding in the **Dictation shortcut** card) to record audio.
 - Release the same key to transcribe via the selected provider.
+- Shortcut matching is exact: holding an extra modifier alongside right Option (for example Shift + right Option) no longer starts dictation; right Option alone is unchanged.
 - Transcribed text is inserted at the active cursor (synthetic Unicode keystrokes; no clipboard write and no `Cmd+V` fallback).
 - Every successful transcript is saved automatically to a **History** tab — no toggle, no per-session opt-in.
 - The main window has two tabs: **Setup** (the default: AI engine, Microphone, Keyboard access, Dictation shortcut and Launch at login) and **History**.
