@@ -156,3 +156,13 @@ All `MV-001`…`MV-007` remain **NOT RUN** (no live install/TCC/keys/relaunch/pr
   asserted no owned `.m4a` remained. Residual UUID-named run directories under the run-owned
   `logs/hai-build-loop/INT-020/m3-review-r1-tests/` are test-run artifacts retained with the raw logs; no
   product/user config, ADC, shell profile, pasteboard or microphone state was touched.
+
+## Addendum (orchestrator, 2026-11-05)
+
+The two integration methods named `testUC004…` in this round-1 evidence snapshot were renamed in the
+accepted M3 boundary (`2d19484`) to
+`testShortcutCaptureGateBlocksTheInstalledMonitorThroughDelegate` and
+`testShortcutCompletionSuppressionBlocksTheHeldChordThroughDelegate` (`Tests/EchoTests/MainPageIntegrationTests.swift:694`,
+`:734`) because they prove R-004's capture-consumption gate and the R-006 held-chord suppression, not UC-004's
+exactness (which the matcher/tracker suites cover). The independent M3 round-2 and final reviews re-ran all 23
+use-case filters under the current names: 23/23 pass.

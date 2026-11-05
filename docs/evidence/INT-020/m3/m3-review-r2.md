@@ -25,11 +25,31 @@ Reviewed the uncommitted M3 tree after the round-1 documentation fixes, on top o
   `3be0d7ddd38673f5a284c8e8ba0be6f18a39bad99ae8afdd78619b60be95248a` = `HEAD` = pinned literal
   (`summary.txt:11-12`).
 
-Since round 1 the test file changed by exactly one line: the mapping comment at
-`MainPageIntegrationTests.swift:693` (the two renamed methods moved `:693→:694` and `:733→:734`; the fixture
-moved `:1109→:1110` and `:1138→:1139`), and the per-file arithmetic reconciles the round-1 `270/10` with the
-current `277/14` (devlogs +4, SETUP +2/−4, tests +1). No test body or assertion changed; the product
-`Sources/` diff is empty.
+Compared with the round-1 tree, the M3 test region shows the two method renames plus the one-line mapping
+comment at `MainPageIntegrationTests.swift:693` (the renamed methods moved `:693→:694` and `:733→:734`; the
+fixture moved `:1109→:1110` and `:1138→:1139`). No test body or assertion changed; the remaining modified
+files are documentation only, and the product `Sources/` diff is empty.
+
+## Post-review tree movement (orchestrator-owned)
+
+The tree was quiescent while the gates ran (5 modified paths, HEAD `9bdf232`, 02:37-02:39). At
+02:41:19-02:41:37 the orchestrator committed the reviewed content as `2d19484` ("test: add delegate
+integration coverage and document the shortcut") and `2531ef6` ("docs: index the INT-020 run evidence").
+
+- `git diff 9bdf232 2d19484` = the five reviewed files with the same per-file numstat (`1/0`, `4/4`,
+  `232/2`, `10/0`, `30/8`; total `277/14`), plus indexed copies under `docs/evidence/INT-020/m3/`;
+  `2531ef6` adds only `docs/evidence/INT-020/README.md`. The five committed files match the reviewed content
+  (key lines re-read), and the full gate battery was re-run at HEAD `2531ef6` with identical results
+  (`m3-review-r2-postcommit-tests/summary.txt:1-40`).
+- The indexed `docs/evidence/INT-020/m3/m3-review-r2.md` is a **stale 218-line snapshot** taken mid-write
+  (it predates citation/paragraph fixes and the post-review section); the authoritative final report is this
+  231-line `logs/hai-build-loop/INT-020/m3-review-r2.md`. The other two indexed copies are byte-identical to
+  `logs/hai-build-loop/INT-020/m3-integration.md` and `…/m3-review-r1.md` (`cmp`).
+- Process note: the boundary commit landed before this review was delivered; no product/test content
+  differs, but the orchestrator should refresh the stale indexed r2 copy.
+- The devlogs sentence "`docs/evidence/INT-020/m3/` is not a G8 location" was written before the index; it
+  remains correct for the raw G8 record (git-ignored `logs/`), but the directory now holds indexed copies.
+  This is orchestrator-owned, not a builder defect.
 
 ## Findings
 
@@ -94,35 +114,25 @@ All commands from the worktree root with
 | 3 | spec sha + lines | — | `4c3a790c…`; 942 | spec pin | YES |
 | 4 | `git status --porcelain` (start/end) | 0 | 5 modified; quiescent | five M3 files | YES |
 | 5 | `swift build` | 0 | `Build complete! (0.14s)` | exit 0 | YES |
-| 6 | `ShortcutMatcherTests` | 0 | 9 / 0 | 9 / 0 | YES |
-| 7 | `ShortcutCaptureReducerTests` | 0 | 8 / 0 | 8 / 0 | YES |
-| 8 | `ShortcutReservedClassifierTests` | 0 | 6 / 0 | 6 / 0 | YES |
-| 9 | `ShortcutPressTrackerTests` | 0 | 9 / 0 | 9 / 0 | YES |
-| 10 | `AppConfigTests` | 0 | 19 / 0 | 19 / 0 | YES |
-| 11 | `MainPageRuntimeTests` | 0 | 31 / 0 | 31 / 0 | YES |
-| 12 | `MainPageViewTests` | 0 | 24 / 0 | 24 / 0 | YES |
-| 13 | `MainPageStateTests` | 0 | 23 / 0 | 23 / 0 | YES |
-| 14 | `PasteboardInvariantTests` | 0 | 8 / 0 | 8 / 0 | YES |
-| 15 | `MainPageIntegrationTests` | 0 | 26 / 0 | 26 / 0 | YES |
-| 16 | `AppStoreFlowTests` | 0 | 25 / 0 | 25 / 0 | YES |
-| 17 | `swift test list \| grep -c 'EchoTests\.'` | 0 | 397 | 397 | YES |
-| 18 | `swift test` | 0 | 397 executed, 0 failures, 0 skipped | 397/0/0 | YES |
-| 19 | family-B token grep | 0 | 8 hits, all in the guard table/probes | only the guard | YES |
-| 20 | G5.1 `.hai` tripwire | 0 | empty | authorized only | YES |
-| 21 | G5.2 C-002 tracked+untracked `do/catch` | 0 | empty | no new `do/catch` | YES |
-| 22 | G5.3 path tripwire | 0 | all 5 paths admitted | allowlist | YES |
-| 23 | G5.4 guard status + sha vs `HEAD` + pin | 0 | clean; `3be0d7dd…` = HEAD = pin | C-001 | YES |
-| 24 | G5.5 `NSPasteboard` in intent files | 0 | empty | none | YES |
-| 25 | added `NSPasteboard` (Sources+Tests) | — | 0 | none | YES |
-| 26 | added `XCTSkip`/`XCTExpectFailure`/`try?`/`catch` | — | 0 | none | YES |
-| 27 | deleted files / `Sources` diff / `.hai`+spec+Package diff | 0/0/0 | all empty | none | YES |
-| 28 | test-line audit; method count; `git diff --check` | 0 | 2 removed lines = fixture wiring; 21→26; clean | no weakened test | YES |
-| 29 | G6 chained doc greps | 0 | key in SETUP; README/SETUP/devlogs mention right Option; AGENTS empty | mechanical | YES |
-| 30 | G6 prose check (15 mentions) | — | README/SETUP current instructions say default; devlogs historical entries are history; new entry says default | prose | YES |
-| 31 | G7 boundary form (`B=$(git rev-parse HEAD)`, empty `git log B..HEAD`, no `dist`) | 0 | empty; no `dist` | no milestone commit | YES |
-| 32 | G7 literal spec pin (`HEAD == 9a268e5…`) | 1 | HEAD `9bdf232`; four boundary commits | documented deviation | YES (documented) |
-| 33 | G8 evidence agreement + re-run of 23 use-case filters | 0 | counts/pins agree; 23/23 passes on the current tree | reviewer-owned | YES |
-| 34 | Offline-safety audit | — | no live monitor start, no real key/TCC/mic/provider/pasteboard; only run-owned `logs/` writes | offline | YES |
+| 6 | 11 suite filters: ShortcutMatcher, ShortcutCaptureReducer, ShortcutReservedClassifier, ShortcutPressTracker, AppConfig, MainPageRuntime, MainPageView, MainPageState, PasteboardInvariant, MainPageIntegration, AppStoreFlow | 0 | 9/8/6/9/19/31/24/23/8/26/25, all 0 failures | same | YES |
+| 7 | `swift test list \| grep -c 'EchoTests\.'` | 0 | 397 | 397 | YES |
+| 8 | `swift test` | 0 | 397 executed, 0 failures, 0 skipped | 397/0/0 | YES |
+| 9 | family-B token grep | 0 | 8 hits, all in the guard table/probes | only the guard | YES |
+| 10 | G5.1 `.hai` tripwire | 0 | empty | authorized only | YES |
+| 11 | G5.2 C-002 tracked+untracked `do/catch` | 0 | empty | no new `do/catch` | YES |
+| 12 | G5.3 path tripwire | 0 | all 5 paths admitted | allowlist | YES |
+| 13 | G5.4 guard status + sha vs `HEAD` + pin | 0 | clean; `3be0d7dd…` = HEAD = pin | C-001 | YES |
+| 14 | G5.5 `NSPasteboard` in intent files | 0 | empty | none | YES |
+| 15 | added `NSPasteboard` (Sources+Tests) | — | 0 | none | YES |
+| 16 | added `XCTSkip`/`XCTExpectFailure`/`try?`/`catch` | — | 0 | none | YES |
+| 17 | deleted files / `Sources` diff / `.hai`+spec+Package diff | 0/0/0 | all empty | none | YES |
+| 18 | test-line audit; method count; `git diff --check` | 0 | 2 removed lines = fixture wiring; 21→26; clean | no weakened test | YES |
+| 19 | G6 chained doc greps | 0 | key in SETUP; README/SETUP/devlogs mention right Option; AGENTS empty | mechanical | YES |
+| 20 | G6 prose check (15 mentions) | — | README/SETUP current instructions say default; devlogs historical entries are history; new entry says default | prose | YES |
+| 21 | G7 boundary form (`B=$(git rev-parse HEAD)`, empty `git log B..HEAD`, no `dist`) | 0 | empty; no `dist` | no milestone commit | YES |
+| 22 | G7 literal spec pin (`HEAD == 9a268e5…`) | 1 | HEAD `9bdf232`; four boundary commits | documented deviation | YES (documented) |
+| 23 | G8 evidence agreement + re-run of 23 use-case filters | 0 | counts/pins agree; 23/23 passes on the current tree | reviewer-owned | YES |
+| 24 | Offline-safety audit | — | no live monitor start, no real key/TCC/mic/provider/pasteboard; only run-owned `logs/` writes | offline | YES |
 
 ## Documentation accuracy check
 
@@ -131,7 +141,7 @@ All commands from the worktree root with
 | `devlogs.md:474` | spec r4 PASS (2026-11-04), DEC-079/DEC-080, no `.hai` rewrite | **accurate** (`spec-approved.json`) |
 | `devlogs.md:475` | M1 `1ef5e01`, M2 `31b74ba`, r3 FAIL/M2R3-001, r4 PASS, boundary pair, fix = `9bdf232` | **accurate** for the M3-001 substance; r1 label NIT (M3R2-001) |
 | `devlogs.md:476` | five methods' behaviour; suite counts 31 / 397 | **accurate** (this run); residual-ID NIT (M3R2-002) |
-| `devlogs.md:477` | build green; suites 0 failures; 397/0/0; C-001/C-002/scope/G6 clean; no product change | **accurate** (gates 5-31) |
+| `devlogs.md:477` | build green; suites 0 failures; 397/0/0; C-001/C-002/scope/G6 clean; no product change | **accurate** (gates 5-24) |
 | `devlogs.md:478` | README/SETUP/AGENTS sync scope | **accurate** |
 | `devlogs.md:479` | M3 scope; G8 location; MV-001…MV-007 NOT RUN; no live action | **accurate** |
 | `devlogs.md:480` | residual table; G8 path; no M3 PASS claim | **accurate** (`m2-review-r4.md:220-233`) |
@@ -158,8 +168,10 @@ All commands from the worktree root with
 
 ## Scope check
 
-- `git diff --name-only HEAD -- Sources` empty; `.hai`, the spec, `Package.swift`/`Package.resolved` unchanged;
-  only the 5 M3 files modified; no staged diff; no untracked file; no `dist`.
+- `git diff --name-only HEAD -- Sources` was empty while the tree was uncommitted, and
+  `git diff --name-only 9bdf232 2d19484 -- Sources` is empty at the committed boundary; `.hai`, the spec,
+  `Package.swift`/`Package.resolved` are unchanged; the five reviewed files are the only M3 content (plus the
+  orchestrator's indexed evidence copies); no `dist`.
 - No install, `launchctl`, `tccutil`, signing, provider, microphone, pasteboard or real key-monitor action was
   taken by this review; writes are limited to run-owned, git-ignored `logs/`.
 - M3 remains tests+docs only; product content is the accepted M1/M2 boundary at `9bdf232`.
@@ -177,24 +189,25 @@ All commands from the worktree root with
 | **M2R3-004** (G2 count parenthetical) | NIT | **Closed for evidence:** current counts recorded in `devlogs.md:476` and this review. |
 | **M2R2-002** (deinit latch) | NIT | **Accepted/unchanged:** unreachable with the retained app-lifetime controller. |
 | **M2-006 / M1R2-001** (pre-held `fn`/poll `keyState` authority) | NIT/WARN | **Live-only:** no offline proof; MV-001/MV-003/MV-007 must run before calling the feature live-verified. |
-| **G7 literal spec pin** | Documented deviation | **Accepted:** `g7-pin-deviation.md` and `boundary-correction.md`; boundary-relative G7 is green at `B=9bdf232`. |
+| **G7 literal spec pin** | Documented deviation | **Accepted:** `g7-pin-deviation.md` and `boundary-correction.md`; boundary-relative G7 is green at `B=9bdf232` (review tree) and `B=2531ef6` (post-commit). |
 | **MV-001…MV-007** | Live checks | **NOT RUN**; all seven remain residuals for human UX verification. |
 
 ## Boundary statement
 
-- **M3 is ACCEPTED at the commit that will carry exactly these five paths on top of `9bdf232`**
-  (`AGENTS.md`, `README.md`, `docs/SETUP.md`, `devlogs.md`, `Tests/EchoTests/MainPageIntegrationTests.swift`).
-  That commit does not exist yet: `git log 9bdf232..HEAD` is empty, the tree is quiescent, `dist` is absent, so
-  G7's boundary-relative form is satisfied at `B=HEAD=9bdf232`; the literal spec pin remains the recorded
-  deviation.
-- The accepted M2 boundary remains `31b74ba` + `9bdf232`; M3 adds no product code, no `.hai`/spec change and
-  no commit/push action.
+- **M3 is ACCEPTED.** The boundary commit is **`2d19484`**, which carries exactly the five reviewed paths
+  (`AGENTS.md`, `README.md`, `docs/SETUP.md`, `devlogs.md`, `Tests/EchoTests/MainPageIntegrationTests.swift`)
+  plus the orchestrator's indexed evidence copies; `2531ef6` adds only `docs/evidence/INT-020/README.md`.
+  G7's boundary-relative form is green at `B=HEAD=2531ef6` (empty `git log B..HEAD`, no `dist`); the literal
+  spec pin remains the recorded deviation (HEAD ≠ `9a268e5…`).
+- The accepted M2 boundary remains `31b74ba` + `9bdf232`; M3 adds no product code and no `.hai`/spec change.
 - The two optional devlog label fixes (M3R2-001/002) are documentation polish; if applied, they change only
   `devlogs.md:475-476` and do not require re-running any gate. They do not affect this verdict.
 
 ## Evidence supporting the verdict
 
-- **Pins/status:** `m3-review-r2-tests/summary.txt:1-12,42-46`; `worktree-verify` output above.
+- **Pins/status:** `m3-review-r2-tests/summary.txt:1-12,47-54`; `worktree-verify` output above.
+- **Post-commit re-run:** `m3-review-r2-postcommit-tests/summary.txt:1-40` (HEAD `2531ef6`, clean status,
+  same 9/8/6/9/19/31/24/23/8/26/25 suites, 397/0/0 full, all G5/G6/G7 boundary terms green).
 - **Build/suites/discovery/full:** `m3-review-r2-tests/build.log:3`; `summary.txt:13-23` (counts
   9/8/6/9/19/31/24/23/8/26/25, all 0 failures); `discovery.txt:1`; `full-test.log:894,896`;
   `summary.txt:24-27` (397/0/0, zero skipped).
@@ -209,10 +222,10 @@ All commands from the worktree root with
 - **Evidence basis:** `docs/evidence/INT-020/m2/boundary-correction.md:5-19`;
   `m2-review-r4.md:1,220-238`; `m2-review-r1.md:1,447`; `m2-review-r3.md:318-319`; `git log --oneline -4`.
 - **Product/test refs:** `AppDelegate.swift:68-70`; `EchoWindowController.swift:378-448,567-571`;
-  `MainPageRuntime.swift:185-210,325-406`; `MainPageIntegrationTests.swift:638-833,1110-1319`.
+  `MainPageRuntime.swift:185-210,325-406`; `MainPageIntegrationTests.swift:638-833,1110-1318`.
 
 **Conclusion:** Every round-1 finding is closed; the M3-001 false PASS/acceptance claim and fix
 mis-attribution are corrected, the counts and residual table now match the accepted M2 r4 state, and the G8
 path is right. Product code is untouched, all static/build/test/hygiene gates are green at 397/0/0, no test
 was deleted or weakened, and the 23 use cases reproduce on the final tree. The three remaining items are
-non-blocking documentation-label NITs. **M3 is accepted** for the five-file boundary commit.
+non-blocking documentation-label NITs. **M3 is accepted** at boundary commit `2d19484`.
