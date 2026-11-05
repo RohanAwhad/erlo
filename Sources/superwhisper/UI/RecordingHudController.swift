@@ -1,5 +1,163 @@
 import AppKit
 
+/// An 8-bit sRGB colour: the unit the recording HUD palette is authored and modeled in.
+struct RGB8: Equatable, Sendable {
+    let red: UInt8
+    let green: UInt8
+    let blue: UInt8
+
+    init(_ red: UInt8, _ green: UInt8, _ blue: UInt8) {
+        self.red = red
+        self.green = green
+        self.blue = blue
+    }
+
+    var hex: UInt32 {
+        (UInt32(red) << 16) | (UInt32(green) << 8) | UInt32(blue)
+    }
+}
+
+/// The single warm amber-ember palette for the recording HUD and any later recording indicator.
+/// Constants and derivations only: no I/O, no persisted state, no appearance-dependent colour.
+@MainActor
+enum RecordingHudPalette {
+    static let smokedGlassTint = RGB8(0x40, 0x2A, 0x10)
+    static let smokedGlassTintAlpha: CGFloat = 0.97
+    static let emberDot = RGB8(0xE8, 0x6A, 0x1F)
+    static let waveformAmber = RGB8(0xEE, 0x97, 0x33)
+    static let waveformAmberHoney = RGB8(0xF4, 0xB4, 0x5A)
+    static let waveformHoney = RGB8(0xF8, 0xD9, 0x8C)
+    static let primaryText = RGB8(0xF7, 0xE9, 0xD2)
+    static let secondaryText = RGB8(0xD2, 0xB5, 0x8A)
+    static let chipFill = RGB8(0x4A, 0x35, 0x24)
+    static let chipFillAlpha: CGFloat = 0.62
+
+    static let warmHueLowerBound: Double = 18
+    static let warmHueUpperBound: Double = 55
+    static let surfaceHueMargin: Double = 2.0
+    static let surfaceBrightnessLimit: Double = 0.35
+    static let channelLimit: UInt8 = 0xF8
+
+    static func color(_ rgb: RGB8, alpha: CGFloat = 1) -> NSColor {
+        NSColor(
+            srgbRed: CGFloat(rgb.red) / 255,
+            green: CGFloat(rgb.green) / 255,
+            blue: CGFloat(rgb.blue) / 255,
+            alpha: unitClamped(alpha)
+        )
+    }
+
+    /// Piecewise-linear amber → amber-honey → honey in encoded sRGB, byte rounded.
+    static func waveformColor(at fraction: CGFloat) -> NSColor {
+        let position = unitClamped(fraction)
+        let start: RGB8
+        let end: RGB8
+        let progress: CGFloat
+        if position <= 0.5 {
+            start = waveformAmber
+            end = waveformAmberHoney
+            progress = position / 0.5
+        } else {
+            start = waveformAmberHoney
+            end = waveformHoney
+            progress = (position - 0.5) / 0.5
+        }
+        return color(RGB8(
+            interpolated(start.red, end.red, progress),
+            interpolated(start.green, end.green, progress),
+            interpolated(start.blue, end.blue, progress)
+        ))
+    }
+
+    /// Encoded-sRGB alpha composite; each channel rounds with halves away from zero.
+    static func composite(_ top: RGB8, alpha: CGFloat, over bottom: RGB8) -> RGB8 {
+        let opacity = Double(unitClamped(alpha))
+        func blend(_ top: UInt8, _ bottom: UInt8) -> UInt8 {
+            byte(opacity * Double(top) + (1 - opacity) * Double(bottom))
+        }
+        return RGB8(blend(top.red, bottom.red), blend(top.green, bottom.green), blend(top.blue, bottom.blue))
+    }
+
+    static func relativeLuminance(_ rgb: RGB8) -> Double {
+        0.2126 * linear(rgb.red) + 0.7152 * linear(rgb.green) + 0.0722 * linear(rgb.blue)
+    }
+
+    static func contrastRatio(_ foreground: RGB8, _ background: RGB8) -> Double {
+        let foregroundLuminance = relativeLuminance(foreground)
+        let backgroundLuminance = relativeLuminance(background)
+        return (max(foregroundLuminance, backgroundLuminance) + 0.05)
+            / (min(foregroundLuminance, backgroundLuminance) + 0.05)
+    }
+
+    /// HSB hue in degrees for 8-bit sRGB; an achromatic colour has hue 0 by definition.
+    static func hue(of rgb: RGB8) -> Double {
+        let red = Double(rgb.red)
+        let green = Double(rgb.green)
+        let blue = Double(rgb.blue)
+        let maximum = max(red, green, blue)
+        let delta = maximum - min(red, green, blue)
+        guard delta > 0 else { return 0 }
+        let sector: Double
+        if maximum == red {
+            sector = ((green - blue) / delta).truncatingRemainder(dividingBy: 6)
+        } else if maximum == green {
+            sector = (blue - red) / delta + 2
+        } else {
+            sector = (red - green) / delta + 4
+        }
+        let degrees = sector * 60
+        return degrees < 0 ? degrees + 360 : degrees
+    }
+
+    /// Warm-band predicate: hue inside the closed band, strict channel order and the channel bound.
+    static func isWarm(_ rgb: RGB8) -> Bool {
+        let degrees = hue(of: rgb)
+        return degrees >= warmHueLowerBound
+            && degrees <= warmHueUpperBound
+            && rgb.red > rgb.green
+            && rgb.green > rgb.blue
+            && max(rgb.red, rgb.green, rgb.blue) <= channelLimit
+    }
+
+    /// Area-fill brightness predicate: max channel / 255 at or below the low-brightness limit.
+    static func isLowBrightness(_ rgb: RGB8) -> Bool {
+        Double(max(rgb.red, rgb.green, rgb.blue)) / 255 <= surfaceBrightnessLimit
+    }
+
+    private static func unitClamped(_ value: CGFloat) -> CGFloat {
+        value.isFinite ? min(1, max(0, value)) : 0
+    }
+
+    private static func interpolated(_ start: UInt8, _ end: UInt8, _ progress: CGFloat) -> UInt8 {
+        byte(Double(start) + (Double(end) - Double(start)) * Double(progress))
+    }
+
+    private static func byte(_ value: Double) -> UInt8 {
+        UInt8(min(255, max(0, value.rounded(.toNearestOrAwayFromZero))))
+    }
+
+    private static func linear(_ channel: UInt8) -> Double {
+        let value = Double(channel) / 255
+        return value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
+    }
+}
+
+/// Passive smoked-glass tint behind the HUD stack: colour only, no identity, label or control behavior.
+@MainActor
+final class RecordingHudGlassTintView: NSView {
+    init() {
+        super.init(frame: .zero)
+        wantsLayer = true
+        layer?.backgroundColor = RecordingHudPalette.color(
+            RecordingHudPalette.smokedGlassTint,
+            alpha: RecordingHudPalette.smokedGlassTintAlpha
+        ).cgColor
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
+}
+
 @MainActor
 final class RecordingHudController {
     let panel: NSPanel
@@ -70,27 +228,44 @@ final class RecordingHudController {
         background.layer?.cornerRadius = 14
         background.layer?.masksToBounds = true
         background.identifier = NSUserInterfaceItemIdentifier("recording-hud")
+        background.appearance = NSAppearance(named: .darkAqua)
         panel.contentView = background
+
+        let tint = RecordingHudGlassTintView()
+        tint.translatesAutoresizingMaskIntoConstraints = false
+        background.addSubview(tint)
+        NSLayoutConstraint.activate([
+            tint.leadingAnchor.constraint(equalTo: background.leadingAnchor),
+            tint.trailingAnchor.constraint(equalTo: background.trailingAnchor),
+            tint.topAnchor.constraint(equalTo: background.topAnchor),
+            tint.bottomAnchor.constraint(equalTo: background.bottomAnchor),
+        ])
 
         let listening = NSTextField(labelWithString: "● Listening…")
         listening.font = .systemFont(ofSize: 18, weight: .semibold)
-        let title = NSMutableAttributedString(string: listening.stringValue)
-        title.addAttribute(.foregroundColor, value: NSColor.systemRed, range: NSRange(location: 0, length: 1))
+        let title = NSMutableAttributedString(
+            string: listening.stringValue,
+            attributes: [.foregroundColor: RecordingHudPalette.color(RecordingHudPalette.primaryText)]
+        )
+        title.addAttribute(.foregroundColor,
+                           value: RecordingHudPalette.color(RecordingHudPalette.emberDot),
+                           range: NSRange(location: 0, length: 1))
         listening.attributedStringValue = title
         listening.identifier = NSUserInterfaceItemIdentifier("recording-listening")
         listening.setAccessibilityLabel("Recording: listening")
         timerLabel.font = .monospacedDigitSystemFont(ofSize: 18, weight: .regular)
-        timerLabel.textColor = .secondaryLabelColor
+        timerLabel.textColor = RecordingHudPalette.color(RecordingHudPalette.secondaryText)
         timerLabel.identifier = NSUserInterfaceItemIdentifier("recording-elapsed")
         timerLabel.setAccessibilityLabel("Recording elapsed time")
         engineLabel.font = .systemFont(ofSize: 11, weight: .medium)
         engineLabel.lineBreakMode = .byTruncatingTail
+        engineLabel.textColor = RecordingHudPalette.color(RecordingHudPalette.primaryText)
         engineLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         engineLabel.identifier = NSUserInterfaceItemIdentifier("recording-engine")
         engineLabel.setAccessibilityLabel("Pinned recording engine and model")
         let hint = NSTextField(labelWithString: "Release to transcribe")
         hint.font = .systemFont(ofSize: 10)
-        hint.textColor = .secondaryLabelColor
+        hint.textColor = RecordingHudPalette.color(RecordingHudPalette.secondaryText)
         hint.identifier = NSUserInterfaceItemIdentifier("recording-release-hint")
         hint.setAccessibilityLabel(hint.stringValue)
         waveform.identifier = NSUserInterfaceItemIdentifier("recording-waveform")
@@ -98,7 +273,10 @@ final class RecordingHudController {
         let chip = NSView()
         chip.wantsLayer = true
         chip.layer?.cornerRadius = 9
-        chip.layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(0.08).cgColor
+        chip.layer?.backgroundColor = RecordingHudPalette.color(
+            RecordingHudPalette.chipFill,
+            alpha: RecordingHudPalette.chipFillAlpha
+        ).cgColor
         engineLabel.translatesAutoresizingMaskIntoConstraints = false
         chip.addSubview(engineLabel)
         NSLayoutConstraint.activate([
@@ -132,16 +310,23 @@ final class RecordingHudController {
         return row
     }
 
-    private func positionPanel() {
-        guard let screen = NSScreen.main ?? NSScreen.screens.first else { return }
-        let visible = screen.visibleFrame
-        let size = NSSize(width: min(430, visible.width), height: min(140, visible.height))
-        panel.setFrame(NSRect(
-            x: visible.midX - size.width / 2,
-            y: min(visible.maxY - size.height, visible.minY + 28),
+    static func hudFrame(in visibleFrame: NSRect) -> NSRect {
+        let size = NSSize(width: min(430, visibleFrame.width), height: min(140, visibleFrame.height))
+        return NSRect(
+            x: visibleFrame.midX - size.width / 2,
+            y: min(visibleFrame.maxY - size.height, visibleFrame.minY + 28),
             width: size.width,
             height: size.height
-        ), display: false)
+        )
+    }
+
+    func positionPanel(in visibleFrame: NSRect) {
+        panel.setFrame(Self.hudFrame(in: visibleFrame), display: false)
+    }
+
+    private func positionPanel() {
+        guard let screen = NSScreen.main ?? NSScreen.screens.first else { return }
+        positionPanel(in: screen.visibleFrame)
     }
 }
 
@@ -169,7 +354,7 @@ final class RecordingWaveformView: NSView {
             let level = sample.isFinite ? CGFloat(min(1, max(0, sample))) : 0
             let height = max(3, level * bounds.height)
             let fraction = CGFloat(index) / CGFloat(max(1, count - 1))
-            let color = NSColor.systemBlue.blended(withFraction: fraction, of: .systemTeal) ?? .systemBlue
+            let color = RecordingHudPalette.waveformColor(at: fraction)
             color.setFill()
             NSBezierPath(roundedRect: NSRect(
                 x: CGFloat(index) * step + (step - width) / 2,

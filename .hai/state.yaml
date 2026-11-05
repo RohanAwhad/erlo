@@ -5,8 +5,8 @@ project:
   root: /Users/rawhad/1_Projects/personal_projects/superwhisper
 
 snapshot:
-  source_session: session-b265422c-ade6-4c2e-9e86-e23b6ff5a988
-  captured_through: seq-203
+  source_session: session-398e7722-754d-4bab-8b13-b109741f4370
+  captured_through: seq-589
   semantics: current_state_at_capture
   superseded_entries: omitted
   historical_source: git
@@ -548,6 +548,15 @@ evidence:
   H60:
     actor: human
     type: explicit_selection
+    source_ref: session-398e7722-754d-4bab-8b13-b109741f4370
+    selections:
+      hud_glass_opacity: "1. Nearly opaque (Recommended)"
+    quote: |-
+      1. Nearly opaque (Recommended)
+
+  H61:
+    actor: human
+    type: explicit_selection
     source_ref: session-6efac402-fdb9-406f-9935-0ca902b6af06#question-int020-spec-conflicts
     selections:
       q-exactness: "Exact match everywhere (Recommended)"
@@ -1029,19 +1038,19 @@ human_approved:
             shown on the setup page, and shortcut conflicts are reported instead of failing silently.
           evidence: [H56]
 
-        - id: DEC-079
+        - id: DEC-080
           statement: >-
             Exact matching applies to every binding, including the implicit right Option default: holding an
             extra modifier alongside right Option does not fire the shortcut. DEC-071's "keeps today's
             behaviour" reads as right Option remaining the default with no migration, not as tolerating extra
             modifiers.
-          evidence: [H55, H60]
-        - id: DEC-080
+          evidence: [H55, H61]
+        - id: DEC-081
           statement: >-
             The fn key (hardware key code 63) is bindable as a modifier-only hold-to-talk shortcut, like the
             eight physical modifier keys; Caps Lock stays excluded because it latches on press and has no hold
             gesture.
-          evidence: [H54, H60]
+          evidence: [H54, H61]
 
     - id: INT-021
       scope: project
@@ -1084,7 +1093,16 @@ human_approved:
         relying on hue alone, reuses the same palette for any later recording indicator such as a
         compact pill, and leaves layout, timing, accessibility labels, behaviour and the idle state
         unchanged.
-      evidence: [H59]
+      evidence: [H59, H60]
+      decisions:
+        - id: DEC-079
+          statement: >-
+            The recording HUD surface is nearly opaque: no backdrop colour may show through enough to
+            make the recording surface read as blue, teal, red or purple. The "no blue, teal, red or
+            purple in the recording surface" rule therefore holds for every possible background, not
+            only Echo-authored colours. The exact tint values and opacity remain agent-owned
+            implementation detail.
+          evidence: [H60]
 
 agent_context:
   research:
@@ -1507,6 +1525,43 @@ agent_context:
         INT-018 final PASS, with a human-authorized comment that makes no release or shipped-build
         claim; INT-018 was marked completed in .hai alongside this closure.
       source_ref: session-c11badf8-8348-41a2-9581-a3e6c5c96d42
+
+    - id: OBS-011
+      intent_ids: [INT-021]
+      statement: >-
+        On macOS 26.7.1 a bundled app with no Input Monitoring decision that calls
+        IOHIDRequestAccess(kIOHIDRequestTypeListenEvent) raises the system "Keystroke Receiving"
+        alert naming the app and is listed in the Input Monitoring pane with its toggle off;
+        IOHIDCheckAccess moves unknown(2) to denied(1) after a Deny. CGRequestListenEventAccess from
+        a second fresh bundle raised the same alert, so for a never-asked app both request APIs
+        register it in the pane.
+      source_ref: session-bf85e9b2-b58b-4849-8683-34ea8c7a1449
+    - id: OBS-012
+      intent_ids: [INT-021]
+      statement: >-
+        Once an Input Monitoring row exists with the toggle off, both IOHIDRequestAccess and
+        CGRequestListenEventAccess return false without prompting and without changing
+        IOHIDCheckAccess, so only the user toggling (or removing and re-adding) the pane row can
+        change that decision.
+      source_ref: session-bf85e9b2-b58b-4849-8683-34ea8c7a1449
+    - id: OBS-013
+      intent_ids: [INT-021]
+      statement: >-
+        On this machine Echo is currently listed in the Input Monitoring pane with the toggle on and
+        the installed 0.4.0.rc.2 app reports Input Monitoring granted and a ready setup page, so the
+        empty-pane dead end is not reproducible locally today; the shipped diagnostics log still
+        records listen-event access false with an active event tap and counted hotkey down/up
+        events, i.e. the hold-to-talk hotkey works without Input Monitoring.
+      source_ref: session-bf85e9b2-b58b-4849-8683-34ea8c7a1449
+    - id: OBS-014
+      intent_ids: [INT-021]
+      statement: >-
+        IOHIDCheckAccess reports granted(0)/denied(1)/unknown(2) and therefore distinguishes "never
+        asked" from "listed but off", while CGPreflightListenEventAccess is boolean only; the Input
+        Monitoring pane exposes Add and Remove controls, and macOS 26 ships no Input Monitoring
+        purpose-string Info.plist key, so registration is a TCC access attempt rather than an
+        Info.plist declaration.
+      source_ref: session-bf85e9b2-b58b-4849-8683-34ea8c7a1449
 
   unapproved_actions:
     - id: ACT-001

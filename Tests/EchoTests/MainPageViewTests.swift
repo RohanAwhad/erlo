@@ -187,14 +187,14 @@ final class MainPageViewTests: OfflineTestCase {
                 state.microphonePermission = bits & 2 != 0 ? .granted : .denied
                 state.accessibilityTrusted = bits & 4 != 0
                 state.postEventAccess = bits & 4 != 0
-                state.listenEventAccess = bits & 8 != 0
+                state.inputMonitoringAccess = bits & 8 != 0 ? .granted : .unknown
                 state.isMonitoring = bits & 16 != 0
                 controller.render(state)
                 XCTAssertEqual(try text("readiness-banner", in: controller), state.setupReadiness.guidance)
             }
             var state = makeState(connected: true)
             state.postEventAccess = false
-            state.listenEventAccess = false
+            state.inputMonitoringAccess = .unknown
             state.hotkeyBackendDescription = "poll"
             controller.render(state)
             XCTAssertEqual(state.setupReadiness.remainingSteps, 2)
@@ -212,6 +212,48 @@ final class MainPageViewTests: OfflineTestCase {
             controller.render(state)
             XCTAssertEqual(try text("readiness-banner", in: controller), "Checking hotkey availability…")
             XCTAssertEqual(try text("hotkey-status", in: controller), "Checking hotkey availability…")
+        }
+    }
+
+    /// T-006: the row, its Grant button and the hotkey detail follow the observed tri-state, and
+    /// the Input Monitoring detail keeps the preserved polling-fallback explanation.
+    func testInputMonitoringRowRendersTriStateCopyWithoutHotkeyClaim() async throws {
+        try await MainActor.run {
+            let controller = EchoWindowController()
+            for access in [InputMonitoringAccess.unknown, .denied, .granted] {
+                var state = makeState()
+                _ = AppReducer.reduce(state: &state, event: .refreshEnvironment(
+                    config: state.config, microphonePermission: .granted, accessibilityTrusted: true,
+                    postEventAccess: true, inputMonitoring: access, isMonitoring: true,
+                    backendDescription: "poll", runtimeOverride: nil))
+                XCTAssertEqual(state.inputMonitoringAccess, access)
+                XCTAssertEqual(state.listenEventAccess, access == .granted)
+                XCTAssertEqual(state.setupReadiness.blockers.contains(.inputMonitoring), access != .granted)
+                controller.render(state)
+                XCTAssertEqual(try text("input-monitoring-status", in: controller),
+                               access == .granted ? "Granted" : "Needs action")
+                XCTAssertEqual(try button("request-input-monitoring", in: controller).isHidden,
+                               access == .granted, "Grant is hidden only when granted")
+                XCTAssertEqual(try text("input-monitoring-detail", in: controller),
+                               PermissionGuidance.inputMonitoringDetail(access: access))
+                if access != .granted {
+                    XCTAssertTrue(try text("input-monitoring-detail", in: controller).contains("polling fallback"))
+                }
+            }
+
+            var hotkeyUnavailable = makeState()
+            hotkeyUnavailable.isMonitoring = false
+            hotkeyUnavailable.monitoringIsPending = false
+            hotkeyUnavailable.inputMonitoringAccess = .denied
+            controller.render(hotkeyUnavailable)
+            XCTAssertTrue(hotkeyUnavailable.setupReadiness.blockers.contains(.hotkey))
+            XCTAssertFalse(try text("hotkey-status", in: controller).contains("Input Monitoring"))
+
+            let hotkeyActive = makeState()
+            controller.render(hotkeyActive)
+            XCTAssertFalse(hotkeyActive.setupReadiness.blockers.contains(.hotkey))
+            XCTAssertTrue(try text("hotkey-status", in: controller)
+                .contains("Setup checks and runtime fallback availability are separate."))
         }
     }
 
@@ -381,7 +423,7 @@ final class MainPageViewTests: OfflineTestCase {
                             state.microphonePermission = .denied
                             state.accessibilityTrusted = false
                             state.postEventAccess = false
-                            state.listenEventAccess = false
+                            state.inputMonitoringAccess = .unknown
                             state.isMonitoring = false
                             state.advancedIsExpanded = true
                         }
@@ -962,7 +1004,7 @@ private func makeState(provider: TranscriptionProvider = .openai, connected: Boo
     state.microphonePermission = .granted
     state.accessibilityTrusted = true
     state.postEventAccess = true
-    state.listenEventAccess = true
+    state.inputMonitoringAccess = .granted
     state.isMonitoring = true
     state.hotkeyBackendDescription = "poll"
     if connected, let request = state.setup.beginTest() {

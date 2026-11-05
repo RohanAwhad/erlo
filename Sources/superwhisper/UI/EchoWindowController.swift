@@ -243,12 +243,11 @@ final class EchoWindowController: NSWindowController, NSWindowDelegate, NSTextFi
         inputStatus.stringValue = state.listenEventAccess ? "Granted" : "Needs action"
         inputStatus.textColor = state.listenEventAccess ? .systemGreen : .secondaryLabelColor
         inputButton.isHidden = state.listenEventAccess
-        inputDetail.stringValue = state.listenEventAccess ? "Input Monitoring access is granted."
-            : "Enable Echo in Input Monitoring; Echo re-checks when you return. If it still shows missing, quit and reopen Echo. The polling fallback may still work, with slower release detection."
+        inputDetail.stringValue = PermissionGuidance.inputMonitoringDetail(access: state.inputMonitoringAccess)
         if readiness.isChecking {
             hotkeyDetail.stringValue = "Checking hotkey availability…"
         } else if readiness.blockers.contains(.hotkey) {
-            hotkeyDetail.stringValue = "Hotkey unavailable for \(shortcutLabel) — save valid settings, grant Microphone, then refresh. Check Input Monitoring and reopen Echo if needed."
+            hotkeyDetail.stringValue = "Hotkey unavailable for \(shortcutLabel) — save valid settings, grant Microphone, then refresh."
         } else {
             hotkeyDetail.stringValue = "Hotkey active · backend: \(state.hotkeyBackendDescription) · binding: \(shortcutLabel). Setup checks and runtime fallback availability are separate."
         }

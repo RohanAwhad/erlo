@@ -43,6 +43,45 @@ enum MicrophonePermission: Equatable {
     }
 }
 
+/// The normalized `IOHIDCheckAccess(kIOHIDRequestTypeListenEvent)` reading. `IOHIDCheckAccess`
+/// distinguishes "never asked" from "listed with the switch off"; an unrecognized raw value is
+/// treated as `unknown` so a false preflight can never be rendered as granted.
+enum IOHIDListenAccess: Equatable {
+    case unknown
+    case denied
+    case granted
+
+    /// Raw values are `kIOHIDAccessTypeGranted`(0)/`Denied`(1)/`Unknown`(2).
+    init(rawValue: Int) {
+        switch rawValue {
+        case 0:
+            self = .granted
+        case 1:
+            self = .denied
+        default:
+            self = .unknown
+        }
+    }
+}
+
+/// The single Input Monitoring permission value. The tri-state is derived once, here, from the
+/// observed preflight + IOHID pair, so `granted` can never disagree with the Boolean setup gate.
+enum InputMonitoringAccess: Equatable {
+    case unknown
+    case denied
+    case granted
+
+    init(preflightGranted: Bool, iohidListenAccess: IOHIDListenAccess) {
+        if preflightGranted {
+            self = .granted
+        } else if iohidListenAccess == .denied {
+            self = .denied
+        } else {
+            self = .unknown
+        }
+    }
+}
+
 enum MonitoringAction: Equatable {
     case start
     case stop
@@ -98,7 +137,8 @@ struct AppState {
     var microphonePermission: MicrophonePermission = .notRequested
     var accessibilityTrusted = false
     var postEventAccess = false
-    var listenEventAccess = false
+    var inputMonitoringAccess: InputMonitoringAccess = .unknown
+    var listenEventAccess: Bool { inputMonitoringAccess == .granted }
     var hotkeyDownCount = 0
     var hotkeyUpCount = 0
     var hotkeyBackendDescription = "none"
@@ -159,7 +199,8 @@ struct AppRefreshSnapshot: Equatable {
     let microphonePermission: MicrophonePermission
     let accessibilityTrusted: Bool
     let postEventAccess: Bool
-    let listenEventAccess: Bool
+    let inputMonitoringAccess: InputMonitoringAccess
+    var listenEventAccess: Bool { inputMonitoringAccess == .granted }
     let hotkeyDownCount: Int
     let hotkeyUpCount: Int
     let hotkeyBackendDescription: String
@@ -190,8 +231,10 @@ enum AppBehavior {
         }
 
         let postEventText = snapshot.postEventAccess ? "granted" : "missing"
+        let inputMonitoringText = snapshot.inputMonitoringAccess == .granted
+            ? "granted" : "required to complete setup"
 
-        return "Permissions: microphone \(snapshot.microphonePermission.displayText), accessibility \(accessibilityText), post-events \(postEventText), input monitoring required for hotkey (events down/up: \(snapshot.hotkeyDownCount)/\(snapshot.hotkeyUpCount), backend: \(snapshot.hotkeyBackendDescription))"
+        return "Permissions: microphone \(snapshot.microphonePermission.displayText), accessibility \(accessibilityText), post-events \(postEventText), input monitoring \(inputMonitoringText) (events down/up: \(snapshot.hotkeyDownCount)/\(snapshot.hotkeyUpCount), backend: \(snapshot.hotkeyBackendDescription))"
     }
 
     static func runtimeText(for snapshot: AppRefreshSnapshot, runtimeOverride: String?,
@@ -217,10 +260,10 @@ enum AppBehavior {
         }
 
         if snapshot.accessibilityTrusted {
-            return "Status: global hotkey unavailable; enable Input Monitoring, then return to Echo"
+            return "Status: global hotkey unavailable; fix the setup steps above, then click Refresh Status"
         }
 
-        return "Status: global hotkey unavailable; enable Input Monitoring (accessibility may still show missing)"
+        return "Status: global hotkey unavailable; Accessibility may still show missing - fix the setup steps above"
     }
 }
 
@@ -293,7 +336,7 @@ enum PermissionGuidance {
     /// appears and the app has to send the user to the pane itself.
     ///
     /// Accessibility comes first because PostEvent (which it covers) is required for
-    /// typing at the cursor; Input Monitoring only affects hotkey release latency.
+    /// typing at the cursor; Input Monitoring is a separate required setup step.
     static func paneToOpen(
         accessibilityTrusted: Bool,
         postEventAccess: Bool,
@@ -319,7 +362,47 @@ enum PermissionGuidance {
         case .accessibility:
             return "Status: post-events missing - enable Echo in Accessibility, then relaunch"
         case .inputMonitoring:
-            return "Status: enable Echo in Input Monitoring for a faster hotkey"
+            return "Status: Input Monitoring is required to complete setup - open System Settings → Privacy & Security → Input Monitoring and turn Echo on"
         }
     }
+
+    /// The exact remaining action for the observed Input Monitoring state. The pane is always
+    /// `nil`: the Grant action never opens a pane, so the copy (or the prompt's own
+    /// Open System Settings button) is the only route (R-005).
+    static func inputMonitoringStep(access: InputMonitoringAccess) -> InputMonitoringStep {
+        InputMonitoringStep(pane: nil, statusMessage: inputMonitoringStatusMessage(access: access))
+    }
+
+    static func inputMonitoringDetail(access: InputMonitoringAccess) -> String {
+        switch access {
+        case .granted:
+            return "Input Monitoring access is granted."
+        case .denied:
+            return deniedDetail
+        case .unknown:
+            return unknownDetail
+        }
+    }
+
+    private static let fallbackSentence = "The polling fallback may still work, with slower release detection."
+
+    private static let deniedDetail = "Echo appears in the Input Monitoring list with its switch off. If macOS is still asking, choose Open System Settings (or Deny). Open System Settings → Privacy & Security → Input Monitoring and turn Echo on. If that does not take effect, toggle Echo off and on, or remove Echo with − and re-add ~/Applications/Echo.app with +. Echo re-checks when you return; if the row still shows Needs action, quit and reopen Echo. " + fallbackSentence
+
+    private static let unknownDetail = "Input Monitoring is required to complete setup. Click Grant so macOS asks for access; if the Keystroke Receiving prompt appears, choose Open System Settings. Open System Settings → Privacy & Security → Input Monitoring and turn Echo on if it is listed; if it is not listed, click + and choose Echo from the Applications folder. Echo re-checks when you return; if the row still shows Needs action, quit and reopen Echo. " + fallbackSentence
+
+    private static func inputMonitoringStatusMessage(access: InputMonitoringAccess) -> String {
+        switch access {
+        case .granted:
+            return "Status: Input Monitoring access is granted"
+        case .denied:
+            return "Status: Input Monitoring is required to complete setup - Echo is listed with its switch off; turn Echo on in System Settings → Privacy & Security → Input Monitoring, then quit and reopen Echo if the row still shows Needs action"
+        case .unknown:
+            return "Status: Input Monitoring is required to complete setup - click Grant so macOS asks for access, then turn Echo on in System Settings → Privacy & Security → Input Monitoring; quit and reopen Echo if the row still shows Needs action"
+        }
+    }
+}
+
+struct InputMonitoringStep: Equatable {
+    let pane: PermissionPane?
+    let statusMessage: String
 }

@@ -159,7 +159,7 @@ final class WindowLifecycleTests: OfflineTestCase {
                 fixture.audio.completeTranscription(.success("must not output after permission retirement"))
             }
         }
-        fixture.permissions = MainPagePermissions(microphone: .denied, accessibility: true, postEvents: true, listenEvents: true)
+        fixture.permissions = MainPagePermissions(microphone: .denied, accessibility: true, postEvents: true, preflightListenEventAccess: true, iohidListenAccess: .granted)
         let root = try XCTUnwrap(delegate.windowController.window?.contentView)
         let advanced: NSButton = try control("advanced-disclosure", root)
         advanced.performClick(nil)
@@ -181,7 +181,7 @@ final class WindowLifecycleTests: OfflineTestCase {
     func testActualDelegateQuitSynchronouslyRejectsQueuedNativeLoginPermissionAndOutputEffects() async throws {
         let fixture = try MainPageFixture()
         XCTAssertNoThrow(try AppConfig.save(launchAtLogin: false, to: fixture.configURL).get())
-        fixture.permissions = MainPagePermissions(microphone: .notRequested, accessibility: false, postEvents: false, listenEvents: false)
+        fixture.permissions = MainPagePermissions(microphone: .notRequested, accessibility: false, postEvents: false, preflightListenEventAccess: false, iohidListenAccess: .unknown)
         let ledger = LifecycleLedger()
         var nativeLoginActions: [String] = []
         let bundle = fixture.directory.appendingPathComponent("Echo.app")
@@ -367,7 +367,7 @@ final class WindowLifecycleTests: OfflineTestCase {
     func testReturningToTheAppRechecksPermissionsWithoutRelaunch() async throws {
         let fixture = try MainPageFixture()
         fixture.permissions = MainPagePermissions(microphone: .granted, accessibility: false,
-                                                  postEvents: false, listenEvents: false)
+                                                  postEvents: false, preflightListenEventAccess: false, iohidListenAccess: .unknown)
         let ledger = LifecycleLedger()
         let delegate = makeDelegate(fixture, ledger)
         delegate.applicationDidFinishLaunching(Notification(name: NSApplication.didFinishLaunchingNotification))
@@ -375,13 +375,26 @@ final class WindowLifecycleTests: OfflineTestCase {
         await delegate.runtime.finishEffects()
         XCTAssertTrue(delegate.runtime.state.setupReadiness.blockers.contains(.keyboardOutput))
         XCTAssertTrue(delegate.runtime.state.setupReadiness.blockers.contains(.inputMonitoring))
+        XCTAssertEqual(delegate.runtime.state.inputMonitoringAccess, .unknown)
+        let root = try XCTUnwrap(delegate.windowController.window?.contentView)
+        let detail: NSTextField = try control("input-monitoring-detail", root)
+        XCTAssertTrue(detail.stringValue.contains("required to complete setup"))
 
         fixture.permissions = MainPagePermissions(microphone: .granted, accessibility: true,
-                                                  postEvents: true, listenEvents: true)
+                                                  postEvents: true, preflightListenEventAccess: false, iohidListenAccess: .denied)
+        delegate.applicationDidBecomeActive(Notification(name: NSApplication.didBecomeActiveNotification))
+        await delegate.runtime.finishEffects()
+        XCTAssertEqual(delegate.runtime.state.inputMonitoringAccess, .denied, "activation renders the observed tri-state")
+        XCTAssertFalse(delegate.runtime.state.listenEventAccess)
+        XCTAssertTrue(detail.stringValue.contains("switch off"))
+
+        fixture.permissions = MainPagePermissions(microphone: .granted, accessibility: true,
+                                                  postEvents: true, preflightListenEventAccess: true, iohidListenAccess: .granted)
         delegate.applicationDidBecomeActive(Notification(name: NSApplication.didBecomeActiveNotification))
         await delegate.runtime.finishEffects()
         XCTAssertTrue(delegate.runtime.state.accessibilityTrusted)
         XCTAssertTrue(delegate.runtime.state.listenEventAccess)
+        XCTAssertEqual(delegate.runtime.state.inputMonitoringAccess, .granted)
         XCTAssertFalse(delegate.runtime.state.setupReadiness.blockers.contains(.keyboardOutput))
         XCTAssertFalse(delegate.runtime.state.setupReadiness.blockers.contains(.inputMonitoring))
         XCTAssertTrue(delegate.runtime.state.setupReadiness.isSetupComplete)

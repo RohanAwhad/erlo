@@ -205,7 +205,7 @@ final class MainPageRuntimeTests: OfflineTestCase {
         fixture.audio.configure { $0.time = 10.5 }
         runtime.hotkeyUp()
         await fixture.audio.wait(for: .transcriptions(1))
-        fixture.permissions = .init(microphone: .denied, accessibility: true, postEvents: true, listenEvents: true)
+        fixture.permissions = .init(microphone: .denied, accessibility: true, postEvents: true, preflightListenEventAccess: true, iohidListenAccess: .granted)
         await runtime.refresh()
         await runtime.finishEffects()
         XCTAssertNil(runtime.state.dictation.controllerGeneration)
@@ -268,6 +268,107 @@ final class MainPageRuntimeTests: OfflineTestCase {
         XCTAssertTrue(fixture.audio.snapshot().outputTexts.isEmpty)
         await runtime.shutdown()
         fixture.cleanup()
+    }
+
+    /// T-004: one Grant tap is exactly one injected attempt followed by the existing refresh, a
+    /// second tap while that attempt is unanswered is ignored (SD-012), and the production branch
+    /// registers then re-reads with no pane, sleep or CG request.
+    func testInputMonitoringGrantTapIsSingleAttemptAndRefreshes() async throws {
+        let fixture = try MainPageFixture()
+        let runtime = fixture.makeRuntime()
+        await runtime.start()
+        await runtime.finishEffects()
+        let readsBefore = fixture.permissionReads
+
+        runtime.send(.inputMonitoringPermissionRequestTapped)
+        await runtime.finishEffects()
+        XCTAssertEqual(fixture.actions, ["inputMonitoring"], "one tap reaches the injected boundary exactly once")
+        XCTAssertEqual(runtime.state.runtimeOverride, "fixture permission guidance")
+        XCTAssertGreaterThan(fixture.permissionReads, readsBefore, "the grant action re-reads through the existing refresh")
+
+        fixture.suspendsPermissionRequests = true
+        fixture.actions.removeAll()
+        runtime.send(.inputMonitoringPermissionRequestTapped)
+        runtime.send(.inputMonitoringPermissionRequestTapped)
+        await fixture.permissionGate.waitUntilEntered()
+        XCTAssertEqual(fixture.actions, ["inputMonitoring"], "a second tap is ignored while the first attempt is in flight")
+        await fixture.permissionGate.release()
+        fixture.suspendsPermissionRequests = false
+        await runtime.finishEffects()
+        XCTAssertEqual(fixture.actions, ["inputMonitoring"], "the double tap never fans out a second attempt")
+
+        runtime.send(.inputMonitoringPermissionRequestTapped)
+        await runtime.finishEffects()
+        XCTAssertEqual(fixture.actions, ["inputMonitoring", "inputMonitoring"],
+                       "after the attempt finished, a later tap is a fresh attempt")
+
+        fixture.actions.removeAll()
+        runtime.send(.accessibilityPermissionRequestTapped)
+        await runtime.finishEffects()
+        runtime.send(.microphonePermissionRequestTapped)
+        await runtime.finishEffects()
+        XCTAssertEqual(fixture.actions, ["accessibility", "microphone"])
+        XCTAssertFalse(fixture.actions.contains("inputMonitoring"), "the Accessibility action never requests Input Monitoring")
+
+        let branch = try inputMonitoringGrantBranchSource()
+        XCTAssertTrue(branch.contains("IOHID" + "RequestAccess(" + "kIOHIDRequestTypeListenEvent)"),
+                      "the branch performs one request-access attempt")
+        XCTAssertTrue(branch.contains("livePermissions()"), "the branch re-reads the observed snapshot")
+        for forbidden in ["NSWorkspace" + ".shared", "Task" + ".sleep", "CG" + "RequestListenEventAccess"] {
+            XCTAssertFalse(branch.contains(forbidden), "the Input Monitoring branch must not contain \(forbidden)")
+        }
+        await runtime.shutdown()
+        fixture.cleanup()
+    }
+
+    /// T-005: launch, Refresh Status and the activation-equivalent refresh re-read the snapshot and
+    /// never request Input Monitoring (which would create a launch-time prompt or row).
+    func testLaunchAndRefreshNeverRequestInputMonitoring() async throws {
+        let fixture = try MainPageFixture()
+        let runtime = fixture.makeRuntime()
+        await runtime.start()
+        await runtime.finishEffects()
+        let afterLaunch = fixture.permissionReads
+        XCTAssertGreaterThan(afterLaunch, 0, "launch reads the injected permission snapshot")
+        XCTAssertTrue(fixture.actions.isEmpty, "launch never requests a permission")
+
+        await runtime.refresh()
+        await runtime.finishEffects()
+        XCTAssertGreaterThan(fixture.permissionReads, afterLaunch, "Refresh Status re-reads the snapshot")
+        XCTAssertTrue(fixture.actions.isEmpty)
+
+        let afterRefresh = fixture.permissionReads
+        runtime.requestRefresh()
+        await runtime.finishEffects()
+        XCTAssertGreaterThan(fixture.permissionReads, afterRefresh, "activation re-reads the snapshot")
+        XCTAssertTrue(fixture.actions.isEmpty, "no launch/refresh/activation path requests Input Monitoring")
+        await runtime.shutdown()
+        fixture.cleanup()
+    }
+
+    private func inputMonitoringGrantBranchSource() throws -> String {
+        let sourceURL = TestPaths.worktreeRoot.appendingPathComponent("Sources/superwhisper/MainPageRuntime.swift")
+        let source = try String(contentsOf: sourceURL, encoding: .utf8)
+        let lines = source.components(separatedBy: "\n")
+        let requestSwitch = try XCTUnwrap(lines.firstIndex { $0.contains("func liveRequestPermission(") },
+                                          "the production permission request function is missing")
+        let start = try XCTUnwrap(lines[(requestSwitch + 1)...].firstIndex {
+            $0.trimmingCharacters(in: .whitespaces) == "case .inputMonitoring:"
+        }, "the production request switch has no Input Monitoring branch")
+        let strippedHeader = lines[start].drop { $0 == " " || $0 == "\t" }
+        let caseIndent = lines[start].count - strippedHeader.count
+        var block: [String] = []
+        for line in lines[(start + 1)...] {
+            let stripped = line.drop { $0 == " " || $0 == "\t" }
+            let indent = line.count - stripped.count
+            if !stripped.isEmpty, indent <= caseIndent,
+               stripped.hasPrefix("case ") || stripped.hasPrefix("default:") || stripped.hasPrefix("}") {
+                break
+            }
+            block.append(line)
+        }
+        XCTAssertFalse(block.isEmpty, "the Input Monitoring branch is not empty")
+        return block.joined(separator: "\n")
     }
 
     func testPersistedProviderReceiptRestoresAtLaunchAndSuccessfulTestReplacesIt() async throws {
@@ -368,7 +469,7 @@ final class MainPageRuntimeTests: OfflineTestCase {
 
     func testOutputTestReportBuilderDescribesTypedInsertionWithoutClipboardVerification() {
         let permissions = MainPagePermissions(microphone: .granted, accessibility: true,
-                                              postEvents: true, listenEvents: true)
+                                              postEvents: true, preflightListenEventAccess: true, iohidListenAccess: .granted)
         let inserted = OutputTestReportBuilder.make(token: "echo-output-test-7", frontmost: "com.example.target",
                                                     permissions: permissions, result: .inserted)
         XCTAssertEqual(inserted.method, "inserted")
@@ -381,7 +482,7 @@ final class MainPageRuntimeTests: OfflineTestCase {
 
         let blocked = OutputTestReportBuilder.make(token: "echo-output-test-8", frontmost: "com.example.target",
             permissions: MainPagePermissions(microphone: .granted, accessibility: false,
-                                             postEvents: false, listenEvents: true),
+                                             postEvents: false, preflightListenEventAccess: true, iohidListenAccess: .granted),
             result: .notInserted(.postEventAccessMissing))
         XCTAssertEqual(blocked.method, "insertion_unavailable:post_event_access_missing")
         XCTAssertTrue(blocked.diagnosticsText.contains("verify the token appeared"))
@@ -1058,7 +1159,12 @@ final class MainPageFixture {
     let probe = MainPageProbeFixture()
     let audio = FeedbackRuntime()
     let login = MainPageLoginFixture()
-    var permissions = MainPagePermissions(microphone: .granted, accessibility: true, postEvents: true, listenEvents: true)
+    var permissions = MainPagePermissions(microphone: .granted, accessibility: true, postEvents: true, preflightListenEventAccess: true, iohidListenAccess: .granted)
+    /// Counts the injected permission reads so a test can prove launch/refresh/activation re-read
+    /// without ever reaching a real TCC API.
+    private(set) var permissionReads = 0
+    let permissionGate = SuspendedPermissionGate()
+    var suspendsPermissionRequests = false
     var receipt: ConnectionReceipt?
     var shortcutSaveFailure: ConfigPersistenceFailure?
     var monitors: [MainPageMonitorFixture] = []
@@ -1102,13 +1208,14 @@ final class MainPageFixture {
             },
             loadConnectionReceipt: { [self] _ in receipt },
             saveConnectionReceipt: { [self] _, stored in receipt = stored },
-            permissions: { [self] in permissions },
+            permissions: { [self] in permissionReads += 1; return permissions },
             requestPermission: { [self] request in
                 switch request {
                 case .microphone: actions.append("microphone")
                 case .accessibility: actions.append("accessibility")
                 case .inputMonitoring: actions.append("inputMonitoring")
                 }
+                if suspendsPermissionRequests { await permissionGate.suspend() }
                 return "fixture permission guidance"
             },
             makeMonitor: { [self] shortcut, suppressInitialBegin, down, up in
@@ -1273,6 +1380,34 @@ private final class TickClock: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         return ticks.isEmpty ? 0 : ticks.removeFirst()
+    }
+}
+
+/// Suspends an injected permission request so a test can tap Grant twice while the first attempt
+/// is still unanswered, and releases it explicitly (no sleeps).
+actor SuspendedPermissionGate {
+    private var entered = false
+    private var enteredWaiter: CheckedContinuation<Void, Never>?
+    private var releaseWaiters: [CheckedContinuation<Void, Never>] = []
+
+    func suspend() async {
+        entered = true
+        enteredWaiter?.resume()
+        enteredWaiter = nil
+        await withCheckedContinuation { releaseWaiters.append($0) }
+    }
+
+    func waitUntilEntered() async {
+        guard !entered else { return }
+        await withCheckedContinuation { enteredWaiter = $0 }
+    }
+
+    /// Releases every suspended attempt: a regression that fans out a second attempt fails the
+    /// assertion instead of hanging the suite.
+    func release() {
+        let waiters = releaseWaiters
+        releaseWaiters.removeAll()
+        waiters.forEach { $0.resume() }
     }
 }
 

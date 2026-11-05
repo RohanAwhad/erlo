@@ -2,15 +2,30 @@ import AppKit
 import ApplicationServices
 import AVFoundation
 import Foundation
+import IOKit
 
+/// The observed permission snapshot. Input Monitoring is one validating tri-state value and
+/// `listenEvents` is derived from it, so a granted Boolean can never coexist with `.unknown`
+/// or `.denied` (SD-011); the Boolean setup gate reads the computed property.
 struct MainPagePermissions {
     let microphone: MicrophonePermission
     let accessibility: Bool
     let postEvents: Bool
-    let listenEvents: Bool
+    let inputMonitoring: InputMonitoringAccess
+
+    var listenEvents: Bool { inputMonitoring == .granted }
+
+    init(microphone: MicrophonePermission, accessibility: Bool, postEvents: Bool,
+         preflightListenEventAccess: Bool, iohidListenAccess: IOHIDListenAccess) {
+        self.microphone = microphone
+        self.accessibility = accessibility
+        self.postEvents = postEvents
+        self.inputMonitoring = InputMonitoringAccess(preflightGranted: preflightListenEventAccess,
+                                                     iohidListenAccess: iohidListenAccess)
+    }
 }
 
-enum MainPagePermissionRequest { case microphone, accessibility, inputMonitoring }
+enum MainPagePermissionRequest: Hashable { case microphone, accessibility, inputMonitoring }
 
 /// Pure output-diagnostic report builder (T-008). Insertion cannot be self-verified without a
 /// clipboard or accessibility read, so the report asks the user to verify the token visually.
@@ -109,6 +124,7 @@ final class MainPageRuntime {
     private var tasks: [UUID: Task<Void, Never>] = [:]
     private var audioTasks: [UUID: Task<Void, Never>] = [:]
     private var observationRevision: UInt64 = 0
+    private var inFlightPermissionRequests: Set<MainPagePermissionRequest> = []
     private(set) var isShutdown = false
     private var didStart = false
 
@@ -226,7 +242,7 @@ final class MainPageRuntime {
         let permissions = dependencies.permissions()
         send(.refreshEnvironment(config: state.setup.saved.flatMap { $0.isReady ? $0 : nil },
             microphonePermission: permissions.microphone, accessibilityTrusted: permissions.accessibility,
-            postEventAccess: permissions.postEvents, listenEventAccess: permissions.listenEvents,
+            postEventAccess: permissions.postEvents, inputMonitoring: permissions.inputMonitoring,
             isMonitoring: monitor != nil, backendDescription: monitor?.backendDescription ?? "none",
             runtimeOverride: state.runtimeOverride))
         send(.loginRefreshRequested)
@@ -469,10 +485,20 @@ final class MainPageRuntime {
     }
 
     private func requestPermission(_ request: MainPagePermissionRequest) {
+        // One explicit tap is one request attempt: a second tap while the first attempt is
+        // unanswered is ignored (SD-012), never fanned out into a duplicate TCC attempt.
+        guard !inFlightPermissionRequests.contains(request) else { return }
+        inFlightPermissionRequests.insert(request)
         schedule { [weak self] in
             guard let self else { return }
+            defer { self.inFlightPermissionRequests.remove(request) }
             let message = await self.dependencies.requestPermission(request)
+            // A cancelled or shutting-down run makes no state claim and no UI action (R-005).
+            guard !Task.isCancelled, !self.isShutdown else { return }
             if let message { self.send(.runtimeOverrideUpdated(message)) }
+            // Microphone returns nil by design and still refreshes; Accessibility and Input
+            // Monitoring return nil only when cancelled, a case already handled above.
+            guard message != nil || request == .microphone else { return }
             await self.refresh()
         }
     }
@@ -640,8 +666,12 @@ extension MainPageDependencies {
     }
 
     private static func livePermissions() -> MainPagePermissions {
+        // The preflight stays the setup gate; the IOHID reading only distinguishes
+        // "never asked" (`unknown`) from "listed with the switch off" (`denied`).
         MainPagePermissions(microphone: MicrophonePermission(authorizationStatus: AVCaptureDevice.authorizationStatus(for: .audio)),
-            accessibility: AXIsProcessTrusted(), postEvents: CGPreflightPostEventAccess(), listenEvents: CGPreflightListenEventAccess())
+            accessibility: AXIsProcessTrusted(), postEvents: CGPreflightPostEventAccess(),
+            preflightListenEventAccess: CGPreflightListenEventAccess(),
+            iohidListenAccess: IOHIDListenAccess(rawValue: Int(IOHIDCheckAccess(kIOHIDRequestTypeListenEvent).rawValue)))
     }
 
     private static func liveRequestPermission(_ request: MainPagePermissionRequest) async -> String? {
@@ -665,12 +695,12 @@ extension MainPageDependencies {
             if let url = pane?.settingsURL { NSWorkspace.shared.open(url) }
             return PermissionGuidance.statusMessage(for: pane)
         case .inputMonitoring:
-            _ = CGRequestListenEventAccess()
-            try? await Task.sleep(for: .milliseconds(750))
+            // One explicit request-access attempt can register a never-asked Echo; the Boolean
+            // return is not the user's decision, so re-read instead of trusting it.
+            _ = IOHIDRequestAccess(kIOHIDRequestTypeListenEvent)
             guard !Task.isCancelled else { return nil }
-            if CGPreflightListenEventAccess() { return "Status: Input Monitoring enabled" }
-            if let url = PermissionPane.inputMonitoring.settingsURL { NSWorkspace.shared.open(url) }
-            return "Status: enable Echo in Input Monitoring, then relaunch Echo"
+            let access = livePermissions().inputMonitoring
+            return PermissionGuidance.inputMonitoringStep(access: access).statusMessage
         }
     }
 

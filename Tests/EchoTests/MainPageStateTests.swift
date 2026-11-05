@@ -43,7 +43,7 @@ final class MainPageStateTests: OfflineTestCase {
         var state = AppState()
         let effects = AppReducer.reduce(state: &state, event: .refreshEnvironment(config: AppConfig(apiKey: "key"),
             microphonePermission: .granted, accessibilityTrusted: false, postEventAccess: false,
-            listenEventAccess: false, isMonitoring: false, backendDescription: "none", runtimeOverride: nil))
+            inputMonitoring: .unknown, isMonitoring: false, backendDescription: "none", runtimeOverride: nil))
         XCTAssertEqual(effects, [.startMonitoring])
         XCTAssertTrue(state.setupReadiness.isChecking)
         XCTAssertFalse(state.setupReadiness.isSetupComplete)
@@ -221,7 +221,7 @@ final class MainPageStateTests: OfflineTestCase {
         state.microphonePermission = .granted
         state.accessibilityTrusted = true
         state.postEventAccess = true
-        state.listenEventAccess = true
+        state.inputMonitoringAccess = .granted
         state.isMonitoring = true
         XCTAssertTrue(state.setupReadiness.isSetupComplete)
         XCTAssertFalse(state.setupReadiness.blockers.contains(.engine))
@@ -459,7 +459,7 @@ final class MainPageStateTests: OfflineTestCase {
         state.microphonePermission = .granted
         state.accessibilityTrusted = true
         state.postEventAccess = true
-        state.listenEventAccess = true
+        state.inputMonitoringAccess = .granted
         state.isMonitoring = true
         XCTAssertEqual(state.activeDictationShortcut, custom)
         XCTAssertEqual(state.setupReadiness.guidance,
@@ -482,7 +482,7 @@ final class MainPageStateTests: OfflineTestCase {
             isMonitoring: true, monitoringIsPending: false)
         XCTAssertEqual(readiness.guidance, "Ready — hold right Option to dictate; release to transcribe and insert")
         let snapshot = AppRefreshSnapshot(hasConfig: true, microphonePermission: .granted,
-            accessibilityTrusted: true, postEventAccess: true, listenEventAccess: true,
+            accessibilityTrusted: true, postEventAccess: true, inputMonitoringAccess: .granted,
             hotkeyDownCount: 0, hotkeyUpCount: 0, hotkeyBackendDescription: "eventTap,poll", isMonitoring: true)
         XCTAssertEqual(AppBehavior.runtimeText(for: snapshot, runtimeOverride: nil),
                        "Status: ready - hold right Option",
@@ -494,7 +494,7 @@ final class MainPageStateTests: OfflineTestCase {
         state.microphonePermission = .granted
         state.accessibilityTrusted = true
         state.postEventAccess = true
-        state.listenEventAccess = true
+        state.inputMonitoringAccess = .granted
         state.isMonitoring = true
         XCTAssertEqual(state.savedDictationShortcut, .`default`)
         XCTAssertEqual(state.setupReadiness.guidance, readiness.guidance)

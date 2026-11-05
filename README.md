@@ -186,11 +186,27 @@ swift run
 
 ## Permissions
 
-Use **Grant** beside Microphone, Accessibility or Input Monitoring. Keyboard access
+Each permission row has its own **Grant** button. Grant makes the macOS access
+request and reports what it observes; the Input Monitoring row never opens System
+Settings, so its text names the exact remaining action instead. Keyboard access
 shows Accessibility and PostEvent separately in its guidance; neither one alone
 means cursor insertion is ready, and without them dictation still saves to History
-but does not insert. Input Monitoring is part of complete setup,
-though the existing polling fallback can still work without it.
+but does not insert.
+
+Input Monitoring is required to complete setup. Click **Grant** beside it so macOS
+can ask for access (a never-asked Echo gets the **Keystroke Receiving** prompt), then
+open **System Settings → Privacy & Security → Input Monitoring** and turn **Echo**
+on. If Echo is not listed there, click **+** and choose Echo from the Applications
+folder. If that does not take effect, toggle Echo off and on, or remove Echo with
+**−** and re-add `~/Applications/Echo.app` with **+**. Echo re-checks when you
+return; if the row still shows **Needs action**, quit and reopen Echo. The polling
+fallback may still work, with slower release detection.
+
+Automatic listing at launch is deferred: Echo is registered by the Grant request or
+by adding it in the pane, never in the background, so a fresh launch shows
+**Needs action** without a prompt. [docs/SETUP.md §6](docs/SETUP.md#6-grant-macos-permissions-one-time-per-identity)
+walks through the whole grant; [docs/troubleshooting-permissions.md](docs/troubleshooting-permissions.md)
+covers a grant that stays stale after a rebuild.
 
 Under **Advanced diagnostics**, use **Refresh Status**, **Run Diagnostics** (includes
 a short microphone probe), or **Run Output Test** (deliberately inserts a token after
@@ -200,7 +216,8 @@ If the hotkey does not trigger, enable permissions manually in:
 
 - System Settings > Privacy & Security > Microphone
 - System Settings > Privacy & Security > Accessibility
-- System Settings > Privacy & Security > Input Monitoring
+
+Then check that the Input Monitoring setup step above is complete.
 
 Rebuilding or reinstalling the app can invalidate the granted permissions
 (ad-hoc signing ties them to the binary), which shows up as insertion no longer

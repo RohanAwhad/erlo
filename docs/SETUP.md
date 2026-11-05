@@ -193,7 +193,13 @@ text explains denied/restricted states and when a reopen is still needed.
 |---|---|---|
 | **Microphone → Grant** | Microphone | recording audio |
 | **Keyboard access / Accessibility → Grant** | Accessibility + PostEvent | automatic cursor insertion; counted as one setup step |
-| **Keyboard access / Input Monitoring → Grant** | Input Monitoring | complete setup and event-driven hotkey access; polling fallback remains |
+| **Keyboard access / Input Monitoring → Grant** | Input Monitoring | the required Input Monitoring setup step |
+
+Input Monitoring is required to complete setup. **Grant** is the only place Echo
+asks for it: the button makes one macOS access request (for a never-asked identity
+that is the **Keystroke Receiving** prompt) and never opens System Settings — the row
+text states the exact remaining action instead. Automatic listing at launch is
+deferred, so a fresh launch shows **Needs action** without a prompt.
 
 Steps:
 
@@ -201,7 +207,19 @@ Steps:
    **Privacy & Security → Microphone**; macOS may not prompt again.
 2. Click **Grant** beside Accessibility, then enable **Echo** in its System Settings
    pane. Accessibility alone is insufficient when PostEvent still reads missing.
-3. Click **Grant** beside Input Monitoring and enable **Echo** there.
+3. Click **Grant** beside Input Monitoring so macOS can ask for access, then follow
+   the remaining action the row shows:
+   - **No decision yet (unknown):** choose **Open System Settings** on the
+     **Keystroke Receiving** prompt, or open
+     **System Settings → Privacy & Security → Input Monitoring** and turn **Echo**
+     on if it is listed. If Echo is not listed, click **+** and choose Echo from the
+     Applications folder (`~/Applications/Echo.app` for a local build).
+   - **Listed with the switch off (denied):** turn **Echo** on in
+     **System Settings → Privacy & Security → Input Monitoring**. If that does not
+     take effect, toggle Echo off and on, or remove Echo with **−** and re-add
+     `~/Applications/Echo.app` with **+**.
+
+   The polling fallback may still work, with slower release detection.
 4. Return to Echo after granting — it re-checks permissions on activation. If a row
    still reads **Needs action**, quit and reopen Echo (PostEvent/Input Monitoring
    observations can occasionally remain stale in the current process).

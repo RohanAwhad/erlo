@@ -10,7 +10,7 @@ final class MainPageIntegrationTests: OfflineTestCase {
     func testUC001FreshSetupAndExplicitAdvancedControlsStayOffline() async throws {
         let fixture = try ReviewNativeFixture()
         try fixture.removeOwned(fixture.storage.configURL)
-        fixture.storage.permissions = MainPagePermissions(microphone: .notRequested, accessibility: false, postEvents: false, listenEvents: false)
+        fixture.storage.permissions = MainPagePermissions(microphone: .notRequested, accessibility: false, postEvents: false, preflightListenEventAccess: false, iohidListenAccess: .unknown)
         await fixture.launch()
         let content = fixture.delegate.windowController.window?.contentView
         XCTAssertEqual(content?.identifier?.rawValue, "setup-page")
@@ -357,7 +357,7 @@ final class MainPageIntegrationTests: OfflineTestCase {
         for queueKeys in [false, true] {
             let fixture = try ReviewNativeFixture()
             _ = try AppConfig.save(launchAtLogin: false, to: fixture.storage.configURL).get()
-            if !queueKeys { fixture.storage.permissions = MainPagePermissions(microphone: .notRequested, accessibility: false, postEvents: false, listenEvents: false) }
+            if !queueKeys { fixture.storage.permissions = MainPagePermissions(microphone: .notRequested, accessibility: false, postEvents: false, preflightListenEventAccess: false, iohidListenAccess: .unknown) }
             await fixture.launch()
             if queueKeys {
                 fixture.storage.monitors.last?.down()
@@ -408,7 +408,7 @@ final class MainPageIntegrationTests: OfflineTestCase {
                 await fixture.delegate.terminationTask?.value
                 XCTAssertEqual(fixture.removedAtTermination, [1])
             } else {
-                fixture.storage.permissions = MainPagePermissions(microphone: .denied, accessibility: true, postEvents: true, listenEvents: true)
+                fixture.storage.permissions = MainPagePermissions(microphone: .denied, accessibility: true, postEvents: true, preflightListenEventAccess: true, iohidListenAccess: .granted)
                 try fixture.click("advanced-disclosure")
                 try fixture.click("refresh-status")
                 await fixture.runtime.finishEffects()
@@ -441,10 +441,10 @@ final class MainPageIntegrationTests: OfflineTestCase {
             await fixture.http.waitForRequests(index + 1)
             await waitForState(fixture.runtime) { $0.dictation.latest?.phase == .transcribing }
             if index == 0 {
-                fixture.storage.permissions = MainPagePermissions(microphone: .denied, accessibility: true, postEvents: true, listenEvents: true)
+                fixture.storage.permissions = MainPagePermissions(microphone: .denied, accessibility: true, postEvents: true, preflightListenEventAccess: true, iohidListenAccess: .granted)
                 try fixture.click("refresh-status")
                 await fixture.runtime.finishEffects()
-                fixture.storage.permissions = MainPagePermissions(microphone: .granted, accessibility: true, postEvents: true, listenEvents: true)
+                fixture.storage.permissions = MainPagePermissions(microphone: .granted, accessibility: true, postEvents: true, preflightListenEventAccess: true, iohidListenAccess: .granted)
                 try fixture.click("refresh-status")
                 await fixture.runtime.finishEffects()
             }
@@ -559,7 +559,7 @@ final class MainPageIntegrationTests: OfflineTestCase {
         let cases = ["start", "short", "missing", "empty", "api", "no-post-events", "typing-failed", "history-failed"]
         for variant in cases {
             let fixture = try ReviewNativeFixture()
-            fixture.storage.permissions = MainPagePermissions(microphone: .granted, accessibility: true, postEvents: false, listenEvents: false)
+            fixture.storage.permissions = MainPagePermissions(microphone: .granted, accessibility: true, postEvents: false, preflightListenEventAccess: false, iohidListenAccess: .unknown)
             fixture.storage.audio.configure { state in
                 state.startResult = variant != "start"
                 state.hasAudio = variant != "missing"
@@ -1103,6 +1103,57 @@ final class MainPageIntegrationTests: OfflineTestCase {
         XCTAssertTrue(fixture.runtime.state.history.entries.isEmpty)
         await fixture.shutdown()
     }
+
+    /// T-007: the rendered Input Monitoring row carries R-004's exact actions per observed state,
+    /// and the Grant action renders its status message without opening any pane.
+    func testInputMonitoringGuidanceRendersEveryTriStateWithoutOpeningAPane() async throws {
+        let fixture = try ReviewNativeFixture()
+        fixture.storage.permissions = MainPagePermissions(microphone: .granted, accessibility: true,
+            postEvents: true, preflightListenEventAccess: false, iohidListenAccess: .denied)
+        await fixture.launch()
+
+        XCTAssertEqual(fixture.runtime.state.inputMonitoringAccess, .denied)
+        let denied = try fixture.text("input-monitoring-detail")
+        for fragment in ["Echo appears in the Input Monitoring list with its switch off",
+                         "System Settings", "Privacy & Security", "Input Monitoring",
+                         "turn Echo on", "Echo.app", "quit and reopen Echo", "polling fallback"] {
+            XCTAssertTrue(denied.contains(fragment), "denied row is missing \(fragment)")
+        }
+
+        fixture.storage.permissions = MainPagePermissions(microphone: .granted, accessibility: true,
+            postEvents: true, preflightListenEventAccess: false, iohidListenAccess: .unknown)
+        try fixture.click("refresh-status")
+        await fixture.runtime.finishEffects()
+        XCTAssertEqual(fixture.runtime.state.inputMonitoringAccess, .unknown)
+        let unknown = try fixture.text("input-monitoring-detail")
+        XCTAssertTrue(unknown.contains("required to complete setup"))
+        XCTAssertTrue(unknown.contains("Applications"))
+        XCTAssertTrue(unknown.contains("quit and reopen Echo"))
+        XCTAssertFalse(unknown.contains("Echo appears in the Input Monitoring list"),
+                       "the unknown state never claims Echo is already listed")
+
+        fixture.storage.permissions = MainPagePermissions(microphone: .granted, accessibility: true,
+            postEvents: true, preflightListenEventAccess: true, iohidListenAccess: .granted)
+        try fixture.click("refresh-status")
+        await fixture.runtime.finishEffects()
+        XCTAssertEqual(fixture.runtime.state.inputMonitoringAccess, .granted)
+        XCTAssertTrue(try fixture.text("input-monitoring-detail").localizedCaseInsensitiveContains("granted"))
+        XCTAssertTrue(try fixture.button("request-input-monitoring").isHidden, "Grant is hidden once granted")
+
+        fixture.storage.permissions = MainPagePermissions(microphone: .granted, accessibility: true,
+            postEvents: true, preflightListenEventAccess: false, iohidListenAccess: .unknown)
+        try fixture.click("refresh-status")
+        await fixture.runtime.finishEffects()
+        fixture.storage.actions.removeAll()
+        try fixture.click("request-input-monitoring")
+        await fixture.runtime.finishEffects()
+        XCTAssertEqual(fixture.storage.actions, ["inputMonitoring"])
+        XCTAssertFalse(fixture.storage.actions.contains("privacy"), "the Grant action never opens a pane")
+        XCTAssertEqual(fixture.runtime.state.runtimeOverride,
+                       PermissionGuidance.inputMonitoringStep(access: .unknown).statusMessage,
+                       "the returned step message is rendered in the status line")
+        await fixture.finish()
+    }
 }
 
 /// Injected capture-source seam: tests push synthetic inputs instead of installing a local key monitor.
@@ -1180,6 +1231,9 @@ private final class ReviewNativeFixture {
                 case .microphone: storage.actions.append("microphone")
                 case .accessibility: storage.actions.append("accessibility")
                 case .inputMonitoring: storage.actions.append("inputMonitoring")
+                }
+                if request == .inputMonitoring {
+                    return PermissionGuidance.inputMonitoringStep(access: storage.permissions.inputMonitoring).statusMessage
                 }
                 return PermissionGuidance.statusMessage(for: PermissionGuidance.paneToOpen(accessibilityTrusted: storage.permissions.accessibility, postEventAccess: storage.permissions.postEvents, listenEventAccess: storage.permissions.listenEvents))
             },
@@ -1560,7 +1614,7 @@ private final class HistoryIntegrationFixture {
     let provider = HistoryProviderSpy()
     let login = MainPageLoginFixture()
     let windowController: EchoWindowController
-    var permissions = MainPagePermissions(microphone: .granted, accessibility: true, postEvents: true, listenEvents: true)
+    var permissions = MainPagePermissions(microphone: .granted, accessibility: true, postEvents: true, preflightListenEventAccess: true, iohidListenAccess: .granted)
     var pasteboardWrites: [String] = []
     var copySucceeds = true
     var monitors: [MainPageMonitorFixture] = []

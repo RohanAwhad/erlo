@@ -10,13 +10,12 @@ they fail independently, and **re-signing the app bundle invalidates them**.
 | `microphone status` | Microphone | Audio capture | Privacy & Security › Microphone |
 | `accessibility trusted` | Accessibility | AX APIs (status text only) | Privacy & Security › Accessibility |
 | `post-event access` | PostEvent | **Typing the transcript at the cursor** | App request (no dedicated pane) |
-| `listen-event access` | ListenEvent | Event tap observation | Privacy & Security › Input Monitoring |
+| `listen-event access` | ListenEvent | The Input Monitoring setup step (listen-only keyboard event access) | Privacy & Security › Input Monitoring |
 
-Only **Microphone** and **PostEvent** are required for the core flow.
-
-`listen-event access` is optional: without it the hotkey falls back to the 35 ms
-poll backend, which still works but confirms releases more slowly
-(~840 ms instead of ~140 ms).
+Microphone, Accessibility + PostEvent and Input Monitoring are all required setup
+steps. Input Monitoring is required to complete setup, and its setup row states the
+exact remaining action while it is missing. The polling fallback may still work, with
+slower release detection.
 
 ## Symptom: everything looks granted, but text never reaches the cursor
 
@@ -45,6 +44,28 @@ re-prompting.
 
 Toggling Echo off and on in the Accessibility pane does **not** fix this.
 
+## Symptom: Input Monitoring stays on Needs action
+
+Echo never opens System Settings by itself for Input Monitoring. The row states the
+remaining action for the observed state:
+
+- **No decision yet (`unknown`)**: click **Grant** so macOS can ask for access. A
+  never-asked Echo gets the **Keystroke Receiving** prompt — choose
+  **Open System Settings** on that prompt. Then open
+  **System Settings → Privacy & Security → Input Monitoring** and turn **Echo** on
+  if it is listed. If Echo is not listed, click **+** and choose Echo from the
+  Applications folder.
+- **Listed with the switch off (`denied`)**: turn **Echo** on in
+  **System Settings → Privacy & Security → Input Monitoring**. If that does not take
+  effect, toggle Echo off and on, or remove Echo with **−** and re-add
+  `~/Applications/Echo.app` with **+**.
+- **Row still reads Needs action after a grant**: quit and reopen Echo. Some
+  permission reads are cached per process, so the app can lag the OS after a grant.
+
+Automatic listing at launch is deferred: launch, activation and **Refresh Status**
+only re-read the state, so no prompt or pane appears until you press **Grant** or add
+Echo in the pane yourself.
+
 ## Recovery
 
 Run these in order. Step 4 is the one that is easy to miss.
@@ -59,9 +80,11 @@ tccutil reset ListenEvent   com.echo.app
 
 **2. Quit and relaunch Echo.**
 
-**3. Click `Request Accessibility` in the app and approve the prompts.** In
-System Settings, enable **Echo** under **Accessibility** and under **Input
-Monitoring** (`Request Input Monitoring` jumps straight to that pane). If a
+**3. Use the in-app Grant buttons and approve the prompts.** In System Settings,
+enable **Echo** under **Accessibility**. For Input Monitoring, click **Grant**
+first so macOS can ask for access, then follow the row's remaining action: turn
+**Echo** on in **System Settings → Privacy & Security → Input Monitoring**, or click
+**+** and choose Echo from the Applications folder when it is not listed. If a
 stale Echo entry is listed, remove it with **−** and re-add
 `~/Applications/Echo.app` with **+**.
 
@@ -123,19 +146,29 @@ has nothing to compile, the binary is unchanged and permissions survive.
 
 ## The permission request buttons
 
-`Request Accessibility` requests every permission and then checks what is still
-missing. If anything is, it opens the relevant System Settings pane and says so
-in the status line:
+Each row has its own **Grant** button. Grant makes the macOS access request and
+reports the observed state. The Input Monitoring action never opens System Settings,
+so its row text is the route to the pane; the Accessibility action still opens the
+Accessibility pane when that row is the one that is missing.
 
-- **Accessibility** (which covers PostEvent) is resolved first, because PostEvent
-  is required for typing at the cursor.
-- **Input Monitoring** is resolved second, since it only affects hotkey release
-  latency.
+- **Microphone**: requests audio access while the decision is still undetermined.
+- **Accessibility**: requests Accessibility, PostEvent and listen-event access,
+  waits briefly, then opens the Accessibility pane if access is still missing and
+  says so in the status line. Accessibility (which covers PostEvent) is resolved
+  first because PostEvent is required for typing at the cursor.
+- **Input Monitoring**: performs one ListenEvent access request — the
+  **Keystroke Receiving** prompt for a never-asked Echo — then re-reads the state
+  and states the exact remaining action: turn **Echo** on in
+  **System Settings → Privacy & Security → Input Monitoring**, click **+** and
+  choose Echo from the Applications folder when it is not listed, toggle Echo off
+  and on or remove and re-add `~/Applications/Echo.app` when the row is stale, and
+  quit and reopen Echo when the grant is not visible yet.
 
-`Request Input Monitoring` targets the ListenEvent grant directly: it calls
-`CGRequestListenEventAccess()` and, when macOS ignores the request for a stale
-record, opens the Input Monitoring pane and reports it in the status line.
+Echo re-checks permissions when you return to it, and **Refresh Status** re-reads
+them on demand, so a fresh grant usually appears without a relaunch. Automatic
+listing at launch is deferred: only an explicit Grant request or the pane's **+**
+control adds Echo to the Input Monitoring list.
 
-This indirection exists because macOS gives no feedback when a request is ignored
-for a stale record — no prompt, no error. A prompt-only implementation is
-therefore a silent no-op in exactly the post-rebuild case the buttons exist for.
+This copy-first behavior exists because macOS gives no feedback when a request is
+ignored for a stale record — no prompt, no error. A prompt-only implementation would
+therefore be a silent no-op in exactly the post-rebuild case these buttons exist for.
