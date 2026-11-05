@@ -277,7 +277,12 @@ struct ShortcutPressTracker: Equatable, Sendable {
         self.suppressInitialBegin = suppressInitialBegin
     }
 
-    mutating func ingest(beginSatisfied: Bool, endSatisfied: Bool, source: SignalSource) -> Transition {
+    mutating func ingest(
+        beginSatisfied: Bool,
+        endSatisfied: Bool,
+        source: SignalSource,
+        pollMayInitiate: Bool = true
+    ) -> Transition {
         if suppressInitialBegin {
             // Pure gate: nothing is admitted until the bound keys are observed released. That
             // sample only disarms the suppression — no `.up`, because no press was ever admitted.
@@ -305,6 +310,10 @@ struct ShortcutPressTracker: Equatable, Sendable {
         if source == .event {
             sawEventReleaseCandidate = true
             pollReleaseStreak = max(1, pollReleaseStreak)
+            return .none
+        }
+
+        if !pollMayInitiate, !sawEventReleaseCandidate {
             return .none
         }
 

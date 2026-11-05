@@ -348,6 +348,41 @@ final class ShortcutPressTrackerTests: OfflineTestCase {
         XCTAssertFalse(tracker.isPressed)
     }
 
+    func testPollCannotInitiateReleaseWhenAnEventBackendOwnsSidedState() {
+        var tracker = ShortcutPressTracker()
+        XCTAssertEqual(tracker.ingest(beginSatisfied: true, endSatisfied: false, source: .event), .down)
+        // `CGEventSource` reports a held right Option as left Option, so every poll sample reads the
+        // bound key as released. None of them may end the hold: the poll has no sided truth.
+        for sample in 1 ... 24 {
+            XCTAssertEqual(
+                tracker.ingest(beginSatisfied: false, endSatisfied: true, source: .poll, pollMayInitiate: false),
+                .none, "sample \(sample)")
+        }
+        XCTAssertTrue(tracker.isPressed, "an unsided poll release must not end an event-observed hold")
+        // The event backend's release still ends it through the normal four-sample confirmation.
+        XCTAssertEqual(tracker.ingest(beginSatisfied: false, endSatisfied: true, source: .event), .none)
+        XCTAssertEqual(
+            tracker.ingest(beginSatisfied: false, endSatisfied: true, source: .poll, pollMayInitiate: false), .none)
+        XCTAssertEqual(
+            tracker.ingest(beginSatisfied: false, endSatisfied: true, source: .poll, pollMayInitiate: false), .none)
+        XCTAssertEqual(
+            tracker.ingest(beginSatisfied: false, endSatisfied: true, source: .poll, pollMayInitiate: false), .up)
+        XCTAssertFalse(tracker.isPressed)
+    }
+
+    func testPollInitiatesReleaseWhenNoEventBackendIsLive() {
+        var tracker = ShortcutPressTracker()
+        XCTAssertEqual(tracker.ingest(beginSatisfied: true, endSatisfied: false, source: .poll), .down)
+        // Degraded poll-only mode keeps the six-times threshold, so it still ends holds without a tap.
+        for sample in 1 ... 23 {
+            XCTAssertEqual(
+                tracker.ingest(beginSatisfied: false, endSatisfied: true, source: .poll, pollMayInitiate: true),
+                .none, "sample \(sample)")
+        }
+        XCTAssertEqual(
+            tracker.ingest(beginSatisfied: false, endSatisfied: true, source: .poll, pollMayInitiate: true), .up)
+    }
+
     func testNoEventReleaseUsesSixTimesThreshold() {
         var tracker = ShortcutPressTracker()
         XCTAssertEqual(tracker.ingest(beginSatisfied: true, endSatisfied: false, source: .poll), .down)
