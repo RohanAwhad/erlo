@@ -142,3 +142,43 @@ sha256 `9c427a0cd44daefb8ec39a840db0323b0b5304cf362a4b69cae9b686f9928fad`, 1365 
 `captured_through: session-6efac402-fdb9-406f-9935-0ca902b6af06#question-int020-spec-conflicts`.
 The canonical spec is re-pinned to these values (revision 3b) and re-reviewed by a fresh independent reviewer
 before any build work.
+
+## Third and fourth source advances and the delivery-time identifier renumbering
+
+Two sibling intents delivered to `main` after this run was prepared, so the "pure union" assumption
+recorded above no longer holds:
+
+- **Third advance.** PR #13 (`hai/INT-022-amber-ember-hud`) merged as `e59ca85` (2026-11-05 11:00 EST),
+  adding `H60` and `DEC-079` for INT-022 and advancing `snapshot` to `session-398e7722…` / `seq-589`.
+- **Fourth advance.** PR #12 (`hai/INT-021-input-monitoring`) merged as `61b4b61` (11:08 EST), adding
+  `OBS-011`…`OBS-014`. Union max before this delivery merge: `H60`, `DEC-079`, `INT-022`.
+
+This branch's checkpoint records had been allocated as `H60`, `DEC-079`, `DEC-080`, which now collide
+with INT-022's `H60`/`DEC-079`. INT-022's labels are locked by its merged spec
+(`docs/amber-ember-hud-spec.md` cites them 27 times), so this run's records were renumbered a second
+time, again without changing their content, evidence or meaning:
+
+| Run record (unchanged content) | Final ID |
+|---|---|
+| Human question-tool selections (`exact match everywhere`; `fn` bindable) | `H61` |
+| Exact matching applies to every binding, including the implicit default | `DEC-080` |
+| `fn` bindable as a modifier-only hold-to-talk key; Caps Lock excluded | `DEC-081` |
+
+Delivery merge `4a565bb` (parents `b47385c`, `61b4b61`) keeps `main`'s newer snapshot and every
+INT-021/INT-022 record, appends `H61`/`DEC-080`/`DEC-081`, unions the two `devlogs.md` phase sets, and
+resolves the code overlaps: the hotkey-unavailable detail keeps this run's binding-aware label but
+drops the Input Monitoring claim INT-021 removed, and two INT-020 tests are aligned with INT-021's
+`inputMonitoringAccess` tri-state API and with the binding-neutral HUD hint this run introduced
+(INT-022's palette test asserted the old `Release right Option to transcribe` copy).
+
+Validation after the merge: `valid: 18 intents, 75 decisions, 7 instructions, 24 research,
+12 assumptions, 14 observations, 4 unapproved actions, 63 evidence, 1 open questions` (= `main`'s
+counts plus exactly this run's three records); `swift build` green; `swift test` 416 executed,
+0 failures, 0 skipped (397 from this branch plus the INT-021/INT-022 coverage).
+
+**Historical artifacts are intentionally not rewritten.** The canonical spec, this run's review
+reports, the code traceability comments and the acceptance pins still cite the branch-time labels
+(`H60`, `DEC-079`, `DEC-080`) and the approved spec sha256 `4c3a790c…`; rewriting them would falsify
+the verbatim review record and the approval pins. Apply the table above when reading those artifacts
+against the merged `.hai/state.yaml`. Re-pinning the canonical spec to the final IDs would be a
+`hai-spec-loop` action and is left to the human.
