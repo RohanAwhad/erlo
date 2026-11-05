@@ -381,9 +381,9 @@ enum PermissionGuidance {
         case .granted:
             return "Status: Input Monitoring access is granted"
         case .denied:
-            return "Status: Input Monitoring is required to complete setup - Echo is listed with its switch off; turn Echo on in System Settings → Privacy & Security → Input Monitoring, then reopen Echo if the row still shows Needs action"
+            return "Status: Input Monitoring is required to complete setup - Echo is listed with its switch off; turn Echo on in System Settings → Privacy & Security → Input Monitoring, then quit and reopen Echo if the row still shows Needs action"
         case .unknown:
-            return "Status: Input Monitoring is required to complete setup - click Grant so macOS asks for access, then turn Echo on in System Settings → Privacy & Security → Input Monitoring"
+            return "Status: Input Monitoring is required to complete setup - click Grant so macOS asks for access, then turn Echo on in System Settings → Privacy & Security → Input Monitoring; quit and reopen Echo if the row still shows Needs action"
         }
     }
 }

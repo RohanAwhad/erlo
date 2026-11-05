@@ -350,8 +350,11 @@ final class MainPageRuntimeTests: OfflineTestCase {
         let sourceURL = TestPaths.worktreeRoot.appendingPathComponent("Sources/superwhisper/MainPageRuntime.swift")
         let source = try String(contentsOf: sourceURL, encoding: .utf8)
         let lines = source.components(separatedBy: "\n")
-        let start = try XCTUnwrap(lines.firstIndex { $0.trimmingCharacters(in: .whitespaces) == "case .inputMonitoring:" },
-                                  "the production request switch has no Input Monitoring branch")
+        let requestSwitch = try XCTUnwrap(lines.firstIndex { $0.contains("func liveRequestPermission(") },
+                                          "the production permission request function is missing")
+        let start = try XCTUnwrap(lines[(requestSwitch + 1)...].firstIndex {
+            $0.trimmingCharacters(in: .whitespaces) == "case .inputMonitoring:"
+        }, "the production request switch has no Input Monitoring branch")
         let strippedHeader = lines[start].drop { $0 == " " || $0 == "\t" }
         let caseIndent = lines[start].count - strippedHeader.count
         var block: [String] = []
