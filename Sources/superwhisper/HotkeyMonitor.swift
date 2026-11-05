@@ -271,10 +271,6 @@ final class GlobalShortcutMonitor: @unchecked Sendable {
         }
     }
 
-    private func pollMayInitiateRelease() -> Bool {
-        !hasEventDrivenBackend || activeFlags.isEmpty
-    }
-
     private func sampleState() {
         activeFlags = flagsState()
         modifierKeysDown = Set(DictationModifierKey.allCases.filter { keyState($0.keyCode) })
@@ -294,8 +290,7 @@ final class GlobalShortcutMonitor: @unchecked Sendable {
         let transition = tracker.ingest(
             beginSatisfied: shortcut.beginSatisfied(by: state),
             endSatisfied: shortcut.endReleased(by: state),
-            source: source,
-            pollMayInitiate: pollMayInitiateRelease())
+            source: source)
         switch transition {
         case .none: break
         case .down: onKeyDown()
