@@ -27,7 +27,7 @@ enum AppEvent {
         microphonePermission: MicrophonePermission,
         accessibilityTrusted: Bool,
         postEventAccess: Bool,
-        listenEventAccess: Bool,
+        inputMonitoring: InputMonitoringAccess,
         isMonitoring: Bool,
         backendDescription: String,
         runtimeOverride: String?
@@ -177,19 +177,19 @@ enum AppReducer {
             microphonePermission,
             accessibilityTrusted,
             postEventAccess,
-            listenEventAccess,
+            inputMonitoring,
             isMonitoring,
             backendDescription,
             runtimeOverride
         ):
             let permissionsUpgraded = (!state.accessibilityTrusted && accessibilityTrusted)
-                || (!state.listenEventAccess && listenEventAccess)
+                || (!state.listenEventAccess && inputMonitoring == .granted)
             let wasMonitoring = state.isMonitoring
             state.config = config
             state.microphonePermission = microphonePermission
             state.accessibilityTrusted = accessibilityTrusted
             state.postEventAccess = postEventAccess
-            state.listenEventAccess = listenEventAccess
+            state.inputMonitoringAccess = inputMonitoring
             state.isMonitoring = isMonitoring
             state.hotkeyBackendDescription = backendDescription
             state.runtimeOverride = runtimeOverride
@@ -288,7 +288,7 @@ enum AppReducer {
             microphonePermission: state.microphonePermission,
             accessibilityTrusted: state.accessibilityTrusted,
             postEventAccess: state.postEventAccess,
-            listenEventAccess: state.listenEventAccess,
+            inputMonitoringAccess: state.inputMonitoringAccess,
             hotkeyDownCount: state.hotkeyDownCount,
             hotkeyUpCount: state.hotkeyUpCount,
             hotkeyBackendDescription: state.hotkeyBackendDescription,

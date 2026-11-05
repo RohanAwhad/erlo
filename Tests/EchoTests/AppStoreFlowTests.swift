@@ -14,7 +14,7 @@ final class AppStoreFlowTests: XCTestCase {
                 microphonePermission: .granted,
                 accessibilityTrusted: true,
                 postEventAccess: true,
-                listenEventAccess: true,
+                inputMonitoring: .granted,
                 isMonitoring: false,
                 backendDescription: "none",
                 runtimeOverride: nil
@@ -33,7 +33,7 @@ final class AppStoreFlowTests: XCTestCase {
                 microphonePermission: .granted,
                 accessibilityTrusted: true,
                 postEventAccess: true,
-                listenEventAccess: true,
+                inputMonitoring: .granted,
                 isMonitoring: true,
                 backendDescription: "eventTap,poll",
                 runtimeOverride: nil
@@ -52,7 +52,7 @@ final class AppStoreFlowTests: XCTestCase {
                 microphonePermission: .granted,
                 accessibilityTrusted: true,
                 postEventAccess: true,
-                listenEventAccess: true,
+                inputMonitoring: .granted,
                 isMonitoring: false,
                 backendDescription: "none",
                 runtimeOverride: nil
@@ -74,7 +74,7 @@ final class AppStoreFlowTests: XCTestCase {
                 microphonePermission: .granted,
                 accessibilityTrusted: true,
                 postEventAccess: true,
-                listenEventAccess: true,
+                inputMonitoring: .granted,
                 isMonitoring: true,
                 backendDescription: "eventTap,poll",
                 runtimeOverride: "Status: transcribing..."
@@ -93,7 +93,7 @@ final class AppStoreFlowTests: XCTestCase {
                 microphonePermission: .granted,
                 accessibilityTrusted: true,
                 postEventAccess: true,
-                listenEventAccess: true,
+                inputMonitoring: .granted,
                 isMonitoring: true,
                 backendDescription: "eventTap,poll",
                 runtimeOverride: nil
@@ -115,7 +115,7 @@ final class AppStoreFlowTests: XCTestCase {
                 microphonePermission: .granted,
                 accessibilityTrusted: false,
                 postEventAccess: false,
-                listenEventAccess: false,
+                inputMonitoring: .unknown,
                 isMonitoring: true,
                 backendDescription: "poll",
                 runtimeOverride: nil
@@ -153,6 +153,35 @@ final class AppStoreFlowTests: XCTestCase {
         let effects = store.send(.inputMonitoringPermissionRequestTapped)
 
         XCTAssertEqual(effects, [.requestInputMonitoringPermission])
+    }
+
+    /// T-009: the tri-state is stored transiently, the reducer stays pure (no new effect) and the
+    /// readiness blocker follows the derived Boolean, not a separately stored flag.
+    func testInputMonitoringRefreshStoresTriStateAndEmitsNoNewEffect() {
+        let tapStore = AppStore()
+        XCTAssertEqual(tapStore.send(.inputMonitoringPermissionRequestTapped), [.requestInputMonitoringPermission])
+
+        for access in [InputMonitoringAccess.unknown, .denied, .granted] {
+            let store = AppStore()
+            let effects = store.send(
+                .refreshEnvironment(
+                    config: nil,
+                    microphonePermission: .denied,
+                    accessibilityTrusted: false,
+                    postEventAccess: false,
+                    inputMonitoring: access,
+                    isMonitoring: false,
+                    backendDescription: "none",
+                    runtimeOverride: nil
+                )
+            )
+
+            XCTAssertEqual(store.state.inputMonitoringAccess, access)
+            XCTAssertEqual(store.state.listenEventAccess, access == .granted)
+            XCTAssertEqual(store.state.setupReadiness.blockers.contains(.inputMonitoring), access != .granted)
+            XCTAssertEqual(effects, [], "a refresh emits no new effect and persists nothing")
+            XCTAssertEqual(store.state.permissionText.contains("input monitoring granted"), access == .granted)
+        }
     }
 
     func testGivenDiagnosticsRequestedWhenSentThenEmitRunDiagnosticsEffect() {
@@ -454,7 +483,7 @@ final class AppStoreFlowTests: XCTestCase {
                 microphonePermission: .granted,
                 accessibilityTrusted: true,
                 postEventAccess: true,
-                listenEventAccess: true,
+                inputMonitoring: .granted,
                 isMonitoring: true,
                 backendDescription: "eventTap,poll",
                 runtimeOverride: nil
