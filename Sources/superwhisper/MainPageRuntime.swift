@@ -398,6 +398,8 @@ final class MainPageRuntime {
             // A cancelled or shutting-down run makes no state claim and no UI action (R-005).
             guard !Task.isCancelled, !self.isShutdown else { return }
             if let message { self.send(.runtimeOverrideUpdated(message)) }
+            // Microphone returns nil by design and still refreshes; Accessibility and Input
+            // Monitoring return nil only when cancelled, a case already handled above.
             guard message != nil || request == .microphone else { return }
             await self.refresh()
         }

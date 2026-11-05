@@ -215,7 +215,8 @@ If the hotkey does not trigger, enable permissions manually in:
 
 - System Settings > Privacy & Security > Microphone
 - System Settings > Privacy & Security > Accessibility
-- System Settings > Privacy & Security > Input Monitoring
+
+Then check that the Input Monitoring setup step above is complete.
 
 Rebuilding or reinstalling the app can invalidate the granted permissions
 (ad-hoc signing ties them to the binary), which shows up as insertion no longer

@@ -10,12 +10,11 @@ they fail independently, and **re-signing the app bundle invalidates them**.
 | `microphone status` | Microphone | Audio capture | Privacy & Security › Microphone |
 | `accessibility trusted` | Accessibility | AX APIs (status text only) | Privacy & Security › Accessibility |
 | `post-event access` | PostEvent | **Typing the transcript at the cursor** | App request (no dedicated pane) |
-| `listen-event access` | ListenEvent | The Input Monitoring setup step; the hotkey's event-driven backend when granted | Privacy & Security › Input Monitoring |
+| `listen-event access` | ListenEvent | The Input Monitoring setup step, which is required to complete setup | Privacy & Security › Input Monitoring |
 
 Microphone, Accessibility + PostEvent and Input Monitoring are all required setup
-steps. Input Monitoring is required to complete setup: it is the step that lets the
-hotkey monitor use its event-driven backend, and the setup row states the exact
-remaining action while it is missing. The polling fallback may still work, with
+steps. Input Monitoring is required to complete setup, and its setup row states the
+exact remaining action while it is missing. The polling fallback may still work, with
 slower release detection.
 
 ## Symptom: everything looks granted, but text never reaches the cursor
