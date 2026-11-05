@@ -96,6 +96,10 @@ final class MainPageRuntime {
     /// Armed by a capture-completion save and consumed by the next monitor build: the captured
     /// chord may still be held, so that build's first satisfied sample must not start a session.
     private var suppressNextMonitorBegin = false
+    /// Armed with `suppressNextMonitorBegin`: the capture-completion save replaces the installed
+    /// monitor even when the effective binding is unchanged (M2R3-001), and the request survives
+    /// an R-006 deferral until the build that consumes the one-shot.
+    private var forceMonitorRebuild = false
     private var sessionInFlight = false
     private var releaseInFlight = false
     private var downTask: Task<Void, Never>?
@@ -173,9 +177,11 @@ final class MainPageRuntime {
         reconcileController()
     }
 
-    /// Persists the captured binding, then lets the reducer force exactly one monitor rebuild.
-    /// `reconcileController` defers while a session is in flight, so a live dictation finishes on
-    /// the old binding and the new one applies from the next session (R-006).
+    /// Persists the captured binding, then forces exactly one monitor rebuild so the installed
+    /// monitor carries the capture-completion suppression even when the effective binding is
+    /// unchanged (M2R3-001). `reconcileController` defers while a session is in flight, so a live
+    /// dictation finishes on the old binding and the rebuilt one applies from the next session
+    /// (R-006); the deferred build still consumes the suppression.
     func setDictationShortcut(_ shortcut: DictationShortcut) {
         guard !isShutdown else { return }
         observationRevision &+= 1
@@ -184,6 +190,7 @@ final class MainPageRuntime {
             // The window controller released the capture gate before this call and the captured
             // keys are still physically held, so the build that follows sees a satisfied begin.
             suppressNextMonitorBegin = true
+            forceMonitorRebuild = true
             if let entry = ShortcutReservedClassifier.reservation(for: shortcut) {
                 EchoLogger.log("dictation_shortcut_reserved shortcut=\(shortcut.displayName) name=\(entry.name)")
             }
@@ -320,9 +327,15 @@ final class MainPageRuntime {
         let eligible = state.config != nil && state.microphonePermission.isGranted
         let changed = controllerConfig.map { old in state.config.map { !old.hasSameConnectionSettings(as: $0) } ?? true } ?? false
         let needsReplacement = forceStop || changed || state.needsControllerReconfiguration
+            || forceMonitorRebuild
         if !forceStop, sessionInFlight || state.dictation.isBusy { return }
         if monitor != nil, !needsReplacement, eligible { return }
-        if monitor == nil, controller == nil, !eligible { return }
+        if monitor == nil, controller == nil, !eligible {
+            // Nothing installed can admit the held chord, so the capture latch must not seed a
+            // later unrelated build (M2R3-002).
+            clearPendingCaptureSuppression()
+            return
+        }
 
         isReplacingController = true
         if forceStop {
@@ -345,6 +358,8 @@ final class MainPageRuntime {
             self.isReplacingController = false
             // Re-read current state after retirement; saves during await never install an old owner.
             guard let config = self.state.config, self.state.microphonePermission.isGranted else {
+                // No build follows here, so the capture latch must not suppress a later build (M2R3-002).
+                self.clearPendingCaptureSuppression()
                 self.send(.monitoringUpdated(isMonitoring: false, backendDescription: "none"))
                 return
             }
@@ -375,11 +390,19 @@ final class MainPageRuntime {
     }
 
     /// One-shot: the first build after a capture save is suppressed, whichever reconcile attempt
-    /// gets there (a deferred rebuild included); every later build is ordinary.
+    /// gets there (a deferred rebuild included); every later build is ordinary. A build also
+    /// satisfies the forced rebuild armed with it.
     private func takeSuppressNextMonitorBegin() -> Bool {
         let suppress = suppressNextMonitorBegin
-        suppressNextMonitorBegin = false
+        clearPendingCaptureSuppression()
         return suppress
+    }
+
+    /// The capture-save latch only means something while a monitor build can follow; dropping it
+    /// when no owner is installed keeps it from seeding a later unrelated build (M2R3-002).
+    private func clearPendingCaptureSuppression() {
+        suppressNextMonitorBegin = false
+        forceMonitorRebuild = false
     }
 
     private func apply(_ effects: [AppEffect]) {

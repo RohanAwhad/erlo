@@ -155,7 +155,8 @@ enum AppReducer {
                 state.setup.observeShortcutSaved(config)
                 state.dictationShortcutFailure = nil
                 state.config = config.isReady ? config : nil
-                // An unchanged binding needs no monitor restart (R-006/SD-007).
+                // The reducer requests no restart for an unchanged binding (R-006/SD-007); a
+                // capture-completion save forces the runtime rebuild itself (M2R3-001).
                 if previousBinding != config.dictationShortcut.effective {
                     state.needsControllerReconfiguration = true
                 }

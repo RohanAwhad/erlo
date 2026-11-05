@@ -653,8 +653,9 @@ final class MainPageRuntimeTests: OfflineTestCase {
         XCTAssertEqual(fixture.monitors.count, 2)
         XCTAssertEqual(fixture.monitors.last?.shortcut, .rightOption)
 
-        // R-008/M2-004: a reserved save logs exactly one line; M2-005: re-saving the same
-        // effective binding never restarts the monitor.
+        // R-008/M2-004: a reserved save logs exactly one line. M2R3-001: every successful
+        // `setDictationShortcut` is a capture completion, so the unchanged re-save still replaces
+        // the installed monitor with the one-shot suppression applied.
         let reserved = try XCTUnwrap(DictationShortcut.key(modifiers: [.command], keyCode: 49, keyLabel: nil))
         let reservedLogsBefore = shortcutLogLines("dictation_shortcut_reserved").count
         runtime.setDictationShortcut(reserved)
@@ -668,7 +669,11 @@ final class MainPageRuntimeTests: OfflineTestCase {
         XCTAssertTrue(reservedLogs.last?.contains("name=Spotlight") == true)
         runtime.setDictationShortcut(reserved)
         await runtime.finishEffects()
-        XCTAssertEqual(fixture.monitors.count, 3, "an unchanged binding never restarts the monitor")
+        XCTAssertEqual(fixture.monitors.count, 4,
+                       "an unchanged capture completion still rebuilds the installed monitor (M2R3-001)")
+        XCTAssertEqual(fixture.monitors.last?.shortcut, reserved)
+        XCTAssertEqual(fixture.monitors.last?.suppressInitialBegin, true,
+                       "the forced rebuild consumes the capture-completion suppression")
         await runtime.shutdown()
 
         // R-009(c)/M2-004: an unusable saved value logs exactly once per launch, not once per read.
@@ -733,6 +738,34 @@ final class MainPageRuntimeTests: OfflineTestCase {
         XCTAssertEqual(fixture.monitors.last?.suppressInitialBegin, true,
                        "the deferred build still carries the capture-completion suppression")
         XCTAssertEqual(fixture.monitors.first?.stopCount, 1)
+        await runtime.shutdown()
+        fixture.cleanup()
+    }
+
+    /// R-006 + M2R3-001: an unchanged capture-completion save during a live session must not
+    /// interrupt the session, and the deferred rebuild must still consume the suppression.
+    func testUnchangedShortcutSaveDuringLiveSessionDefersAndConsumesSuppression() async throws {
+        let fixture = try MainPageFixture()
+        let runtime = fixture.makeRuntime()
+        await runtime.start()
+        await runtime.finishEffects()
+        XCTAssertEqual(fixture.monitors.count, 1)
+        XCTAssertEqual(fixture.monitors.first?.shortcut, .rightOption)
+        runtime.hotkeyDown()
+        runtime.setDictationShortcut(.rightOption)
+        XCTAssertEqual(runtime.state.activeDictationShortcut, .rightOption)
+        XCTAssertEqual(fixture.monitors.count, 1, "a live session is never interrupted")
+        XCTAssertEqual(fixture.monitors.first?.stopCount, 0)
+        XCTAssertEqual(AppConfig.loadForDisplay(from: fixture.configURL)?.dictationShortcut,
+                       .configured(.rightOption), "the save is immediate even while deferred")
+        runtime.hotkeyUp()
+        await runtime.finishKeyEvents()
+        await runtime.finishEffects()
+        XCTAssertEqual(fixture.monitors.count, 2, "release performs the deferred capture rebuild")
+        XCTAssertEqual(fixture.monitors.first?.stopCount, 1)
+        XCTAssertEqual(fixture.monitors.last?.shortcut, .rightOption)
+        XCTAssertEqual(fixture.monitors.last?.suppressInitialBegin, true,
+                       "the deferred build still consumes the capture-completion suppression")
         await runtime.shutdown()
         fixture.cleanup()
     }
@@ -844,6 +877,74 @@ final class MainPageRuntimeTests: OfflineTestCase {
         await runtime.finishKeyEvents()
         await runtime.finishEffects()
         XCTAssertNil(runtime.state.dictation.recording, "the captured chord never starts a session")
+        XCTAssertEqual(fixture.audio.snapshot().startCount, audioStarts)
+        XCTAssertEqual(fixture.controllers.count, controllers)
+        XCTAssertEqual(runtime.state.hotkeyDownCount, 0)
+
+        // Releasing only disarms; the next real hold dictates normally.
+        monitor.sample(beginSatisfied: false, endSatisfied: true)
+        monitor.sample(beginSatisfied: true, endSatisfied: false)
+        await waitForState(runtime) { $0.dictation.recording != nil }
+        XCTAssertEqual(fixture.audio.snapshot().startCount, audioStarts + 1)
+        XCTAssertEqual(runtime.state.hotkeyDownCount, 1)
+        fixture.audio.configure { $0.time = 10.5 }
+        monitor.sample(beginSatisfied: false, endSatisfied: true, source: .event)
+        monitor.sample(beginSatisfied: false, endSatisfied: true)
+        monitor.sample(beginSatisfied: false, endSatisfied: true)
+        monitor.sample(beginSatisfied: false, endSatisfied: true)
+        await fixture.audio.wait(for: .transcriptions(1))
+        await runtime.finishKeyEvents()
+        await runtime.finishEffects()
+        XCTAssertEqual(runtime.state.hotkeyUpCount, 1, "the next press still ends normally")
+        await runtime.shutdown()
+        fixture.cleanup()
+    }
+
+    /// M2R3-001: a capture completion of the **already-saved** key combination leaves the binding
+    /// unchanged, yet the capture gesture still releases the gate with the chord held. The forced
+    /// rebuild must hand the production tracker's one-shot suppression to the installed monitor so
+    /// its next poll sample cannot start a session.
+    func testUnchangedCaptureCompletionSuppressesTheInstalledPollMonitor() async throws {
+        let fixture = try MainPageFixture()
+        let chord = try XCTUnwrap(DictationShortcut.key(modifiers: [.shift, .command], keyCode: 2, keyLabel: "D"))
+        XCTAssertEqual(try AppConfig.save(dictationShortcut: chord, to: fixture.configURL).get().dictationShortcut,
+                       .configured(chord))
+        let runtime = fixture.makeRuntime()
+        await runtime.start()
+        await runtime.finishEffects()
+        XCTAssertEqual(fixture.monitors.count, 1)
+        XCTAssertEqual(fixture.monitors.first?.shortcut, chord, "the launch monitor runs the saved binding")
+        XCTAssertEqual(fixture.monitors.first?.suppressInitialBegin, false)
+        let audioStarts = fixture.audio.snapshot().startCount
+
+        // The capture cleanup releases the gate before the save; the captured chord is still held.
+        runtime.setCaptureActive(true)
+        fixture.monitors[0].down()
+        fixture.monitors[0].up()
+        await runtime.finishKeyEvents()
+        await runtime.finishEffects()
+        XCTAssertNil(runtime.state.dictation.recording, "a capture gesture never starts a session")
+        XCTAssertEqual(runtime.state.hotkeyDownCount, 0)
+        XCTAssertEqual(runtime.state.hotkeyUpCount, 0)
+        XCTAssertEqual(fixture.monitors.count, 1, "the gate alone never rebuilds the monitor")
+
+        runtime.setCaptureActive(false)
+        runtime.setDictationShortcut(chord)
+        await runtime.finishEffects()
+        XCTAssertEqual(fixture.monitors.count, 2,
+                       "a capture completion rebuilds even when the effective binding is unchanged")
+        XCTAssertEqual(fixture.monitors.first?.stopCount, 1, "the installed monitor is replaced")
+        XCTAssertEqual(fixture.monitors.last?.shortcut, chord)
+        XCTAssertEqual(fixture.monitors.last?.suppressInitialBegin, true,
+                       "the forced rebuild consumes the capture-completion suppression")
+        let controllers = fixture.controllers.count
+
+        // One poll sample of the installed monitor's production tracker sees the held chord.
+        let monitor = try XCTUnwrap(fixture.monitors.last)
+        monitor.sample(beginSatisfied: true, endSatisfied: false)
+        await runtime.finishKeyEvents()
+        await runtime.finishEffects()
+        XCTAssertNil(runtime.state.dictation.recording, "the unchanged capture completion starts no session")
         XCTAssertEqual(fixture.audio.snapshot().startCount, audioStarts)
         XCTAssertEqual(fixture.controllers.count, controllers)
         XCTAssertEqual(runtime.state.hotkeyDownCount, 0)

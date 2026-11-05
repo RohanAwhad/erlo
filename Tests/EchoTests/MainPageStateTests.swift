@@ -551,11 +551,13 @@ final class MainPageStateTests: OfflineTestCase {
         XCTAssertEqual(state.dictationShortcutFailure, .writeFailed)
         XCTAssertEqual(state.activeDictationShortcut, custom, "a failed save keeps the observed binding")
 
-        // M2-005: re-saving the binding that is already saved keeps the installed monitor.
+        // M2-005/M2R3-001: the reducer leaves the unchanged-binding restart to the runtime, which
+        // forces the capture-completion rebuild because the captured chord may still be held.
         _ = AppReducer.reduce(state: &state, event: .dictationControllerChanged(UUID()))
         XCTAssertFalse(state.needsControllerReconfiguration)
         _ = AppReducer.reduce(state: &state, event: .dictationShortcutChanged(.success(updated)))
-        XCTAssertFalse(state.needsControllerReconfiguration, "an unchanged binding never forces a restart")
+        XCTAssertFalse(state.needsControllerReconfiguration,
+                       "the reducer requests no restart for an unchanged binding")
         XCTAssertEqual(state.activeDictationShortcut, custom)
 
         // M2-003: a valid hand-edited shortcut observed by a refresh requests the rebuild that
