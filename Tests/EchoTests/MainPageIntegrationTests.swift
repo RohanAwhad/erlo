@@ -633,203 +633,6 @@ final class MainPageIntegrationTests: OfflineTestCase {
         await fixture.finish()
     }
 
-    // MARK: - M3 reviewer-facing integration (INT-020 shortcut, real delegate composition)
-
-    func testUC002ShortcutCaptureThroughDelegatePersistsRebuildsAndRenamesGuidance() async throws {
-        let fixture = try ReviewNativeFixture()
-        await fixture.launch()
-        let chord = try XCTUnwrap(DictationShortcut.key(modifiers: [.shift, .command], keyCode: 2, keyLabel: "D"))
-        XCTAssertEqual(fixture.storage.monitors.count, 1)
-        XCTAssertEqual(fixture.storage.monitors.first?.shortcut, .rightOption)
-        XCTAssertEqual(try fixture.text("shortcut-value"), "right Option")
-        XCTAssertEqual(try fixture.text("setup-subtitle"), "Hold right Option to dictate. Release to transcribe and insert.")
-        XCTAssertTrue(try fixture.text("hotkey-status").contains("binding: right Option"))
-        try fixture.assertHint(ready: true)
-
-        // The real Record control installs the injected capture source and enters recording.
-        try fixture.click("shortcut-record")
-        XCTAssertEqual(fixture.capture.startCount, 1)
-        XCTAssertEqual(try fixture.button("shortcut-record").title, "Cancel")
-        XCTAssertTrue(try fixture.text("shortcut-detail").contains("Press the combination you want to hold. Escape cancels."))
-
-        fixture.capture.flagsChanged(55, active: [.command])
-        fixture.capture.flagsChanged(56, active: [.command, .shift])
-        fixture.capture.keyDown(2, active: [.command, .shift], characters: "d")
-        await fixture.runtime.finishEffects()
-        await fixture.runtime.finishKeyEvents()
-
-        XCTAssertEqual(fixture.capture.stopCount, 1)
-        XCTAssertEqual(try fixture.button("shortcut-record").title, "Record shortcut")
-        XCTAssertEqual(try XCTUnwrap(AppConfig.loadForDisplay(from: fixture.storage.configURL)).dictationShortcut,
-                       .configured(chord))
-        let raw = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(contentsOf: fixture.storage.configURL)) as? [String: Any])
-        XCTAssertNotNil(raw["dictation_shortcut"])
-        let shortcut = try XCTUnwrap(raw["dictation_shortcut"] as? [String: Any])
-        XCTAssertEqual(shortcut["kind"] as? String, "key_combination")
-        XCTAssertEqual(shortcut["modifiers"] as? [String], ["shift", "command"])
-        XCTAssertEqual(shortcut["key_code"] as? Int, 2)
-        XCTAssertEqual(shortcut["key_label"] as? String, "D")
-        XCTAssertNil(shortcut["is_valid"], "the decode-time verdict is never persisted")
-        XCTAssertEqual(raw["transcription_provider"] as? String, "openai")
-        XCTAssertEqual(raw["openai_api_key"] as? String, "synthetic-m3-key")
-        XCTAssertEqual(raw["openai_transcription_model"] as? String, "synthetic-m3-openai")
-        XCTAssertEqual(raw["gemini_project"] as? String, "synthetic-m3-project")
-        XCTAssertEqual(raw["gemini_model"] as? String, "synthetic-m3-gemini")
-
-        XCTAssertEqual(fixture.storage.monitors.count, 2)
-        XCTAssertEqual(fixture.storage.monitors.first?.stopCount, 1)
-        XCTAssertEqual(fixture.storage.monitors.last?.shortcut, chord)
-        XCTAssertEqual(fixture.storage.monitors.last?.suppressInitialBegin, true)
-        XCTAssertEqual(fixture.runtime.state.activeDictationShortcut, chord)
-        XCTAssertEqual(try fixture.text("shortcut-value"), "⇧⌘D")
-        XCTAssertEqual(try fixture.text("setup-subtitle"), "Hold ⇧⌘D to dictate. Release to transcribe and insert.")
-        XCTAssertEqual(try fixture.text("ready-hint"), "Ready — hold ⇧⌘D to dictate; release to transcribe and insert")
-        XCTAssertTrue(try fixture.text("hotkey-status").contains("binding: ⇧⌘D"))
-        XCTAssertEqual(try fixture.text("runtime-feedback"), "Status: ready - hold ⇧⌘D")
-        XCTAssertTrue(try fixture.text("shortcut-detail").isEmpty, "⌘⇧D is not in the reserved advisory table")
-        await fixture.finish()
-    }
-
-    // These two methods cover R-004 (capture gate) and R-006 (held-chord suppression); UC-004 exactness lives in the matcher/tracker suites.
-    func testShortcutCaptureGateBlocksTheInstalledMonitorThroughDelegate() async throws {
-        let fixture = try ReviewNativeFixture()
-        await fixture.launch()
-        let monitor = try XCTUnwrap(fixture.storage.monitors.last)
-        XCTAssertEqual(monitor.shortcut, .rightOption)
-        let starts = fixture.storage.audio.snapshot().startCount
-        let status = fixture.runtime.state.dictationStatus
-
-        // While the card records, the installed monitor's callbacks still run but start nothing.
-        try fixture.click("shortcut-record")
-        XCTAssertEqual(try fixture.button("shortcut-record").title, "Cancel")
-        monitor.down()
-        monitor.up()
-        await fixture.runtime.finishKeyEvents()
-        await fixture.runtime.finishEffects()
-        XCTAssertNil(fixture.runtime.state.dictation.recording)
-        XCTAssertNil(fixture.runtime.state.dictation.latest)
-        XCTAssertEqual(fixture.storage.audio.snapshot().startCount, starts)
-        XCTAssertFalse(fixture.delegate.recordingHUD.isPresented)
-        XCTAssertEqual(fixture.runtime.state.dictationStatus, status)
-        XCTAssertEqual(fixture.runtime.state.hotkeyDownCount, 0)
-        XCTAssertEqual(fixture.runtime.state.hotkeyUpCount, 0)
-        XCTAssertEqual(fixture.storage.monitors.count, 1, "the gate never rebuilds the monitor")
-
-        // Cancel releases the gate; the same callbacks now start a normal session.
-        try fixture.click("shortcut-record")
-        XCTAssertEqual(fixture.capture.stopCount, 1)
-        XCTAssertEqual(try fixture.button("shortcut-record").title, "Record shortcut")
-        monitor.down()
-        await waitForState(fixture.runtime) { $0.dictation.recording != nil }
-        XCTAssertEqual(fixture.storage.audio.snapshot().startCount, starts + 1)
-        XCTAssertTrue(fixture.delegate.recordingHUD.isPresented)
-        fixture.storage.audio.configure { $0.time = 10.5 }
-        monitor.up()
-        await fixture.runtime.finishKeyEvents()
-        await waitForState(fixture.runtime) { $0.dictation.latest?.phase == .idle }
-        XCTAssertEqual(fixture.storage.audio.snapshot().outputTexts, ["synthetic M3 dictation"])
-        await fixture.finish()
-    }
-
-    func testShortcutCompletionSuppressionBlocksTheHeldChordThroughDelegate() async throws {
-        let fixture = try ReviewNativeFixture()
-        await fixture.launch()
-        let chord = try XCTUnwrap(DictationShortcut.key(modifiers: [.shift, .command], keyCode: 2, keyLabel: "D"))
-        try fixture.click("shortcut-record")
-        fixture.capture.flagsChanged(55, active: [.command])
-        fixture.capture.flagsChanged(56, active: [.command, .shift])
-        fixture.capture.keyDown(2, active: [.command, .shift], characters: "d")
-        await fixture.runtime.finishEffects()
-        let monitor = try XCTUnwrap(fixture.storage.monitors.last)
-        XCTAssertEqual(monitor.shortcut, chord)
-        XCTAssertEqual(monitor.suppressInitialBegin, true)
-        let controllers = fixture.storage.controllers.count
-        let starts = fixture.storage.audio.snapshot().startCount
-
-        // The captured chord is still held when the fresh monitor takes its first sample.
-        monitor.sample(beginSatisfied: true, endSatisfied: false)
-        await fixture.runtime.finishKeyEvents()
-        await fixture.runtime.finishEffects()
-        XCTAssertNil(fixture.runtime.state.dictation.recording, "the captured chord never starts a session")
-        XCTAssertNil(fixture.runtime.state.dictation.latest)
-        XCTAssertEqual(fixture.storage.audio.snapshot().startCount, starts)
-        XCTAssertEqual(fixture.storage.controllers.count, controllers)
-        XCTAssertEqual(fixture.runtime.state.hotkeyDownCount, 0)
-        XCTAssertFalse(fixture.delegate.recordingHUD.isPresented)
-
-        // Releasing disarms; the next real hold dictates and completes normally.
-        monitor.sample(beginSatisfied: false, endSatisfied: true)
-        monitor.sample(beginSatisfied: true, endSatisfied: false)
-        await waitForState(fixture.runtime) { $0.dictation.recording != nil }
-        XCTAssertEqual(fixture.storage.audio.snapshot().startCount, starts + 1)
-        XCTAssertEqual(fixture.runtime.state.hotkeyDownCount, 1)
-        fixture.storage.audio.configure { $0.time = 10.5 }
-        monitor.up()
-        await fixture.runtime.finishKeyEvents()
-        await waitForState(fixture.runtime) { $0.dictation.latest?.phase == .idle }
-        XCTAssertEqual(fixture.storage.audio.snapshot().outputTexts, ["synthetic M3 dictation"])
-        await fixture.finish()
-    }
-
-    func testUC008ResetThroughDelegateRemovesTheFieldAndRestoresDefaultGuidance() async throws {
-        let fixture = try ReviewNativeFixture()
-        let chord = try XCTUnwrap(DictationShortcut.key(modifiers: [.shift, .command], keyCode: 2, keyLabel: "D"))
-        XCTAssertEqual(try AppConfig.save(dictationShortcut: chord, to: fixture.storage.configURL).get().dictationShortcut,
-                       .configured(chord))
-        await fixture.launch()
-        XCTAssertEqual(fixture.storage.monitors.count, 1)
-        XCTAssertEqual(fixture.storage.monitors.last?.shortcut, chord)
-        XCTAssertEqual(try fixture.text("shortcut-value"), "⇧⌘D")
-        XCTAssertEqual(try fixture.text("setup-subtitle"), "Hold ⇧⌘D to dictate. Release to transcribe and insert.")
-        XCTAssertTrue(try fixture.text("ready-hint").contains("⇧⌘D"))
-
-        try fixture.click("shortcut-reset")
-        await fixture.runtime.finishEffects()
-        XCTAssertEqual(fixture.capture.startCount, 0, "Reset performs no capture")
-        let raw = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(contentsOf: fixture.storage.configURL)) as? [String: Any])
-        XCTAssertNil(raw["dictation_shortcut"], "Reset omits the field instead of writing a default object")
-        XCTAssertEqual(raw["transcription_provider"] as? String, "openai")
-        XCTAssertEqual(raw["openai_api_key"] as? String, "synthetic-m3-key")
-        XCTAssertEqual(try XCTUnwrap(AppConfig.loadForDisplay(from: fixture.storage.configURL)).dictationShortcut, .default)
-        XCTAssertEqual(fixture.storage.monitors.count, 2)
-        XCTAssertEqual(fixture.storage.monitors.first?.stopCount, 1)
-        XCTAssertEqual(fixture.storage.monitors.last?.shortcut, .rightOption)
-        XCTAssertEqual(fixture.storage.monitors.last?.suppressInitialBegin, false, "reset is not a capture completion")
-        XCTAssertEqual(fixture.runtime.state.activeDictationShortcut, .rightOption)
-        XCTAssertEqual(try fixture.text("shortcut-value"), "right Option")
-        XCTAssertEqual(try fixture.text("setup-subtitle"), "Hold right Option to dictate. Release to transcribe and insert.")
-        XCTAssertEqual(try fixture.text("ready-hint"), "Ready — hold right Option to dictate; release to transcribe and insert")
-        XCTAssertTrue(try fixture.text("hotkey-status").contains("binding: right Option"))
-        XCTAssertEqual(try fixture.text("runtime-feedback"), "Status: ready - hold right Option")
-        await fixture.finish()
-    }
-
-    func testUC003FunctionOnlyCaptureThroughDelegatePersistsAndRendersFn() async throws {
-        let fixture = try ReviewNativeFixture()
-        await fixture.launch()
-        let fn = try XCTUnwrap(DictationShortcut.modifierKeys([.function]))
-        try fixture.click("shortcut-record")
-        fixture.capture.flagsChanged(63, active: [.function])
-        fixture.capture.flagsChanged(63, active: [])
-        await fixture.runtime.finishEffects()
-        XCTAssertEqual(fixture.capture.stopCount, 1)
-        XCTAssertEqual(try XCTUnwrap(AppConfig.loadForDisplay(from: fixture.storage.configURL)).dictationShortcut,
-                       .configured(fn))
-        let raw = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(contentsOf: fixture.storage.configURL)) as? [String: Any])
-        let shortcut = try XCTUnwrap(raw["dictation_shortcut"] as? [String: Any])
-        XCTAssertEqual(shortcut["kind"] as? String, "modifier_keys")
-        XCTAssertEqual(shortcut["modifier_keys"] as? [String], ["function"])
-        XCTAssertEqual(fixture.storage.monitors.count, 2)
-        XCTAssertEqual(fixture.storage.monitors.last?.shortcut, fn)
-        XCTAssertEqual(fixture.storage.monitors.last?.suppressInitialBegin, true)
-        XCTAssertEqual(try fixture.text("shortcut-value"), "fn")
-        XCTAssertEqual(try fixture.text("setup-subtitle"), "Hold fn to dictate. Release to transcribe and insert.")
-        XCTAssertEqual(try fixture.text("ready-hint"), "Ready — hold fn to dictate; release to transcribe and insert")
-        XCTAssertTrue(try fixture.text("hotkey-status").contains("binding: fn"))
-        XCTAssertEqual(try fixture.text("runtime-feedback"), "Status: ready - hold fn")
-        await fixture.finish()
-    }
-
     // MARK: - T-007 reviewer-owned integration (spec §10.1, §9.1)
 
     func testUC001DictationInsertsAndAppendsToHistoryWithoutPasteboard() async throws {
@@ -1156,35 +959,6 @@ final class MainPageIntegrationTests: OfflineTestCase {
     }
 }
 
-/// Injected capture-source seam: tests push synthetic inputs instead of installing a local key monitor.
-@MainActor
-private final class CaptureSourceFixture: ShortcutCaptureSource {
-    private(set) var startCount = 0
-    private(set) var stopCount = 0
-    private var onEvent: ((ShortcutCaptureInput) -> Void)?
-
-    func start(onEvent: @escaping (ShortcutCaptureInput) -> Void) -> Bool {
-        startCount += 1
-        self.onEvent = onEvent
-        return true
-    }
-
-    func stop() {
-        stopCount += 1
-        onEvent = nil
-    }
-
-    func flagsChanged(_ keyCode: Int, active: [DictationShortcutModifier]) {
-        onEvent?(ShortcutCaptureInput(kind: .flagsChanged, keyCode: keyCode, activeModifiers: active,
-                                      charactersIgnoringModifiers: nil))
-    }
-
-    func keyDown(_ keyCode: Int, active: [DictationShortcutModifier], characters: String?) {
-        onEvent?(ShortcutCaptureInput(kind: .keyDown, keyCode: keyCode, activeModifiers: active,
-                                      charactersIgnoringModifiers: characters))
-    }
-}
-
 // Reuse the audited config, clock, meter and monitor primitives, not their final transcribe result.
 @MainActor
 private final class ReviewNativeFixture {
@@ -1192,7 +966,6 @@ private final class ReviewNativeFixture {
     let storage: MainPageFixture
     let http = ReviewHTTP()
     let login: ReviewLoginIO
-    let capture = CaptureSourceFixture()
     let onRemoved: @Sendable (URL) -> Void
     var shown = 0
     var registrations = 0
@@ -1211,7 +984,7 @@ private final class ReviewNativeFixture {
 
     func makeDelegate() -> EchoAppDelegate {
         _ = NSApplication.shared
-        let storage = storage, http = http, login = login, capture = capture
+        let storage = storage, http = http, login = login
         let auth = VertexTokenProvider(adcURL: storage.adcURL, http: { await http.request($0) })
         let dependencies = MainPageDependencies(
             prepareConfiguration: { SetupDraft(config: AppConfig.loadForDisplay(from: storage.configURL) ?? AppConfig()) },
@@ -1237,14 +1010,10 @@ private final class ReviewNativeFixture {
                 }
                 return PermissionGuidance.statusMessage(for: PermissionGuidance.paneToOpen(accessibilityTrusted: storage.permissions.accessibility, postEventAccess: storage.permissions.postEvents, listenEventAccess: storage.permissions.listenEvents))
             },
-            makeMonitor: { shortcut, suppressInitialBegin, down, up in
-                let monitor = MainPageMonitorFixture(shortcut: shortcut, suppressInitialBegin: suppressInitialBegin,
-                                                     down: down, up: up)
+            makeMonitor: { down, up in
+                let monitor = MainPageMonitorFixture(down: down, up: up)
                 storage.monitors.append(monitor)
                 return monitor
-            },
-            saveDictationShortcut: { shortcut in
-                AppConfig.save(dictationShortcut: shortcut, to: storage.configURL)
             },
             makeController: { [self] config, generation, update in makeController(config, generation, update, auth) },
             loadLoginPreference: { AppConfig.loadLoginPreference(from: storage.configURL).mapError { _ in LoginFailure(operation: .loadPreference, reason: "synthetic config read failed") } },
@@ -1259,10 +1028,7 @@ private final class ReviewNativeFixture {
             openPrivacySettings: { storage.actions.append("privacy") }, now: { Self.instant },
             historyStore: storage.historyStore,
             copyTextToPasteboard: { [storage] text in storage.pasteboardWrites.append(text); return true })
-        let windowController = EchoWindowController()
-        windowController.makeCaptureSource = { capture }
-        windowController.heldModifierState = { ([], []) }
-        return EchoAppDelegate(runtime: MainPageRuntime(dependencies: dependencies), windowController: windowController,
+        return EchoAppDelegate(runtime: MainPageRuntime(dependencies: dependencies), windowController: EchoWindowController(),
             recordingHUD: RecordingHudController(show: { _ in }, hide: { _ in }),
             application: EchoApplicationIO(showMainWindow: { [self] _ in shown += 1 }, registerServices: { [self] _ in registrations += 1 }, replyToTermination: { [self] reply in
                 removedAtTermination.append(storage.audio.snapshot().removedFiles.count)
@@ -1676,14 +1442,10 @@ private final class HistoryIntegrationFixture {
             saveConnectionReceipt: { _, _ in },
             permissions: { [self] in permissions },
             requestPermission: { _ in nil },
-            makeMonitor: { [self] shortcut, suppressInitialBegin, down, up in
-                let monitor = MainPageMonitorFixture(shortcut: shortcut, suppressInitialBegin: suppressInitialBegin,
-                                                     down: down, up: up)
+            makeMonitor: { [self] down, up in
+                let monitor = MainPageMonitorFixture(down: down, up: up)
                 monitors.append(monitor)
                 return monitor
-            },
-            saveDictationShortcut: { [self] shortcut in
-                AppConfig.save(dictationShortcut: shortcut, to: configURL)
             },
             makeController: { config, generation, update in
                 let dependencies = DictationDependencies(

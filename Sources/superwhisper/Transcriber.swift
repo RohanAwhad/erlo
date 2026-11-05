@@ -33,7 +33,6 @@ struct AppConfig: Equatable, Sendable {
     let geminiProject: String
     let geminiLocation: String
     let geminiModel: String
-    let dictationShortcut: DictationShortcutSetting
 
     static let defaultModel = "gpt-4o-mini-transcribe"
     static let defaultEndpoint = "https://api.openai.com/v1/audio/transcriptions"
@@ -55,8 +54,7 @@ struct AppConfig: Equatable, Sendable {
         geminiProject: String? = nil,
         geminiLocation: String? = nil,
         geminiModel: String? = nil,
-        malformedEndpointOverride: String? = nil,
-        dictationShortcut: DictationShortcutSetting = .`default`
+        malformedEndpointOverride: String? = nil
     ) {
         self.provider = provider
         self.apiKey = apiKey
@@ -66,7 +64,6 @@ struct AppConfig: Equatable, Sendable {
         self.geminiProject = geminiProject ?? Self.defaultGeminiProject
         self.geminiLocation = geminiLocation ?? Self.defaultGeminiLocation
         self.geminiModel = geminiModel ?? Self.defaultGeminiModel
-        self.dictationShortcut = dictationShortcut
     }
 
     init(persisted: PersistedConfig) {
@@ -79,8 +76,7 @@ struct AppConfig: Equatable, Sendable {
             geminiProject: persisted.geminiProject,
             geminiLocation: persisted.geminiLocation,
             geminiModel: persisted.geminiModel,
-            malformedEndpointOverride: endpoint == nil ? persisted.endpoint : nil,
-            dictationShortcut: persisted.dictationShortcut?.setting ?? .`default`
+            malformedEndpointOverride: endpoint == nil ? persisted.endpoint : nil
         )
     }
 
@@ -220,19 +216,6 @@ struct AppConfig: Equatable, Sendable {
         }
     }
 
-    /// Persists (or, with `nil`, removes) the dictation binding via a flock-guarded
-    /// read-modify-write that preserves every sibling field (R-005).
-    static func save(dictationShortcut: DictationShortcut?, to url: URL) -> Result<AppConfig, ConfigPersistenceFailure> {
-        withConfigLock(at: url) {
-            readPersisted(from: url).flatMap { persisted in
-                var updated = persisted
-                updated.dictationShortcut = dictationShortcut.map(PersistedDictationShortcut.init(shortcut:))
-                guard write(updated, to: url) else { return .failure(.writeFailed) }
-                return .success(AppConfig(persisted: updated))
-            }
-        }
-    }
-
     /// Serializes read-modify-write of the shared config file. `.atomic` stops torn
     /// reads, but without a lock two Echo writers can still lose each other's fields.
     /// The installer and shell-env seeding bypass this lock (the installer writes
@@ -286,7 +269,6 @@ struct PersistedConfig: Codable {
     var geminiLocation: String?
     var geminiModel: String?
     var launchAtLogin: Bool?
-    var dictationShortcut: PersistedDictationShortcut?
 
     init(
         provider: String? = nil,
@@ -296,8 +278,7 @@ struct PersistedConfig: Codable {
         geminiProject: String? = nil,
         geminiLocation: String? = nil,
         geminiModel: String? = nil,
-        launchAtLogin: Bool? = nil,
-        dictationShortcut: PersistedDictationShortcut? = nil
+        launchAtLogin: Bool? = nil
     ) {
         self.provider = provider
         self.apiKey = apiKey
@@ -307,7 +288,6 @@ struct PersistedConfig: Codable {
         self.geminiLocation = geminiLocation
         self.geminiModel = geminiModel
         self.launchAtLogin = launchAtLogin
-        self.dictationShortcut = dictationShortcut
     }
 
     enum CodingKeys: String, CodingKey {
@@ -319,124 +299,6 @@ struct PersistedConfig: Codable {
         case geminiLocation = "gemini_location"
         case geminiModel = "gemini_model"
         case launchAtLogin = "launch_at_login"
-        case dictationShortcut = "dictation_shortcut"
-    }
-}
-
-/// Lenient decode target for `dictation_shortcut` (SD-015): never throws, so one bad preference
-/// cannot make the whole config undecodable. Encoding re-emits only the recognised raw fields;
-/// `isValid` is a decode-time verdict and is never written.
-struct PersistedDictationShortcut: Codable, Equatable {
-    var kind: String?
-    var modifierKeys: [String]?
-    var modifiers: [String]?
-    var keyCode: Int?
-    var keyLabel: String?
-    var isValid: Bool
-
-    enum CodingKeys: String, CodingKey {
-        case kind
-        case modifierKeys = "modifier_keys"
-        case modifiers
-        case keyCode = "key_code"
-        case keyLabel = "key_label"
-    }
-
-    init(shortcut: DictationShortcut) {
-        kind = nil
-        modifierKeys = nil
-        modifiers = nil
-        keyCode = nil
-        keyLabel = nil
-        isValid = true
-        switch shortcut.binding {
-        case let .modifierKeys(keys):
-            kind = "modifier_keys"
-            modifierKeys = keys.map(\.rawValue)
-        case let .key(flagModifiers, code, label):
-            kind = "key_combination"
-            modifiers = flagModifiers.map(\.rawValue)
-            keyCode = code
-            keyLabel = label
-        }
-    }
-
-    init(from decoder: Decoder) throws {
-        kind = nil
-        modifierKeys = nil
-        modifiers = nil
-        keyCode = nil
-        keyLabel = nil
-        isValid = false
-        guard let container = try? decoder.container(keyedBy: CodingKeys.self) else { return }
-        kind = try? container.decode(String.self, forKey: .kind)
-        modifierKeys = try? container.decode([String].self, forKey: .modifierKeys)
-        modifiers = try? container.decode([String].self, forKey: .modifiers)
-        keyCode = try? container.decode(Int.self, forKey: .keyCode)
-        keyLabel = try? container.decode(String.self, forKey: .keyLabel)
-        isValid = Self.validate(
-            kind: kind,
-            modifierKeyTokens: modifierKeys,
-            modifierTokens: modifiers,
-            keyCode: keyCode)
-    }
-
-    func encode(to encoder: Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encodeIfPresent(kind, forKey: .kind)
-        try container.encodeIfPresent(modifierKeys, forKey: .modifierKeys)
-        try container.encodeIfPresent(modifiers, forKey: .modifiers)
-        try container.encodeIfPresent(keyCode, forKey: .keyCode)
-        try container.encodeIfPresent(keyLabel, forKey: .keyLabel)
-    }
-
-    var setting: DictationShortcutSetting {
-        guard isValid else { return .unreadable }
-        switch kind {
-        case "modifier_keys":
-            let keys = (modifierKeys ?? []).compactMap(DictationModifierKey.init(rawValue:))
-            guard let shortcut = DictationShortcut.modifierKeys(keys) else { return .unreadable }
-            return .configured(shortcut)
-        case "key_combination":
-            let flags = (modifiers ?? []).compactMap(DictationShortcutModifier.init(rawValue:))
-            guard let keyCode,
-                  let shortcut = DictationShortcut.key(modifiers: flags, keyCode: keyCode, keyLabel: keyLabel)
-            else { return .unreadable }
-            return .configured(shortcut)
-        default:
-            return .unreadable
-        }
-    }
-
-    private static func validate(
-        kind: String?,
-        modifierKeyTokens: [String]?,
-        modifierTokens: [String]?,
-        keyCode: Int?
-    ) -> Bool {
-        var seenKeys = Set<DictationModifierKey>()
-        if let modifierKeyTokens {
-            for token in modifierKeyTokens {
-                guard let key = DictationModifierKey(rawValue: token), seenKeys.insert(key).inserted else { return false }
-            }
-        }
-        var seenModifiers = Set<DictationShortcutModifier>()
-        if let modifierTokens {
-            for token in modifierTokens {
-                guard let modifier = DictationShortcutModifier(rawValue: token),
-                      seenModifiers.insert(modifier).inserted else { return false }
-            }
-        }
-
-        switch kind {
-        case "modifier_keys":
-            return !seenKeys.isEmpty
-        case "key_combination":
-            guard let keyCode else { return false }
-            return DictationShortcut.isBindableKeyCode(keyCode)
-        default:
-            return false
-        }
     }
 }
 

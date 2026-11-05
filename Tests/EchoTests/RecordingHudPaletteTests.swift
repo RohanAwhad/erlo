@@ -632,7 +632,7 @@ final class RecordingHudPaletteTests: OfflineTestCase {
             XCTAssertEqual(listening.stringValue, "● Listening…")
             XCTAssertEqual(timer.stringValue, "0:00")
             XCTAssertEqual(engine.stringValue, "")
-            XCTAssertEqual(hint.stringValue, "Release to transcribe")
+            XCTAssertEqual(hint.stringValue, "Release right Option to transcribe")
             XCTAssertEqual(listening.font, .systemFont(ofSize: 18, weight: .semibold))
             XCTAssertEqual(timer.font, .monospacedDigitSystemFont(ofSize: 18, weight: .regular))
             XCTAssertEqual(engine.font, .systemFont(ofSize: 11, weight: .medium))

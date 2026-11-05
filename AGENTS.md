@@ -13,7 +13,6 @@
   - [MainPageRuntime.swift](<Sources/superwhisper/MainPageRuntime.swift>) — production effect runner and explicit config/auth/permission/monitor/actor/login I/O boundaries
   - [AppState.swift](<Sources/superwhisper/AppState.swift>), [AppStore.swift](<Sources/superwhisper/AppStore.swift>) — state, reducer, typed events/effects
   - [SetupState.swift](<Sources/superwhisper/SetupState.swift>) — saved/draft connection receipts, setup readiness, ordered recording projection
-  - [DictationShortcut.swift](<Sources/superwhisper/DictationShortcut.swift>) — pure binding/capture/reserved model, exact begin/end predicates and persisted shortcut shape
   - [ProviderConnection.swift](<Sources/superwhisper/ProviderConnection.swift>) — non-generating HTTP probes and sanitized typed results
   - [LaunchAtLogin.swift](<Sources/superwhisper/LaunchAtLogin.swift>) — desired/observed login policy, installed-app and verified legacy adapters
   - [DictationController.swift](<Sources/superwhisper/DictationController.swift>) — serialized recorder/meter, sequenced actor feedback, text output and retirement

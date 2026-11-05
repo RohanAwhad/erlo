@@ -62,7 +62,7 @@ final class AppStoreFlowTests: XCTestCase {
         let effects = store.send(.monitoringUpdated(isMonitoring: true, backendDescription: "eventTap,poll"))
 
         XCTAssertEqual(effects, [])
-        XCTAssertEqual(store.state.runtimeText, "Status: ready - hold right Option")
+        XCTAssertEqual(store.state.runtimeText, "Status: ready - hold right option")
     }
 
     func testGivenRuntimeOverrideWhenRefreshThenOverrideWins() {

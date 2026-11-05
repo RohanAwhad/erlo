@@ -263,7 +263,7 @@ final class RecordingHudController {
         engineLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         engineLabel.identifier = NSUserInterfaceItemIdentifier("recording-engine")
         engineLabel.setAccessibilityLabel("Pinned recording engine and model")
-        let hint = NSTextField(labelWithString: "Release to transcribe")
+        let hint = NSTextField(labelWithString: "Release right Option to transcribe")
         hint.font = .systemFont(ofSize: 10)
         hint.textColor = RecordingHudPalette.color(RecordingHudPalette.secondaryText)
         hint.identifier = NSUserInterfaceItemIdentifier("recording-release-hint")

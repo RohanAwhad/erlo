@@ -3,32 +3,27 @@ import ApplicationServices
 import Foundation
 
 let rightOptionKeyCode: Int64 = 61
+private let optionFallbackKeyCode: Int64 = 58
 
 @MainActor
-protocol ShortcutMonitoring: AnyObject {
+protocol ModifierMonitoring: AnyObject {
     var backendDescription: String { get }
     func start() -> Bool
     func stop()
 }
 
-extension GlobalShortcutMonitor: ShortcutMonitoring {}
+extension GlobalModifierMonitor: ModifierMonitoring {}
 
-/// Generalized hold-to-talk monitor: modifier-only and modifier+key bindings, exact-match begin
-/// and bound-key release end, all evaluated over event-observed state with a 35 ms poll fallback.
-final class GlobalShortcutMonitor: @unchecked Sendable {
+final class GlobalModifierMonitor: @unchecked Sendable {
     typealias Handler = () -> Void
 
-    private static let pollIntervalSeconds = 0.035
-    /// The nine bindable modifier key codes; the event filter admits these plus the bound key
-    /// so a same-flag sibling press is observed as an event (SD-005, SR3-W02).
-    private static let modifierKeyCodes: Set<Int64> = Set(DictationModifierKey.allCases.map(\.keyCode))
+    private enum SignalSource {
+        case event
+        case poll
+    }
 
-    private let shortcut: DictationShortcut
-    /// Capture-completion build: the captured keys may still be held, so the tracker must ignore
-    /// its first satisfied begin until they release (R-004/SD-008 completion boundary).
-    private let suppressInitialBegin: Bool
-    private let keyState: (Int64) -> Bool
-    private let flagsState: () -> Set<DictationShortcutModifier>
+    private let keyCode: Int64
+    private let modifierFlag: CGEventFlags
     private let onKeyDown: Handler
     private let onKeyUp: Handler
     private var eventTap: CFMachPort?
@@ -38,37 +33,18 @@ final class GlobalShortcutMonitor: @unchecked Sendable {
     private(set) var backendDescription = "none"
     private(set) var hasEventTap = false
     private(set) var hasGlobalMonitor = false
-    private var tracker = ShortcutPressTracker()
-    private var modifierKeysDown: Set<DictationModifierKey> = []
-    private var keysDown: Set<Int> = []
-    private var activeFlags: Set<DictationShortcutModifier> = []
+    private var isPressed = false
+    private var pollReleaseStreak = 0
+    private var sawEventReleaseCandidate = false
 
-    init(
-        shortcut: DictationShortcut,
-        keyState: @escaping (Int64) -> Bool = { code in
-            let key = CGKeyCode(code)
-            return CGEventSource.keyState(.hidSystemState, key: key)
-                || CGEventSource.keyState(.combinedSessionState, key: key)
-        },
-        flagsState: @escaping () -> Set<DictationShortcutModifier> = {
-            DictationShortcutModifier.modifiers(in: CGEventSource.flagsState(.combinedSessionState))
-        },
-        suppressInitialBegin: Bool = false,
-        onKeyDown: @escaping Handler,
-        onKeyUp: @escaping Handler
-    ) {
-        self.shortcut = shortcut
-        self.suppressInitialBegin = suppressInitialBegin
-        self.keyState = keyState
-        self.flagsState = flagsState
+    private let pollIntervalSeconds = 0.035
+    private let pollReleaseThreshold = 4
+
+    init(keyCode: Int64, modifierFlag: CGEventFlags, onKeyDown: @escaping Handler, onKeyUp: @escaping Handler) {
+        self.keyCode = keyCode
+        self.modifierFlag = modifierFlag
         self.onKeyDown = onKeyDown
         self.onKeyUp = onKeyUp
-        self.tracker = ShortcutPressTracker(suppressInitialBegin: suppressInitialBegin)
-    }
-
-    /// True while the tracker still ignores satisfied begins (capture-completion suppression).
-    var isSuppressingInitialBegin: Bool {
-        tracker.suppressInitialBegin
     }
 
     /// True when at least one event-driven backend is active. The poll backend
@@ -77,21 +53,11 @@ final class GlobalShortcutMonitor: @unchecked Sendable {
         hasEventTap || hasGlobalMonitor
     }
 
-    private var watchedKeyCodes: Set<Int64> {
-        var codes = Self.modifierKeyCodes
-        if case let .key(_, keyCode, _) = shortcut.binding {
-            codes.insert(Int64(keyCode))
-        }
-        return codes
-    }
-
     func start() -> Bool {
         stop()
 
         var backends: [String] = []
         let mask = CGEventMask(1 << CGEventType.flagsChanged.rawValue)
-            | CGEventMask(1 << CGEventType.keyDown.rawValue)
-            | CGEventMask(1 << CGEventType.keyUp.rawValue)
         let unmanagedSelf = Unmanaged.passUnretained(self)
 
         if let eventTap = CGEvent.tapCreate(
@@ -104,7 +70,7 @@ final class GlobalShortcutMonitor: @unchecked Sendable {
                     return Unmanaged.passUnretained(event)
                 }
 
-                let monitor = Unmanaged<GlobalShortcutMonitor>
+                let monitor = Unmanaged<GlobalModifierMonitor>
                     .fromOpaque(userInfo)
                     .takeUnretainedValue()
 
@@ -123,9 +89,7 @@ final class GlobalShortcutMonitor: @unchecked Sendable {
             backends.append("eventTap")
         }
 
-        // Installed as backend evidence and as the state owner only when no tap exists (see the
-        // single-owner rule in `handleNSEvent`).
-        globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.flagsChanged, .keyDown, .keyUp]) { [weak self] event in
+        globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: .flagsChanged) { [weak self] event in
             self?.handleNSEvent(event)
         }
         if globalMonitor != nil {
@@ -164,11 +128,9 @@ final class GlobalShortcutMonitor: @unchecked Sendable {
         hasEventTap = false
         hasGlobalMonitor = false
         backendDescription = "none"
-        // `start()` calls `stop()` first, so a fresh tracker always keeps the build's suppression.
-        tracker = ShortcutPressTracker(suppressInitialBegin: suppressInitialBegin)
-        modifierKeysDown = []
-        keysDown = []
-        activeFlags = []
+        isPressed = false
+        pollReleaseStreak = 0
+        sawEventReleaseCandidate = false
     }
 
     deinit {
@@ -176,29 +138,17 @@ final class GlobalShortcutMonitor: @unchecked Sendable {
     }
 
     private func handleNSEvent(_ event: NSEvent) {
-        // Single-owner rule (M1-001): while the tap is active it is the sole mutator of the tracked
-        // press state, so the same physical event delivered by both installed backends cannot
-        // toggle a key twice. Without the tap, this monitor owns the state instead.
-        guard !hasEventTap else { return }
-
-        let eventType: CGEventType
-        switch event.type {
-        case .flagsChanged: eventType = .flagsChanged
-        case .keyDown: eventType = .keyDown
-        case .keyUp: eventType = .keyUp
-        default: return
-        }
-
-        let eventKeyCode = Int64(event.keyCode)
-        guard watchedKeyCodes.contains(eventKeyCode) else {
+        guard event.type == .flagsChanged else {
             return
         }
 
-        update(
-            eventType: eventType,
-            keyCode: eventKeyCode,
-            flags: DictationShortcutModifier.modifiers(in: event.modifierFlags),
-            source: .event)
+        let eventKeyCode = Int64(event.keyCode)
+        guard eventKeyCode == keyCode else {
+            return
+        }
+
+        let nowPressed = event.modifierFlags.contains(.option)
+        processPressedState(nowPressed, source: .event)
     }
 
     private func handle(eventType: CGEventType, event: CGEvent) {
@@ -209,155 +159,83 @@ final class GlobalShortcutMonitor: @unchecked Sendable {
             return
         }
 
-        guard eventType == .flagsChanged || eventType == .keyDown || eventType == .keyUp else {
+        guard eventType == .flagsChanged else {
             return
         }
 
         let eventKeyCode = event.getIntegerValueField(.keyboardEventKeycode)
-        guard watchedKeyCodes.contains(eventKeyCode) else {
+        guard eventKeyCode == keyCode else {
             return
         }
 
-        update(
-            eventType: eventType,
-            keyCode: eventKeyCode,
-            flags: DictationShortcutModifier.modifiers(in: event.flags),
-            source: .event)
-    }
-
-    private func update(
-        eventType: CGEventType,
-        keyCode: Int64,
-        flags: Set<DictationShortcutModifier>,
-        source: ShortcutPressTracker.SignalSource
-    ) {
-        activeFlags = flags
-
-        if let modifierKey = DictationModifierKey(keyCode: keyCode) {
-            switch eventType {
-            case .flagsChanged:
-                if modifierKeysDown.contains(modifierKey) || !flags.contains(modifierKey.modifier) {
-                    modifierKeysDown.remove(modifierKey)
-                } else {
-                    modifierKeysDown.insert(modifierKey)
-                }
-            case .keyDown:
-                modifierKeysDown.insert(modifierKey)
-            case .keyUp:
-                modifierKeysDown.remove(modifierKey)
-            default:
-                break
-            }
-        } else if case let .key(_, boundKeyCode, _) = shortcut.binding, Int(keyCode) == boundKeyCode {
-            switch eventType {
-            case .keyDown: keysDown.insert(Int(keyCode))
-            case .keyUp: keysDown.remove(Int(keyCode))
-            default: break
-            }
-        }
-
-        evaluate(source: source)
+        let nowPressed = event.flags.contains(modifierFlag)
+        processPressedState(nowPressed, source: .event)
     }
 
     private func startPolling() {
-        pollTimer = Timer.scheduledTimer(withTimeInterval: Self.pollIntervalSeconds, repeats: true) { [weak self] _ in
+        pollTimer = Timer.scheduledTimer(withTimeInterval: pollIntervalSeconds, repeats: true) { [weak self] _ in
             guard let self else {
                 return
             }
-            self.sampleState()
+
+            let nowPressed = self.isPressed ? self.isOptionPressedIncludingFallback() : self.isRightOptionPressed()
+            self.processPressedState(nowPressed, source: .poll)
         }
         if let pollTimer {
             RunLoop.main.add(pollTimer, forMode: .common)
         }
     }
 
-    private func sampleState() {
-        activeFlags = flagsState()
-        modifierKeysDown = Set(DictationModifierKey.allCases.filter { keyState($0.keyCode) })
-        var sampledKeys: Set<Int> = []
-        if case let .key(_, boundKeyCode, _) = shortcut.binding, keyState(Int64(boundKeyCode)) {
-            sampledKeys.insert(boundKeyCode)
+    private func processPressedState(_ nowPressed: Bool, source: SignalSource) {
+        if nowPressed, !isPressed {
+            pollReleaseStreak = 0
+            sawEventReleaseCandidate = false
+            isPressed = true
+            onKeyDown()
+            return
         }
-        keysDown = sampledKeys
-        evaluate(source: .poll)
-    }
 
-    private func evaluate(source: ShortcutPressTracker.SignalSource) {
-        let state = ShortcutInputState(
-            modifierFlags: activeFlags,
-            modifierKeys: modifierKeysDown,
-            keysDown: keysDown)
-        let transition = tracker.ingest(
-            beginSatisfied: shortcut.beginSatisfied(by: state),
-            endSatisfied: shortcut.endReleased(by: state),
-            source: source)
-        switch transition {
-        case .none: break
-        case .down: onKeyDown()
-        case .up: onKeyUp()
+        if nowPressed, isPressed {
+            pollReleaseStreak = 0
+            sawEventReleaseCandidate = false
+            return
         }
-    }
-}
 
-/// Injected capture seam (SD-008). `start` returning false means no recording state is entered.
-/// The controller calls `stop()` on completion, cancel, reset and window close; when it is
-/// released without a final `stop()` (controller deinit), the source owns its own `deinit`
-/// teardown — the production `LocalKeyCaptureSource` removes its local monitor there. The
-/// controller cannot call the main-actor `stop()` from its nonisolated `deinit`.
-@MainActor
-protocol ShortcutCaptureSource: AnyObject {
-    func start(onEvent: @escaping (ShortcutCaptureInput) -> Void) -> Bool
-    func stop()
-}
+        if !nowPressed, isPressed {
+            if source == .event {
+                sawEventReleaseCandidate = true
+                pollReleaseStreak = max(1, pollReleaseStreak)
+                return
+            }
 
-/// Only production capture implementation: a local monitor that consumes captured keystrokes so
-/// a recorded letter cannot leak into the focused text field. Installed only on demand.
-@MainActor
-final class LocalKeyCaptureSource: ShortcutCaptureSource {
-    // `nonisolated(unsafe)` only so teardown can remove the monitor from `deinit`, which is
-    // nonisolated; every mutation still happens on the main actor in `start`/`stop`.
-    nonisolated(unsafe) private var monitor: Any?
-    private var handler: ((ShortcutCaptureInput) -> Void)?
+            pollReleaseStreak += 1
+            let releaseThreshold = sawEventReleaseCandidate ? pollReleaseThreshold : (pollReleaseThreshold * 6)
+            if pollReleaseStreak < releaseThreshold {
+                return
+            }
 
-    func start(onEvent: @escaping (ShortcutCaptureInput) -> Void) -> Bool {
-        stop()
-        let monitor = NSEvent.addLocalMonitorForEvents(matching: [.flagsChanged, .keyDown]) { [weak self] event in
-            self?.deliver(event)
-            return nil
-        }
-        guard let monitor else { return false }
-        self.monitor = monitor
-        handler = onEvent
-        return true
-    }
+            if isOptionPressedIncludingFallback() {
+                pollReleaseStreak = 0
+                return
+            }
 
-    func stop() {
-        if let monitor {
-            NSEvent.removeMonitor(monitor)
-        }
-        monitor = nil
-        handler = nil
-    }
-
-    deinit {
-        if let monitor {
-            NSEvent.removeMonitor(monitor)
+            pollReleaseStreak = 0
+            sawEventReleaseCandidate = false
+            isPressed = false
+            onKeyUp()
         }
     }
 
-    private func deliver(_ event: NSEvent) {
-        guard let handler else { return }
-        let kind: ShortcutCaptureInput.Kind
-        switch event.type {
-        case .flagsChanged: kind = .flagsChanged
-        case .keyDown: kind = .keyDown
-        default: return
-        }
-        handler(ShortcutCaptureInput(
-            kind: kind,
-            keyCode: Int(event.keyCode),
-            activeModifiers: DictationShortcutModifier.ordered(
-                DictationShortcutModifier.modifiers(in: event.modifierFlags)),
-            charactersIgnoringModifiers: event.charactersIgnoringModifiers))
+    private func isRightOptionPressed() -> Bool {
+        keyIsPressed(keyCode)
+    }
+
+    private func isOptionPressedIncludingFallback() -> Bool {
+        keyIsPressed(keyCode) || keyIsPressed(optionFallbackKeyCode)
+    }
+
+    private func keyIsPressed(_ code: Int64) -> Bool {
+        let keyCode = CGKeyCode(code)
+        return CGEventSource.keyState(.hidSystemState, key: keyCode) || CGEventSource.keyState(.combinedSessionState, key: keyCode)
     }
 }

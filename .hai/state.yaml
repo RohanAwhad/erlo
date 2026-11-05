@@ -554,14 +554,6 @@ evidence:
     quote: |-
       1. Nearly opaque (Recommended)
 
-  H61:
-    actor: human
-    type: explicit_selection
-    source_ref: session-6efac402-fdb9-406f-9935-0ca902b6af06#question-int020-spec-conflicts
-    selections:
-      q-exactness: "Exact match everywhere (Recommended)"
-      q-fn: "Allow fn to be bound (Recommended)"
-
 human_approved:
   intents:
     - id: INT-001
@@ -1037,20 +1029,6 @@ human_approved:
             The chosen shortcut persists across launches, applies from the next dictation session, is
             shown on the setup page, and shortcut conflicts are reported instead of failing silently.
           evidence: [H56]
-
-        - id: DEC-080
-          statement: >-
-            Exact matching applies to every binding, including the implicit right Option default: holding an
-            extra modifier alongside right Option does not fire the shortcut. DEC-071's "keeps today's
-            behaviour" reads as right Option remaining the default with no migration, not as tolerating extra
-            modifiers.
-          evidence: [H55, H61]
-        - id: DEC-081
-          statement: >-
-            The fn key (hardware key code 63) is bindable as a modifier-only hold-to-talk shortcut, like the
-            eight physical modifier keys; Caps Lock stays excluded because it latches on press and has no hold
-            gesture.
-          evidence: [H54, H61]
 
     - id: INT-021
       scope: project

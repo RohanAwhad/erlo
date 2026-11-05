@@ -65,9 +65,6 @@ final class EchoAppDelegate: NSObject, NSApplicationDelegate {
         windowController.onMainTabChanged = { [weak runtime] in runtime?.send(.mainTabChanged($0)) }
         windowController.onHistoryCopy = { [weak runtime] in runtime?.send(.historyCopyRequested($0)) }
         windowController.onHistoryClear = { [weak runtime] in runtime?.send(.historyClearRequested) }
-        windowController.onShortcutCaptured = { [weak runtime] in runtime?.setDictationShortcut($0) }
-        windowController.onShortcutReset = { [weak runtime] in runtime?.resetDictationShortcut() }
-        windowController.onShortcutCaptureActiveChanged = { [weak runtime] in runtime?.setCaptureActive($0) }
         runtime.onRender = { [weak windowController, weak recordingHUD] state in
             windowController?.render(state)
             recordingHUD?.render(state.dictation)

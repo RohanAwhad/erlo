@@ -144,7 +144,6 @@ struct AppState {
     var hotkeyBackendDescription = "none"
     var isMonitoring = false
     var runtimeOverride: String?
-    var dictationShortcutFailure: ConfigPersistenceFailure?
     var permissionText = "Permissions: checking..."
     var runtimeText = "Status: starting..."
     var diagnosticsText = "Diagnostics: not run yet"
@@ -158,24 +157,13 @@ struct AppState {
     var selectedMainTab: MainTab = .setup
     var history = HistoryProjection()
 
-    /// The binding the next dictation session uses (SD-013): the saved config's setting, not
-    /// the installed monitor's binding, which lags while an R-006 rebuild is deferred.
-    var savedDictationShortcut: DictationShortcutSetting {
-        setup.saved?.dictationShortcut ?? .`default`
-    }
-
-    var activeDictationShortcut: DictationShortcut {
-        savedDictationShortcut.effective
-    }
-
     var dictationStatus: String? {
-        let shortcut = activeDictationShortcut.displayName
-        if dictation.latest?.phase == .recording { return "Recording — release \(shortcut) to transcribe" }
+        if dictation.latest?.phase == .recording { return "Recording — release right Option to transcribe" }
         if dictation.latest?.phase == .transcribing { return "Transcribing…" }
         guard let outcome = dictation.outcome else { return nil }
         switch outcome {
         case .failedToStart: return "Couldn't start microphone recording"
-        case .shortHold: return "Hold \(shortcut) slightly longer"
+        case .shortHold: return "Hold right Option slightly longer"
         case .missingAudio: return "Captured audio is missing"
         case .emptyTranscript: return "No transcription returned"
         case let .transcriptionFailed(reason): return "Transcription failed — \(reason)"
@@ -189,8 +177,7 @@ struct AppState {
         SetupReadiness(engineConfigured: config != nil, microphoneGranted: microphonePermission.isGranted,
                        accessibilityTrusted: accessibilityTrusted, postEventAccess: postEventAccess,
                        listenEventAccess: listenEventAccess, isMonitoring: isMonitoring,
-                       monitoringIsPending: monitoringIsPending,
-                       dictationShortcut: activeDictationShortcut)
+                       monitoringIsPending: monitoringIsPending)
     }
 }
 
@@ -237,8 +224,7 @@ enum AppBehavior {
         return "Permissions: microphone \(snapshot.microphonePermission.displayText), accessibility \(accessibilityText), post-events \(postEventText), input monitoring \(inputMonitoringText) (events down/up: \(snapshot.hotkeyDownCount)/\(snapshot.hotkeyUpCount), backend: \(snapshot.hotkeyBackendDescription))"
     }
 
-    static func runtimeText(for snapshot: AppRefreshSnapshot, runtimeOverride: String?,
-                            shortcut: DictationShortcut = .rightOption) -> String {
+    static func runtimeText(for snapshot: AppRefreshSnapshot, runtimeOverride: String?) -> String {
         if let runtimeOverride {
             return runtimeOverride
         }
@@ -253,7 +239,7 @@ enum AppBehavior {
 
         if snapshot.isMonitoring {
             if snapshot.accessibilityTrusted {
-                return "Status: ready - hold \(shortcut.displayName)"
+                return "Status: ready - hold right option"
             }
 
             return "Status: ready (accessibility check shows missing; hotkey is active)"
