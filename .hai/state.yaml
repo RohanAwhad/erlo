@@ -5,8 +5,8 @@ project:
   root: /Users/rawhad/1_Projects/personal_projects/superwhisper
 
 snapshot:
-  source_session: session-b265422c-ade6-4c2e-9e86-e23b6ff5a988
-  captured_through: seq-203
+  source_session: session-398e7722-754d-4bab-8b13-b109741f4370
+  captured_through: seq-589
   semantics: current_state_at_capture
   superseded_entries: omitted
   historical_source: git
@@ -545,6 +545,15 @@ evidence:
     quote: |-
       /hai-checkpoint-intent this as a new intent
 
+  H60:
+    actor: human
+    type: explicit_selection
+    source_ref: session-398e7722-754d-4bab-8b13-b109741f4370
+    selections:
+      hud_glass_opacity: "1. Nearly opaque (Recommended)"
+    quote: |-
+      1. Nearly opaque (Recommended)
+
 human_approved:
   intents:
     - id: INT-001
@@ -1062,7 +1071,16 @@ human_approved:
         relying on hue alone, reuses the same palette for any later recording indicator such as a
         compact pill, and leaves layout, timing, accessibility labels, behaviour and the idle state
         unchanged.
-      evidence: [H59]
+      evidence: [H59, H60]
+      decisions:
+        - id: DEC-079
+          statement: >-
+            The recording HUD surface is nearly opaque: no backdrop colour may show through enough to
+            make the recording surface read as blue, teal, red or purple. The "no blue, teal, red or
+            purple in the recording surface" rule therefore holds for every possible background, not
+            only Echo-authored colours. The exact tint values and opacity remain agent-owned
+            implementation detail.
+          evidence: [H60]
 
 agent_context:
   research:
