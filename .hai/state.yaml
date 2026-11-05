@@ -6,7 +6,7 @@ project:
 
 snapshot:
   source_session: session-645abfef-68cf-4f65-add9-94e8bf865b27
-  captured_through: 8afa6282-3e11-4d59-9667-6de528b1169f
+  captured_through: 2ee2e046-0536-458c-8e3a-febb88d2bbe7
   semantics: current_state_at_capture
   superseded_entries: omitted
   historical_source: git
@@ -524,6 +524,13 @@ evidence:
       lets talk about 
       #6 feat: user-selectable dictation shortcut — persisted configurable hold-to-talk shortcut (right Option stays default), conflicts reported, shown on setup page. No .hai intent (INT-017 was deleted at H51).
 
+  H57:
+    actor: human
+    type: direct_instruction
+    source_ref: 2ee2e046-0536-458c-8e3a-febb88d2bbe7
+    quote: |-
+      lets create an intent to test this out. and see if we can solve it. /hai-checkpoint-intent
+
 human_approved:
   intents:
     - id: INT-001
@@ -1000,6 +1007,29 @@ human_approved:
             shown on the setup page, and shortcut conflicts are reported instead of failing silently.
           evidence: [H56]
 
+    - id: INT-021
+      scope: project
+      lifecycle: active
+      statement: >-
+        The Input Monitoring permission step stops being a dead end: Echo determines what macOS
+        actually allows (can Echo be made to appear in the Input Monitoring pane automatically?) and
+        implements the solvable path so the user can complete the step from the setup page with at
+        most the toggle action, instead of facing an empty pane.
+      evidence: [H46, H57]
+      decisions:
+        - id: DEC-076
+          statement: >-
+            Test the real macOS behaviour on this machine before choosing the fix: whether an
+            input-monitoring request API registers Echo in the Input Monitoring pane, and whether the
+            hotkey keeps working with Accessibility alone.
+          evidence: [H57]
+        - id: DEC-077
+          statement: >-
+            Target the outcome the user described: Echo already populated in the Input Monitoring
+            window so the user only has to toggle it on; when macOS does not allow that, Echo must
+            state the exact remaining action instead of leaving an empty pane.
+          evidence: [H46]
+
 agent_context:
   research:
     - id: RES-001
@@ -1168,6 +1198,29 @@ agent_context:
       basis: code_inspection
       source_ref: seq-1882
 
+    - id: RES-021
+      intent_ids: [INT-021]
+      statement: >-
+        Today's Input Monitoring step is a hard setup blocker: SetupState appends .inputMonitoring
+        whenever listenEventAccess is false, the Grant handler discards CGRequestListenEventAccess()'s
+        result, sleeps a fixed 750 ms and opens the Privacy_ListenEvent pane, PermissionGuidance
+        prioritizes Accessibility before Input Monitoring, neither Info.plist writer carries an
+        input-monitoring purpose key, and the row copy promises "enable Echo in Input Monitoring"
+        without saying how Echo gets listed.
+      basis: code_inspection
+      source_ref: seq-2048
+    - id: RES-022
+      intent_ids: [INT-021]
+      statement: >-
+        Issue #5's recon found that Accessibility already confers post and listen capability, so an
+        Input Monitoring request may never prompt or create a TCC row (empty pane, preflight false,
+        permanent setup blocker); that CGRequestListenEventAccess is not documented to register the
+        app in the pane; and that Apple DTS names IOHIDRequestAccess(kIOHIDRequestTypeListenEvent) as
+        the API that reliably registers it. The pane is opened blindly after a fixed sleep and the app
+        never observes whether a prompt appeared or was answered.
+      basis: issue_recon_and_platform_evidence
+      source_ref: github:RohanAwhad/superwhisper-clone#5
+
   assumptions:
     - id: ASM-001
       intent_ids: [INT-006]
@@ -1232,6 +1285,16 @@ agent_context:
         If history persistence fails (disk error, corrupt store, cleared history), the transcript
         is not recoverable through the app; the user-facing status must still surface the failure.
 
+    - id: ASM-010
+      intent_ids: [INT-021]
+      statement: >-
+        Accessibility may already be sufficient for the hotkey backends, which would let Input
+        Monitoring become an optional "faster release latency" row rather than a setup blocker.
+      status: unverified
+      consequence: >-
+        If a listen-only flagsChanged tap or the global monitor still needs Input Monitoring on
+        macOS 26, the fix is limited to requesting/registering it properly and guiding the user
+        through the pane; the blocker cannot be removed.
   observations:
     - id: OBS-001
       intent_ids: [INT-002]
@@ -1340,4 +1403,8 @@ open_questions:
     Short selections (Speak with Echo): what should a spoken summary do when the selection is
     too short for a one-third summary - force one sentence, read it verbatim, or skip with a
     status message? Deliberately left open by the human until Speak with Echo work resumes.
-
+  - >-
+    Issue #5 (Input Monitoring): if macOS cannot list Echo automatically and Accessibility alone
+    keeps the hotkey working, should Input Monitoring stop being a hard setup blocker and become an
+    optional "faster release latency" row, or stay a required step with guide-only instructions?
+    Deliberately left open pending the machine-level experiments.
