@@ -24,6 +24,9 @@ final class GlobalShortcutMonitor: @unchecked Sendable {
     private static let modifierKeyCodes: Set<Int64> = Set(DictationModifierKey.allCases.map(\.keyCode))
 
     private let shortcut: DictationShortcut
+    /// Capture-completion build: the captured keys may still be held, so the tracker must ignore
+    /// its first satisfied begin until they release (R-004/SD-008 completion boundary).
+    private let suppressInitialBegin: Bool
     private let keyState: (Int64) -> Bool
     private let flagsState: () -> Set<DictationShortcutModifier>
     private let onKeyDown: Handler
@@ -50,14 +53,22 @@ final class GlobalShortcutMonitor: @unchecked Sendable {
         flagsState: @escaping () -> Set<DictationShortcutModifier> = {
             DictationShortcutModifier.modifiers(in: CGEventSource.flagsState(.combinedSessionState))
         },
+        suppressInitialBegin: Bool = false,
         onKeyDown: @escaping Handler,
         onKeyUp: @escaping Handler
     ) {
         self.shortcut = shortcut
+        self.suppressInitialBegin = suppressInitialBegin
         self.keyState = keyState
         self.flagsState = flagsState
         self.onKeyDown = onKeyDown
         self.onKeyUp = onKeyUp
+        self.tracker = ShortcutPressTracker(suppressInitialBegin: suppressInitialBegin)
+    }
+
+    /// True while the tracker still ignores satisfied begins (capture-completion suppression).
+    var isSuppressingInitialBegin: Bool {
+        tracker.suppressInitialBegin
     }
 
     /// True when at least one event-driven backend is active. The poll backend
@@ -153,7 +164,8 @@ final class GlobalShortcutMonitor: @unchecked Sendable {
         hasEventTap = false
         hasGlobalMonitor = false
         backendDescription = "none"
-        tracker = ShortcutPressTracker()
+        // `start()` calls `stop()` first, so a fresh tracker always keeps the build's suppression.
+        tracker = ShortcutPressTracker(suppressInitialBegin: suppressInitialBegin)
         modifierKeysDown = []
         keysDown = []
         activeFlags = []
@@ -288,6 +300,10 @@ final class GlobalShortcutMonitor: @unchecked Sendable {
 }
 
 /// Injected capture seam (SD-008). `start` returning false means no recording state is entered.
+/// The controller calls `stop()` on completion, cancel, reset and window close; when it is
+/// released without a final `stop()` (controller deinit), the source owns its own `deinit`
+/// teardown — the production `LocalKeyCaptureSource` removes its local monitor there. The
+/// controller cannot call the main-actor `stop()` from its nonisolated `deinit`.
 @MainActor
 protocol ShortcutCaptureSource: AnyObject {
     func start(onEvent: @escaping (ShortcutCaptureInput) -> Void) -> Bool

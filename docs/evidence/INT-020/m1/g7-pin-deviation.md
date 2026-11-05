@@ -23,13 +23,20 @@ This is a documentation/authority commit, not implementation output, so G7's int
 | no release/install artifact | `test ! -e dist` exit 0 |
 | no install/TCC/launchctl/release action | no such command was run in the run; `logs/hai-build-loop/INT-020/` holds only test/build evidence |
 
-**Disposition:** G7 is evaluated for the rest of this run as
+**Disposition:** G7 is evaluated for the rest of this run in a boundary-relative, full-hash form
+(note: `git rev-parse HEAD` returns the full 40-character hash; compare the full hash, or use
+`git rev-parse --short=7 HEAD`). At each milestone boundary `B` (the accepted previous boundary:
+`4a1eb42…` for M1, `1ef5e01…` for M2, and so on):
 
 ```
-test "$(git rev-parse HEAD)" = 4a1eb422aab9daf56c5776d22fc9640b7bcdba60   # pre-milestone state
-test -z "$(git log --oneline 4a1eb42..HEAD)"                              # no implementation commits after the milestone boundary check
+B=$(git rev-parse HEAD)          # captured before the milestone's work starts; full 40-char hash
+test -z "$(git log --oneline "$B"..HEAD)"   # no implementation commits during the milestone
 test ! -e dist
 ```
+
+The run keeps the intent every reviewer must check: the only commits after the base are the run's own
+orchestrator-owned boundary commits (spec approval, accepted milestones), no implementation commit is
+made inside a milestone, and no release/install artifact exists.
 
 The spec text is not amended for this (a re-review for a stale pin would not change the contract). Recorded
 here so the M2/M3 and final reviewers evaluate the documented form. Independent M1 review finding: M1-002.

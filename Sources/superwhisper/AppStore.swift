@@ -49,6 +49,7 @@ enum AppEvent {
     case speakSelectionRequested(String)
     case setupDraftEdited(SetupDraft)
     case providerSettingsSaved(Result<AppConfig, ConfigPersistenceFailure>)
+    case dictationShortcutChanged(Result<AppConfig, ConfigPersistenceFailure>)
     case savedSettingsObserved(AppConfig?, authContext: UUID?)
     case connectionTestRequested(UUID)
     case connectionTestCompleted(ConnectionIdentity, Result<ConnectionReceipt, ConnectionFailure>)
@@ -143,9 +144,30 @@ enum AppReducer {
                 state.config = config.isReady ? config : nil
             }
             return []
+        case let .dictationShortcutChanged(result):
+            switch result {
+            case let .failure(failure):
+                state.dictationShortcutFailure = failure
+            case let .success(config):
+                // Lossless re-observation (SR4-W01): a shortcut save cannot change connection
+                // settings, so a dirty draft and the Connected receipt must both survive.
+                let previousBinding = state.setup.saved?.dictationShortcut.effective ?? .rightOption
+                state.setup.observeShortcutSaved(config)
+                state.dictationShortcutFailure = nil
+                state.config = config.isReady ? config : nil
+                // An unchanged binding needs no monitor restart (R-006/SD-007).
+                if previousBinding != config.dictationShortcut.effective {
+                    state.needsControllerReconfiguration = true
+                }
+                updateDerivedTexts(state: &state)
+            }
+            return []
         case let .savedSettingsObserved(config, context):
             if let old = state.setup.saved, let config {
-                if !old.hasSameConnectionSettings(as: config) { state.needsControllerReconfiguration = true }
+                if !old.hasSameConnectionSettings(as: config)
+                    || old.dictationShortcut.effective != config.dictationShortcut.effective {
+                    state.needsControllerReconfiguration = true
+                }
             } else if (state.setup.saved == nil) != (config == nil) {
                 state.needsControllerReconfiguration = true
             }
@@ -296,7 +318,8 @@ enum AppReducer {
         )
 
         state.permissionText = AppBehavior.permissionText(for: snapshot)
-        state.runtimeText = AppBehavior.runtimeText(for: snapshot, runtimeOverride: state.runtimeOverride)
+        state.runtimeText = AppBehavior.runtimeText(for: snapshot, runtimeOverride: state.runtimeOverride,
+                                                    shortcut: state.savedDictationShortcut.effective)
     }
 }
 

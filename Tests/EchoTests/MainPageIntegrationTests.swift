@@ -956,10 +956,14 @@ private final class ReviewNativeFixture {
                 }
                 return PermissionGuidance.statusMessage(for: PermissionGuidance.paneToOpen(accessibilityTrusted: storage.permissions.accessibility, postEventAccess: storage.permissions.postEvents, listenEventAccess: storage.permissions.listenEvents))
             },
-            makeMonitor: { shortcut, down, up in
-                let monitor = MainPageMonitorFixture(shortcut: shortcut, down: down, up: up)
+            makeMonitor: { shortcut, suppressInitialBegin, down, up in
+                let monitor = MainPageMonitorFixture(shortcut: shortcut, suppressInitialBegin: suppressInitialBegin,
+                                                     down: down, up: up)
                 storage.monitors.append(monitor)
                 return monitor
+            },
+            saveDictationShortcut: { shortcut in
+                AppConfig.save(dictationShortcut: shortcut, to: storage.configURL)
             },
             makeController: { [self] config, generation, update in makeController(config, generation, update, auth) },
             loadLoginPreference: { AppConfig.loadLoginPreference(from: storage.configURL).mapError { _ in LoginFailure(operation: .loadPreference, reason: "synthetic config read failed") } },
@@ -1388,10 +1392,14 @@ private final class HistoryIntegrationFixture {
             saveConnectionReceipt: { _, _ in },
             permissions: { [self] in permissions },
             requestPermission: { _ in nil },
-            makeMonitor: { [self] shortcut, down, up in
-                let monitor = MainPageMonitorFixture(shortcut: shortcut, down: down, up: up)
+            makeMonitor: { [self] shortcut, suppressInitialBegin, down, up in
+                let monitor = MainPageMonitorFixture(shortcut: shortcut, suppressInitialBegin: suppressInitialBegin,
+                                                     down: down, up: up)
                 monitors.append(monitor)
                 return monitor
+            },
+            saveDictationShortcut: { [self] shortcut in
+                AppConfig.save(dictationShortcut: shortcut, to: configURL)
             },
             makeController: { config, generation, update in
                 let dependencies = DictationDependencies(

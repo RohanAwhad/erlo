@@ -66,7 +66,8 @@ struct MainPageDependencies {
     let saveConnectionReceipt: (AppConfig, ConnectionReceipt) -> Void
     let permissions: () -> MainPagePermissions
     let requestPermission: (MainPagePermissionRequest) async -> String?
-    let makeMonitor: (DictationShortcut, @escaping @MainActor () -> Void, @escaping @MainActor () -> Void) -> any ShortcutMonitoring
+    let makeMonitor: (DictationShortcut, Bool, @escaping @MainActor () -> Void, @escaping @MainActor () -> Void) -> any ShortcutMonitoring
+    let saveDictationShortcut: (DictationShortcut?) -> Result<AppConfig, ConfigPersistenceFailure>
     let makeController: (AppConfig, UUID, @escaping @Sendable (DictationUpdate) -> Void) -> DictationController
     let loadLoginPreference: () -> Result<Bool?, LoginFailure>
     let persistLoginPreference: (Bool) -> Result<Void, LoginFailure>
@@ -91,6 +92,10 @@ final class MainPageRuntime {
     private var controller: DictationController?
     private var controllerConfig: AppConfig?
     private var isReplacingController = false
+    private var isCaptureActive = false
+    /// Armed by a capture-completion save and consumed by the next monitor build: the captured
+    /// chord may still be held, so that build's first satisfied sample must not start a session.
+    private var suppressNextMonitorBegin = false
     private var sessionInFlight = false
     private var releaseInFlight = false
     private var downTask: Task<Void, Never>?
@@ -118,6 +123,10 @@ final class MainPageRuntime {
         send(.historyLoaded(await dependencies.historyStore.load()))
         let draft = dependencies.prepareConfiguration()
         await observeSavedSettings()
+        // Once per launch: the load path runs two-to-three times, so only `start` logs (SD-012).
+        if case .unreadable = state.savedDictationShortcut {
+            EchoLogger.log("dictation_shortcut_unreadable source=config")
+        }
         send(.setupDraftEdited(draft))
         send(.loginStarted)
         restorePersistedConnection()
@@ -161,6 +170,32 @@ final class MainPageRuntime {
         case let .success(config): send(.savedSettingsObserved(config, authContext: nil))
         case let .failure(error): send(.providerSettingsSaved(.failure(error)))
         }
+        reconcileController()
+    }
+
+    /// Persists the captured binding, then lets the reducer force exactly one monitor rebuild.
+    /// `reconcileController` defers while a session is in flight, so a live dictation finishes on
+    /// the old binding and the new one applies from the next session (R-006).
+    func setDictationShortcut(_ shortcut: DictationShortcut) {
+        guard !isShutdown else { return }
+        observationRevision &+= 1
+        let result = dependencies.saveDictationShortcut(shortcut)
+        if case .success = result {
+            // The window controller released the capture gate before this call and the captured
+            // keys are still physically held, so the build that follows sees a satisfied begin.
+            suppressNextMonitorBegin = true
+            if let entry = ShortcutReservedClassifier.reservation(for: shortcut) {
+                EchoLogger.log("dictation_shortcut_reserved shortcut=\(shortcut.displayName) name=\(entry.name)")
+            }
+        }
+        send(.dictationShortcutChanged(result))
+        reconcileController()
+    }
+
+    func resetDictationShortcut() {
+        guard !isShutdown else { return }
+        observationRevision &+= 1
+        send(.dictationShortcutChanged(dependencies.saveDictationShortcut(nil)))
         reconcileController()
     }
 
@@ -214,8 +249,16 @@ final class MainPageRuntime {
         dependencies.openPrivacySettings()
     }
 
+    /// R-004/SD-008: while the setup card records, its local monitor consumes the keystrokes but
+    /// the installed monitor's tap still sees them. No session may start from a captured binding;
+    /// the controller releases this on every capture exit path (complete, cancel, reset, close).
+    /// The window controller is app-retained and closes before deinit, so the latch is unreachable.
+    func setCaptureActive(_ active: Bool) {
+        isCaptureActive = active
+    }
+
     func hotkeyDown() {
-        guard !isShutdown, let controller, !isReplacingController else { return }
+        guard !isShutdown, !isCaptureActive, let controller, !isReplacingController else { return }
         send(.hotkeyDownObserved)
         // Do not queue a down behind a suspended transcription: it would replay after completion.
         guard !sessionInFlight, !state.dictation.isBusy else {
@@ -241,7 +284,10 @@ final class MainPageRuntime {
     }
 
     func hotkeyUp() {
-        guard !isShutdown, let controller, !isReplacingController else { return }
+        // A session that began before capture may still end: suppressing its release would strand
+        // `sessionInFlight` and defer every later rebuild.
+        guard !isShutdown, let controller, !isReplacingController,
+              !isCaptureActive || sessionInFlight else { return }
         send(.hotkeyUpObserved)
         guard sessionInFlight, !releaseInFlight else { return }
         releaseInFlight = true
@@ -309,7 +355,11 @@ final class MainPageRuntime {
             self.controller = controller
             self.controllerConfig = config
             self.send(.dictationControllerChanged(generation))
-            let monitor = self.dependencies.makeMonitor(config.dictationShortcut.effective, { [weak self] in self?.hotkeyDown() }, { [weak self] in self?.hotkeyUp() })
+            let monitor = self.dependencies.makeMonitor(
+                self.state.activeDictationShortcut,
+                self.takeSuppressNextMonitorBegin(),
+                { [weak self] in self?.hotkeyDown() },
+                { [weak self] in self?.hotkeyUp() })
             if monitor.start() {
                 self.monitor = monitor
                 self.send(.monitoringUpdated(isMonitoring: true, backendDescription: monitor.backendDescription))
@@ -322,6 +372,14 @@ final class MainPageRuntime {
                 await controller.shutdown()
             }
         }
+    }
+
+    /// One-shot: the first build after a capture save is suppressed, whichever reconcile attempt
+    /// gets there (a deferred rebuild included); every later build is ordinary.
+    private func takeSuppressNextMonitorBegin() -> Bool {
+        let suppress = suppressNextMonitorBegin
+        suppressNextMonitorBegin = false
+        return suppress
     }
 
     private func apply(_ effects: [AppEffect]) {
@@ -510,10 +568,14 @@ extension MainPageDependencies {
             },
             permissions: livePermissions,
             requestPermission: liveRequestPermission,
-            makeMonitor: { shortcut, down, up in
+            makeMonitor: { shortcut, suppressInitialBegin, down, up in
                 GlobalShortcutMonitor(shortcut: shortcut,
+                    suppressInitialBegin: suppressInitialBegin,
                     onKeyDown: { MainActor.assumeIsolated { down() } },
                     onKeyUp: { MainActor.assumeIsolated { up() } })
+            },
+            saveDictationShortcut: { shortcut in
+                AppConfig.save(dictationShortcut: shortcut, to: configURL)
             },
             makeController: { config, generation, update in
                 // The same store instance backs the controller's required save seam.
@@ -600,14 +662,15 @@ extension MainPageDependencies {
 
     private static func liveDiagnostics() -> String {
         let snapshot = livePermissions()
+        let binding = AppConfig.loadForDisplay()?.dictationShortcut.effective ?? .rightOption
         var lines = [AppConfig.load() != nil ? "PASS config found" : "FAIL config missing",
             "INFO microphone status=\(snapshot.microphone.displayText)",
             "INFO accessibility trusted=\(snapshot.accessibility)", "INFO post-event access=\(snapshot.postEvents)",
             "INFO listen-event access=\(snapshot.listenEvents)"]
-        let monitor = GlobalShortcutMonitor(shortcut: .rightOption, onKeyDown: {}, onKeyUp: {})
+        let monitor = GlobalShortcutMonitor(shortcut: binding, onKeyDown: {}, onKeyUp: {})
         _ = monitor.start()
-        lines.append(monitor.hasEventDrivenBackend ? "PASS hotkey monitor start (event-driven backend active)" : "WARN hotkey monitor start (poll fallback only; release may lag)")
-        lines.append("INFO hotkey backend=\(monitor.backendDescription)")
+        lines.append(HotkeyDiagnostics.text(binding: binding, backend: monitor.backendDescription,
+                                            hasEventDrivenBackend: monitor.hasEventDrivenBackend))
         monitor.stop()
         let recorder = AudioRecorder()
         let started = recorder.start()
@@ -619,7 +682,6 @@ extension MainPageDependencies {
             try? FileManager.default.removeItem(at: url)
         } else { lines.append("FAIL audio capture probe start") }
         lines.append("INFO log file=\(EchoLogger.logFileURL.path)")
-        lines.append("TIP hold right option for 1s and click Refresh Status")
         let text = lines.joined(separator: "\n")
         EchoLogger.log("diagnostics_run \(lines.joined(separator: " | "))")
         return text

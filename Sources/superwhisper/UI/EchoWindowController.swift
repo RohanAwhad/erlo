@@ -1,4 +1,5 @@
 import AppKit
+import CoreGraphics
 
 @MainActor
 final class EchoWindowController: NSWindowController, NSWindowDelegate, NSTextFieldDelegate {
@@ -19,6 +20,22 @@ final class EchoWindowController: NSWindowController, NSWindowDelegate, NSTextFi
     var onMainTabChanged: ((MainTab) -> Void)?
     var onHistoryCopy: ((TranscriptionHistoryEntry) -> Void)?
     var onHistoryClear: (() -> Void)?
+    var onShortcutCaptured: ((DictationShortcut) -> Void)?
+    var onShortcutReset: (() -> Void)?
+    /// R-004/SD-008: the runtime must ignore the installed monitor while this card records.
+    var onShortcutCaptureActiveChanged: ((Bool) -> Void)?
+
+    /// Injected capture seams (SD-008): tests push synthetic inputs and never install a local
+    /// key monitor. `heldModifierState` seeds the draft so a pre-held modifier reads as held
+    /// (M1-005) instead of as a fresh press.
+    var makeCaptureSource: () -> any ShortcutCaptureSource = { LocalKeyCaptureSource() }
+    var heldModifierState: () -> (keys: [DictationModifierKey], flags: Set<DictationShortcutModifier>) = {
+        EchoWindowController.liveHeldModifierState()
+    }
+
+    private enum ShortcutCaptureFailure: String {
+        case sourceUnavailable = "Couldn't start shortcut capture. Close apps that capture keystrokes, then try again."
+    }
 
     private let providerControl = NSSegmentedControl()
     private let apiKeyField = NSSecureTextField()
@@ -36,6 +53,9 @@ final class EchoWindowController: NSWindowController, NSWindowDelegate, NSTextFi
     private let inputStatus = NSTextField(labelWithString: "Needs action")
     private let inputDetail = NSTextField(wrappingLabelWithString: "")
     private let hotkeyDetail = NSTextField(wrappingLabelWithString: "")
+    private let shortcutValue = NSTextField(labelWithString: "right Option")
+    private let shortcutDetail = NSTextField(wrappingLabelWithString: "")
+    private let subtitleLabel = NSTextField(wrappingLabelWithString: "Hold right Option to dictate. Release to transcribe and insert.")
     private let loginStatus = NSTextField(labelWithString: "Checking…")
     private let loginDetail = NSTextField(wrappingLabelWithString: "")
     private let readyHint = NSTextField(wrappingLabelWithString: "Complete the setup checks above, then hold right Option to dictate.")
@@ -45,6 +65,15 @@ final class EchoWindowController: NSWindowController, NSWindowDelegate, NSTextFi
     private let setupScroll = NSScrollView()
     private let historyPage = HistoryPageView()
     private var isRendering = false
+    private var lastRenderedState: AppState?
+    // `nonisolated(unsafe)` only so deinit can release (tear down) the source; every mutation
+    // still happens on the main actor in the capture methods and `windowWillClose`.
+    nonisolated(unsafe) private var captureSource: (any ShortcutCaptureSource)?
+    private var captureDraft = ShortcutCaptureDraft()
+    private var isRecordingShortcut = false
+    private var isShortcutCaptureActive = false
+    private var captureNotice: String?
+    private var captureFailure: ShortcutCaptureFailure?
 
     private lazy var tabSelector: NSSegmentedControl = {
         let control = NSSegmentedControl(labels: ["Setup", "History"], trackingMode: .selectOne,
@@ -56,6 +85,8 @@ final class EchoWindowController: NSWindowController, NSWindowDelegate, NSTextFi
     }()
 
     private lazy var saveButton = button("Save API Key", "save-settings", #selector(savePressed))
+    private lazy var shortcutRecordButton = button("Record shortcut", "shortcut-record", #selector(shortcutRecordPressed))
+    private lazy var shortcutResetButton = button("Reset to default", "shortcut-reset", #selector(shortcutResetPressed))
     private lazy var testButton = button("Test", "test-connection", #selector(testPressed))
     private lazy var microphoneButton = button("Grant", "request-microphone", #selector(microphonePressed))
     private lazy var accessibilityButton = button("Grant", "request-accessibility", #selector(accessibilityPressed))
@@ -126,6 +157,8 @@ final class EchoWindowController: NSWindowController, NSWindowDelegate, NSTextFi
     func render(_ state: AppState) {
         isRendering = true
         defer { isRendering = false }
+        lastRenderedState = state
+        let shortcutLabel = state.activeDictationShortcut.displayName
         let showingSetup = state.selectedMainTab == .setup
         tabSelector.selectedSegment = showingSetup ? 0 : 1
         setupScroll.isHidden = !showingSetup
@@ -181,8 +214,11 @@ final class EchoWindowController: NSWindowController, NSWindowDelegate, NSTextFi
         bannerLabel.stringValue = readiness.guidance
         bannerLabel.superview?.layer?.backgroundColor = (readiness.isSetupComplete
             ? NSColor.systemGreen.withAlphaComponent(0.13) : NSColor.systemOrange.withAlphaComponent(0.16)).cgColor
+        subtitleLabel.stringValue = "Hold \(shortcutLabel) to dictate. Release to transcribe and insert."
+        identify(subtitleLabel, "setup-subtitle", "\(shortcutLabel) dictation guidance")
         readyHint.stringValue = readiness.isSetupComplete ? readiness.guidance
-            : "Complete the setup checks above, then hold right Option to dictate. Release to transcribe and insert."
+            : "Complete the setup checks above, then hold \(shortcutLabel) to dictate. Release to transcribe and insert."
+        identify(readyHint, "ready-hint", "\(shortcutLabel) dictation instruction")
         microphoneStatus.stringValue = state.microphonePermission.isGranted ? "Granted" : state.microphonePermission.displayText.capitalized
         microphoneStatus.textColor = state.microphonePermission.isGranted ? .systemGreen : .secondaryLabelColor
         microphoneButton.isHidden = state.microphonePermission.isGranted
@@ -212,10 +248,11 @@ final class EchoWindowController: NSWindowController, NSWindowDelegate, NSTextFi
         if readiness.isChecking {
             hotkeyDetail.stringValue = "Checking hotkey availability…"
         } else if readiness.blockers.contains(.hotkey) {
-            hotkeyDetail.stringValue = "Hotkey unavailable — save valid settings, grant Microphone, then refresh. Check Input Monitoring and reopen Echo if needed."
+            hotkeyDetail.stringValue = "Hotkey unavailable for \(shortcutLabel) — save valid settings, grant Microphone, then refresh. Check Input Monitoring and reopen Echo if needed."
         } else {
-            hotkeyDetail.stringValue = "Hotkey active · backend: \(state.hotkeyBackendDescription). Setup checks and runtime fallback availability are separate."
+            hotkeyDetail.stringValue = "Hotkey active · backend: \(state.hotkeyBackendDescription) · binding: \(shortcutLabel). Setup checks and runtime fallback availability are separate."
         }
+        renderShortcut(state)
         renderLogin(state.login)
         advancedButton.state = state.advancedIsExpanded ? .on : .off
         advancedContent.isHidden = !state.advancedIsExpanded
@@ -297,6 +334,140 @@ final class EchoWindowController: NSWindowController, NSWindowDelegate, NSTextFi
         onSelectProvider?(TranscriptionProvider.allCases[index])
     }
 
+    @objc private func shortcutRecordPressed() {
+        isRecordingShortcut ? cancelShortcutCapture() : beginShortcutCapture()
+    }
+
+    @objc private func shortcutResetPressed() {
+        cancelShortcutCapture()
+        captureFailure = nil
+        onShortcutReset?()
+        refreshShortcutDisplay()
+    }
+
+    private func beginShortcutCapture() {
+        guard !isRecordingShortcut else { return }
+        let source = makeCaptureSource()
+        guard source.start(onEvent: { [weak self] input in self?.receiveShortcutCapture(input) }) else {
+            // SR4-N07: a failed start stays out of the recording state and reports a typed detail.
+            source.stop()
+            setShortcutCaptureActive(false)
+            captureFailure = .sourceUnavailable
+            refreshShortcutDisplay()
+            return
+        }
+        // M1-005: seed from currently held modifiers so their release is not misread as a press.
+        let seed = heldModifierState()
+        captureSource = source
+        captureDraft = ShortcutCaptureDraft(heldModifierKeys: seed.keys,
+                                            activeModifiers: seed.flags,
+                                            downModifierKeys: Set(seed.keys))
+        captureFailure = nil
+        captureNotice = nil
+        isRecordingShortcut = true
+        setShortcutCaptureActive(true)
+        refreshShortcutDisplay()
+    }
+
+    private func receiveShortcutCapture(_ input: ShortcutCaptureInput) {
+        guard isRecordingShortcut else { return }
+        switch ShortcutCaptureReducer.apply(input, to: &captureDraft) {
+        case .pending:
+            captureNotice = nil
+            refreshShortcutDisplay()
+        case let .captured(shortcut):
+            cancelShortcutCapture()
+            onShortcutCaptured?(shortcut)
+        case .cancelled:
+            cancelShortcutCapture()
+        case .ignored:
+            if input.keyCode == 57 {
+                captureNotice = "Caps Lock can't be bound. Press another combination."
+            }
+            refreshShortcutDisplay()
+        }
+    }
+
+    private func cancelShortcutCapture() {
+        captureSource?.stop()
+        captureSource = nil
+        captureDraft = ShortcutCaptureDraft()
+        captureNotice = nil
+        isRecordingShortcut = false
+        setShortcutCaptureActive(false)
+        refreshShortcutDisplay()
+    }
+
+    // Single funnel for the capture gate; every exit path releases it. The delegate wires the
+    // callback to `MainPageRuntime.setCaptureActive`.
+    private func setShortcutCaptureActive(_ active: Bool) {
+        guard isShortcutCaptureActive != active else { return }
+        isShortcutCaptureActive = active
+        onShortcutCaptureActiveChanged?(active)
+    }
+
+    private func refreshShortcutDisplay() {
+        guard let lastRenderedState else { return }
+        renderShortcut(lastRenderedState)
+        window?.contentView?.layoutSubtreeIfNeeded()
+    }
+
+    private func renderShortcut(_ state: AppState) {
+        shortcutValue.stringValue = state.activeDictationShortcut.displayName
+        shortcutRecordButton.title = isRecordingShortcut ? "Cancel" : "Record shortcut"
+        shortcutRecordButton.setAccessibilityLabel(isRecordingShortcut ? "Cancel shortcut recording" : "Record shortcut")
+        let detail = shortcutDetailText(state)
+        shortcutDetail.stringValue = detail
+        shortcutDetail.isHidden = detail.isEmpty
+    }
+
+    private func shortcutDetailText(_ state: AppState) -> String {
+        if isRecordingShortcut {
+            var lines = ["Press the combination you want to hold. Escape cancels."]
+            let held = captureDraft.heldModifierKeys.map(\.displayName).joined(separator: " + ")
+            if !held.isEmpty { lines.append("Held: \(held)") }
+            if let captureNotice { lines.append(captureNotice) }
+            return lines.joined(separator: "\n")
+        }
+        if let captureFailure { return captureFailure.rawValue }
+        if let failure = state.dictationShortcutFailure {
+            switch failure {
+            case .invalidExistingConfig:
+                return "Couldn't save the shortcut — the existing configuration is unreadable. It was not replaced. Move it aside to recover (docs/SETUP.md §12.1)."
+            case .invalidProviderSettings:
+                return "Couldn't save the shortcut — the provider settings are invalid."
+            case .writeFailed:
+                return "Couldn't save the shortcut. Check configuration file access, then retry."
+            }
+        }
+        if case .unreadable = state.savedDictationShortcut {
+            return "Saved shortcut couldn't be read; using right Option until you record a new one."
+        }
+        return ShortcutReservedClassifier.warningText(for: state.activeDictationShortcut) ?? ""
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        cancelShortcutCapture()
+    }
+
+    deinit {
+        // Releasing the source runs its own deinit teardown (LocalKeyCaptureSource removes its
+        // local monitor); `stop()` is main-actor-isolated and cannot be called from deinit. The
+        // capture gate is released on window close, and the delegate retains this controller for
+        // the app lifetime.
+        captureSource = nil
+    }
+
+    private static func liveHeldModifierState() -> (keys: [DictationModifierKey], flags: Set<DictationShortcutModifier>) {
+        let flags = DictationShortcutModifier.modifiers(in: NSEvent.modifierFlags)
+        let keys = DictationModifierKey.allCases.filter { key in
+            let code = CGKeyCode(key.keyCode)
+            return CGEventSource.keyState(.hidSystemState, key: code)
+                || CGEventSource.keyState(.combinedSessionState, key: code)
+        }
+        return (DictationModifierKey.normalizedKeys(keys), flags)
+    }
+
     private func setupUI() {
         guard let content = window?.contentView else { return }
         content.identifier = NSUserInterfaceItemIdentifier("setup-page")
@@ -334,11 +505,13 @@ final class EchoWindowController: NSWindowController, NSWindowDelegate, NSTextFi
         title.font = .systemFont(ofSize: 32, weight: .bold)
         title.alignment = .center
         identify(title, "setup-title", "Echo")
-        let subtitle = label("Hold right Option to dictate. Release to transcribe and insert.", secondary: true)
-        subtitle.alignment = .center
-        identify(subtitle, "setup-subtitle", "Right Option dictation guidance")
+        subtitleLabel.textColor = .secondaryLabelColor
+        subtitleLabel.maximumNumberOfLines = 0
+        subtitleLabel.lineBreakMode = .byWordWrapping
+        subtitleLabel.alignment = .center
+        identify(subtitleLabel, "setup-subtitle", "right Option dictation guidance")
         for field in [bannerLabel, connectionDetail, saveDetail, microphoneDetail, accessibilityDetail,
-                      inputDetail, hotkeyDetail, loginDetail, diagnosticsLabel] {
+                      inputDetail, hotkeyDetail, loginDetail, diagnosticsLabel, shortcutDetail] {
             field.preferredMaxLayoutWidth = 528
             field.maximumNumberOfLines = 0
             field.lineBreakMode = .byWordWrapping
@@ -388,12 +561,20 @@ final class EchoWindowController: NSWindowController, NSWindowDelegate, NSTextFi
         identify(inputStatus, "input-monitoring-status", "Input Monitoring permission")
         identify(inputDetail, "input-monitoring-detail", "Input Monitoring guidance")
         identify(hotkeyDetail, "hotkey-status", "Hotkey availability")
+        identify(shortcutValue, "shortcut-value", "Current dictation shortcut")
+        identify(shortcutDetail, "shortcut-detail", "Dictation shortcut details")
+        shortcutDetail.textColor = .systemOrange
+        let shortcut = card("Dictation shortcut", "shortcut-card", [
+            horizontal([label("Hold to dictate", secondary: true), spacer(), shortcutValue]),
+            horizontal([shortcutRecordButton, spacer(), shortcutResetButton]),
+            shortcutDetail,
+        ])
         identify(loginStatus, "login-status", "Observed login status")
         identify(loginDetail, "login-detail", "Login preference and system status")
         let login = card("Launch at login", "login-card", [
             horizontal([loginSwitch, spacer(), loginStatus, retryLoginButton]), loginDetail,
         ])
-        identify(readyHint, "ready-hint", "Right Option dictation instruction")
+        identify(readyHint, "ready-hint", "right Option dictation instruction")
         readyHint.alignment = .center
         readyHint.isSelectable = false
         readyHint.target = nil
@@ -403,8 +584,9 @@ final class EchoWindowController: NSWindowController, NSWindowDelegate, NSTextFi
         identify(diagnosticsLabel, "diagnostics-detail", "Diagnostics and backend information")
         advancedContent.isHidden = true
         saveDetail.isHidden = true
+        shortcutDetail.isHidden = true
         let column = vertical([
-            title, subtitle, banner, engine, microphone, keyboard, login,
+            title, subtitleLabel, banner, engine, microphone, keyboard, shortcut, login,
             readyHint, runtimeLabel, advancedButton, advancedContent,
         ], spacing: 18)
         identify(column, "setup-column", "Grouped setup")

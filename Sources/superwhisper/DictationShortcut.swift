@@ -267,10 +267,25 @@ struct ShortcutPressTracker: Equatable, Sendable {
     private static let noEventReleaseMultiplier = 6
 
     private(set) var isPressed = false
+    /// Armed for a monitor built at a capture completion: the captured keys may still be held, so
+    /// the first satisfied begin is the leftover of that gesture and never a press.
+    private(set) var suppressInitialBegin: Bool
     private var pollReleaseStreak = 0
     private var sawEventReleaseCandidate = false
 
+    init(suppressInitialBegin: Bool = false) {
+        self.suppressInitialBegin = suppressInitialBegin
+    }
+
     mutating func ingest(beginSatisfied: Bool, endSatisfied: Bool, source: SignalSource) -> Transition {
+        if suppressInitialBegin {
+            // Pure gate: nothing is admitted until the bound keys are observed released. That
+            // sample only disarms the suppression — no `.up`, because no press was ever admitted.
+            guard !beginSatisfied, endSatisfied else { return .none }
+            suppressInitialBegin = false
+            return .none
+        }
+
         if beginSatisfied {
             resetReleaseStreak()
             guard !isPressed else { return .none }

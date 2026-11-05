@@ -412,4 +412,49 @@ final class ShortcutPressTrackerTests: OfflineTestCase {
         XCTAssertEqual(transitions.last, .up, "only releasing the bound key ends the recording")
         XCTAssertFalse(tracker.isPressed)
     }
+
+    func testSuppressionIgnoresAHeldBeginAcrossTheMonitorBuild() {
+        // M2R2-001: a capture completion rebuilds the monitor while the captured chord is held.
+        var tracker = ShortcutPressTracker(suppressInitialBegin: true)
+        XCTAssertEqual(tracker.ingest(beginSatisfied: true, endSatisfied: false, source: .poll), .none,
+                       "the fresh monitor's first poll sees the held chord and admits no press")
+        XCTAssertEqual(tracker.ingest(beginSatisfied: true, endSatisfied: false, source: .event), .none,
+                       "an autorepeat while still held stays suppressed")
+        XCTAssertTrue(tracker.suppressInitialBegin)
+        XCTAssertFalse(tracker.isPressed, "a satisfied begin during suppression is never a press")
+
+        // The release only disarms: no press was admitted, so no release is owed.
+        XCTAssertEqual(tracker.ingest(beginSatisfied: false, endSatisfied: true, source: .event), .none)
+        XCTAssertFalse(tracker.suppressInitialBegin, "an observed release clears suppression")
+        XCTAssertFalse(tracker.isPressed)
+
+        // The next real hold dictates normally, end to end.
+        XCTAssertEqual(tracker.ingest(beginSatisfied: true, endSatisfied: false, source: .event), .down)
+        XCTAssertTrue(tracker.isPressed)
+        XCTAssertEqual(tracker.ingest(beginSatisfied: false, endSatisfied: true, source: .event), .none)
+        XCTAssertEqual(tracker.ingest(beginSatisfied: false, endSatisfied: true, source: .poll), .none)
+        XCTAssertEqual(tracker.ingest(beginSatisfied: false, endSatisfied: true, source: .poll), .none)
+        XCTAssertEqual(tracker.ingest(beginSatisfied: false, endSatisfied: true, source: .poll), .up)
+        XCTAssertFalse(tracker.isPressed)
+    }
+
+    func testSuppressionSurvivesSamplesThatAreNeitherBeginNorRelease() {
+        var tracker = ShortcutPressTracker(suppressInitialBegin: true)
+        // An unrelated flag change while the captured chord is held neither disarms nor presses.
+        XCTAssertEqual(tracker.ingest(beginSatisfied: false, endSatisfied: false, source: .poll), .none)
+        XCTAssertTrue(tracker.suppressInitialBegin, "only an observed release disarms suppression")
+        XCTAssertFalse(tracker.isPressed)
+        XCTAssertEqual(tracker.ingest(beginSatisfied: true, endSatisfied: false, source: .poll), .none)
+        XCTAssertFalse(tracker.isPressed)
+    }
+
+    func testSuppressionDisarmsOnTheFirstIdleSampleAfterADeferredBuild() {
+        // A rebuild deferred past the release (live session) builds when nothing is held: the
+        // first sample disarms and the next real press works normally.
+        var tracker = ShortcutPressTracker(suppressInitialBegin: true)
+        XCTAssertEqual(tracker.ingest(beginSatisfied: false, endSatisfied: true, source: .poll), .none)
+        XCTAssertFalse(tracker.suppressInitialBegin)
+        XCTAssertEqual(tracker.ingest(beginSatisfied: true, endSatisfied: false, source: .poll), .down)
+        XCTAssertTrue(tracker.isPressed)
+    }
 }
