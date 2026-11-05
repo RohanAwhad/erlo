@@ -956,8 +956,8 @@ private final class ReviewNativeFixture {
                 }
                 return PermissionGuidance.statusMessage(for: PermissionGuidance.paneToOpen(accessibilityTrusted: storage.permissions.accessibility, postEventAccess: storage.permissions.postEvents, listenEventAccess: storage.permissions.listenEvents))
             },
-            makeMonitor: { down, up in
-                let monitor = MainPageMonitorFixture(down: down, up: up)
+            makeMonitor: { shortcut, down, up in
+                let monitor = MainPageMonitorFixture(shortcut: shortcut, down: down, up: up)
                 storage.monitors.append(monitor)
                 return monitor
             },
@@ -1388,8 +1388,8 @@ private final class HistoryIntegrationFixture {
             saveConnectionReceipt: { _, _ in },
             permissions: { [self] in permissions },
             requestPermission: { _ in nil },
-            makeMonitor: { [self] down, up in
-                let monitor = MainPageMonitorFixture(down: down, up: up)
+            makeMonitor: { [self] shortcut, down, up in
+                let monitor = MainPageMonitorFixture(shortcut: shortcut, down: down, up: up)
                 monitors.append(monitor)
                 return monitor
             },

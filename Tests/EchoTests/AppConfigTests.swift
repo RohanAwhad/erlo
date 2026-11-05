@@ -187,4 +187,185 @@ final class AppConfigTests: XCTestCase {
         XCTAssertTrue(AppConfig(provider: .gemini, apiKey: "", geminiProject: "p").isReady)
         XCTAssertFalse(AppConfig(provider: .gemini, apiKey: "", geminiProject: "").isReady)
     }
+
+    // MARK: - T-004 dictation shortcut persistence
+
+    private func configObject() -> [String: Any]? {
+        guard let data = try? Data(contentsOf: configURL),
+              let object = try? JSONSerialization.jsonObject(with: data) else { return nil }
+        return object as? [String: Any]
+    }
+
+    private func canonicalJSON(_ object: Any) -> String {
+        let data = try! JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
+        return String(decoding: data, as: UTF8.self)
+    }
+
+    func testAbsentShortcutFieldDefaultsToRightOptionWithoutWriting() throws {
+        let json = #"{"transcription_provider":"openai","openai_api_key":"abc","launch_at_login":true}"#
+        try json.write(to: configURL, atomically: true, encoding: .utf8)
+        let before = try Data(contentsOf: configURL)
+
+        let display = try XCTUnwrap(AppConfig.loadForDisplay(from: configURL))
+        XCTAssertEqual(display.dictationShortcut, .default)
+        XCTAssertEqual(display.dictationShortcut.effective, .rightOption)
+        XCTAssertEqual(AppConfig.load(from: configURL)?.dictationShortcut, .default)
+        XCTAssertEqual(try Data(contentsOf: configURL), before, "the load path must not write or migrate")
+
+        let missingURL = tempDir.appendingPathComponent("missing.json")
+        XCTAssertNil(AppConfig.loadForDisplay(from: missingURL))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: missingURL.path))
+    }
+
+    func testShortcutRoundTripsModifierOnlyAndKeyCombination() throws {
+        try #"{"openai_api_key":"abc"}"#.write(to: configURL, atomically: true, encoding: .utf8)
+
+        let rightOption = DictationShortcut.rightOption
+        XCTAssertEqual(try AppConfig.save(dictationShortcut: rightOption, to: configURL).get().dictationShortcut,
+                       .configured(rightOption))
+        XCTAssertEqual(AppConfig.loadForDisplay(from: configURL)?.dictationShortcut, .configured(rightOption))
+        let rawModifierOnly = try XCTUnwrap(configObject()?["dictation_shortcut"] as? [String: Any])
+        XCTAssertEqual(rawModifierOnly["kind"] as? String, "modifier_keys")
+        XCTAssertEqual(rawModifierOnly["modifier_keys"] as? [String], ["option_right"])
+
+        let functionOnly = try XCTUnwrap(DictationShortcut.modifierKeys([.function]))
+        _ = try AppConfig.save(dictationShortcut: functionOnly, to: configURL).get()
+        XCTAssertEqual(AppConfig.loadForDisplay(from: configURL)?.dictationShortcut, .configured(functionOnly))
+
+        let combination = try XCTUnwrap(DictationShortcut.key(
+            modifiers: [.shift, .command], keyCode: 2, keyLabel: "D"))
+        _ = try AppConfig.save(dictationShortcut: combination, to: configURL).get()
+        XCTAssertEqual(AppConfig.loadForDisplay(from: configURL)?.dictationShortcut, .configured(combination))
+        let rawCombination = try XCTUnwrap(configObject()?["dictation_shortcut"] as? [String: Any])
+        XCTAssertEqual(rawCombination["kind"] as? String, "key_combination")
+        XCTAssertEqual(rawCombination["key_code"] as? Int, 2)
+        XCTAssertEqual(rawCombination["key_label"] as? String, "D")
+        XCTAssertEqual(rawCombination["modifiers"] as? [String], ["shift", "command"])
+
+        let functionCombination = try XCTUnwrap(DictationShortcut.key(
+            modifiers: [.function], keyCode: 2, keyLabel: "D"))
+        _ = try AppConfig.save(dictationShortcut: functionCombination, to: configURL).get()
+        XCTAssertEqual(AppConfig.loadForDisplay(from: configURL)?.dictationShortcut,
+                       .configured(functionCombination))
+    }
+
+    func testShortcutSavePreservesAllSiblingFields() throws {
+        let original = """
+        {
+          "transcription_provider": "gemini",
+          "openai_api_key": "old-key",
+          "openai_transcription_model": "custom-model",
+          "openai_transcription_endpoint": "https://custom.example/v1/audio",
+          "gemini_project": "my-project",
+          "gemini_location": "us-central1",
+          "gemini_model": "gemini-3.8-flash",
+          "launch_at_login": true
+        }
+        """
+        try original.write(to: configURL, atomically: true, encoding: .utf8)
+        let shortcut = try XCTUnwrap(DictationShortcut.key(
+            modifiers: [.control, .option], keyCode: 2, keyLabel: "D"))
+        _ = try AppConfig.save(dictationShortcut: shortcut, to: configURL).get()
+
+        let loaded = try XCTUnwrap(AppConfig.loadForDisplay(from: configURL))
+        XCTAssertEqual(loaded.provider, .gemini)
+        XCTAssertEqual(loaded.apiKey, "old-key")
+        XCTAssertEqual(loaded.model, "custom-model")
+        XCTAssertEqual(loaded.endpoint.absoluteString, "https://custom.example/v1/audio")
+        XCTAssertEqual(loaded.geminiProject, "my-project")
+        XCTAssertEqual(loaded.geminiLocation, "us-central1")
+        XCTAssertEqual(loaded.geminiModel, "gemini-3.8-flash")
+        XCTAssertEqual(loaded.dictationShortcut, .configured(shortcut))
+        XCTAssertEqual(try AppConfig.loadLoginPreference(from: configURL).get(), true)
+    }
+
+    func testUnusableShortcutFieldIsReportedAndLeftUntouched() throws {
+        let variants = [
+            #"{"kind":"modifier_keys","modifier_keys":["command"]}"#,
+            #"{"kind":"key_combination","modifiers":["option_right"],"key_code":2}"#,
+        ]
+        for variant in variants {
+            let json = "{\"openai_api_key\":\"old-key\",\"dictation_shortcut\":\(variant)}"
+            try json.write(to: configURL, atomically: true, encoding: .utf8)
+            let before = try XCTUnwrap(configObject()?["dictation_shortcut"] as? [String: Any])
+
+            let loaded = try XCTUnwrap(AppConfig.loadForDisplay(from: configURL))
+            XCTAssertEqual(loaded.dictationShortcut, .unreadable, variant)
+            XCTAssertEqual(loaded.dictationShortcut.effective, .rightOption, variant)
+
+            XCTAssertTrue(AppConfig.save(apiKey: "new-key", to: configURL), variant)
+            let reloaded = try XCTUnwrap(AppConfig.loadForDisplay(from: configURL))
+            XCTAssertEqual(reloaded.apiKey, "new-key", variant)
+            XCTAssertEqual(reloaded.dictationShortcut, .unreadable,
+                           "a sibling save must not silently repair the unusable value: \(variant)")
+            XCTAssertEqual(reloaded.dictationShortcut.effective, .rightOption, variant)
+
+            let after = try XCTUnwrap(configObject()?["dictation_shortcut"] as? [String: Any])
+            XCTAssertEqual(canonicalJSON(after), canonicalJSON(before),
+                           "recognised raw fields are preserved across the read-modify-write: \(variant)")
+            let fileText = String(decoding: try Data(contentsOf: configURL), as: UTF8.self)
+            XCTAssertFalse(fileText.contains("isValid"), "the runtime verdict must never be written")
+        }
+
+        // Non-object value: the lenient decode yields an all-nil model rather than failing the
+        // whole file, so a sibling save still lands and rewrites it as `{}` without repairing it.
+        try #"{"openai_api_key":"old-key","dictation_shortcut":"right_option"}"#
+            .write(to: configURL, atomically: true, encoding: .utf8)
+        let nonObjectLoaded = try XCTUnwrap(AppConfig.loadForDisplay(from: configURL),
+                                            "a non-object value must not make the config undecodable")
+        XCTAssertEqual(nonObjectLoaded.dictationShortcut, .unreadable)
+        XCTAssertEqual(nonObjectLoaded.dictationShortcut.effective, .rightOption)
+        let nonObjectEffective = nonObjectLoaded.dictationShortcut.effective
+
+        XCTAssertTrue(AppConfig.save(apiKey: "new-key", to: configURL),
+                      "a sibling save must still succeed past a non-object value")
+        let nonObjectReloaded = try XCTUnwrap(AppConfig.loadForDisplay(from: configURL))
+        XCTAssertEqual(nonObjectReloaded.apiKey, "new-key")
+        XCTAssertEqual(nonObjectReloaded.dictationShortcut, .unreadable,
+                       "normalising the raw value to {} must not repair the unusable field")
+        XCTAssertEqual(nonObjectReloaded.dictationShortcut.effective, nonObjectEffective,
+                       "the effective binding must be unchanged by the sibling save")
+        let rewritten = try XCTUnwrap(configObject()?["dictation_shortcut"] as? [String: Any])
+        XCTAssertTrue(rewritten.isEmpty, "the non-object value is rewritten as {} on the next save")
+    }
+
+    func testShortcutResetOmitsField() throws {
+        try #"{"openai_api_key":"abc"}"#.write(to: configURL, atomically: true, encoding: .utf8)
+        let shortcut = try XCTUnwrap(DictationShortcut.key(
+            modifiers: [.command], keyCode: 49, keyLabel: "Space"))
+        _ = try AppConfig.save(dictationShortcut: shortcut, to: configURL).get()
+        XCTAssertNotNil(configObject()?["dictation_shortcut"])
+
+        let reset = try AppConfig.save(dictationShortcut: nil, to: configURL).get()
+        XCTAssertEqual(reset.dictationShortcut, .default)
+        XCTAssertNil(configObject()?["dictation_shortcut"],
+                     "reset removes the key instead of persisting right Option")
+        XCTAssertEqual(AppConfig.loadForDisplay(from: configURL)?.dictationShortcut, .default)
+        XCTAssertEqual(AppConfig.loadForDisplay(from: configURL)?.dictationShortcut.effective, .rightOption)
+    }
+
+    func testConcurrentShortcutAndApiKeyWritersPreserveBoth() async throws {
+        try #"{"transcription_provider":"openai","openai_api_key":"seed"}"#
+            .write(to: configURL, atomically: true, encoding: .utf8)
+        let url = configURL!
+        let shortcut = try XCTUnwrap(DictationShortcut.key(
+            modifiers: [.command, .shift], keyCode: 2, keyLabel: "D"))
+        async let shortcutSaved = Task.detached {
+            AppConfig.save(dictationShortcut: shortcut, to: url)
+        }.value
+        async let keySaved = Task.detached {
+            AppConfig.save(apiKey: "concurrent-key", to: url)
+        }.value
+        let shortcutResult = await shortcutSaved
+        let keyResult = await keySaved
+        guard case .success = shortcutResult else {
+            return XCTFail("the shortcut write must succeed")
+        }
+        XCTAssertTrue(keyResult)
+
+        let reloaded = try XCTUnwrap(AppConfig.loadForDisplay(from: configURL))
+        XCTAssertEqual(reloaded.apiKey, "concurrent-key")
+        XCTAssertEqual(reloaded.dictationShortcut, .configured(shortcut),
+                       "the shortcut write must survive the concurrent key write")
+    }
 }

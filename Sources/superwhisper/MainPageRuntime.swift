@@ -36,6 +36,23 @@ enum OutputTestReportBuilder {
     }
 }
 
+/// Pure diagnostics builder (SD-014); production `liveDiagnostics` calls it, offline tests call it
+/// directly. The binding supplier is `AppConfig.loadForDisplay()?.dictationShortcut.effective ?? .rightOption`
+/// read beside `liveDiagnostics`'s existing `AppConfig.load()`, so the TIP cannot silently fall back
+/// to the default.
+enum HotkeyDiagnostics {
+    static func text(binding: DictationShortcut, backend: String, hasEventDrivenBackend: Bool) -> String {
+        let bindingText = binding.displayName
+        var lines: [String] = []
+        lines.append(hasEventDrivenBackend
+            ? "PASS hotkey monitor start (event-driven backend active) · binding: \(bindingText)"
+            : "WARN hotkey monitor start (poll fallback only; release may lag) · binding: \(bindingText)")
+        lines.append("INFO hotkey backend=\(backend) · binding: \(bindingText)")
+        lines.append("TIP hold \(bindingText) for 1s and click Refresh Status")
+        return lines.joined(separator: "\n")
+    }
+}
+
 /// These are the production composition boundaries, also supplied explicitly by offline drivers.
 @MainActor
 struct MainPageDependencies {
@@ -49,7 +66,7 @@ struct MainPageDependencies {
     let saveConnectionReceipt: (AppConfig, ConnectionReceipt) -> Void
     let permissions: () -> MainPagePermissions
     let requestPermission: (MainPagePermissionRequest) async -> String?
-    let makeMonitor: (@escaping @MainActor () -> Void, @escaping @MainActor () -> Void) -> any ModifierMonitoring
+    let makeMonitor: (DictationShortcut, @escaping @MainActor () -> Void, @escaping @MainActor () -> Void) -> any ShortcutMonitoring
     let makeController: (AppConfig, UUID, @escaping @Sendable (DictationUpdate) -> Void) -> DictationController
     let loadLoginPreference: () -> Result<Bool?, LoginFailure>
     let persistLoginPreference: (Bool) -> Result<Void, LoginFailure>
@@ -70,7 +87,7 @@ final class MainPageRuntime {
     private let dependencies: MainPageDependencies
     var onRender: ((AppState) -> Void)?
     var onSpeak: ((String) -> Void)?
-    private var monitor: (any ModifierMonitoring)?
+    private var monitor: (any ShortcutMonitoring)?
     private var controller: DictationController?
     private var controllerConfig: AppConfig?
     private var isReplacingController = false
@@ -292,7 +309,7 @@ final class MainPageRuntime {
             self.controller = controller
             self.controllerConfig = config
             self.send(.dictationControllerChanged(generation))
-            let monitor = self.dependencies.makeMonitor({ [weak self] in self?.hotkeyDown() }, { [weak self] in self?.hotkeyUp() })
+            let monitor = self.dependencies.makeMonitor(config.dictationShortcut.effective, { [weak self] in self?.hotkeyDown() }, { [weak self] in self?.hotkeyUp() })
             if monitor.start() {
                 self.monitor = monitor
                 self.send(.monitoringUpdated(isMonitoring: true, backendDescription: monitor.backendDescription))
@@ -493,8 +510,8 @@ extension MainPageDependencies {
             },
             permissions: livePermissions,
             requestPermission: liveRequestPermission,
-            makeMonitor: { down, up in
-                GlobalModifierMonitor(keyCode: rightOptionKeyCode, modifierFlag: .maskAlternate,
+            makeMonitor: { shortcut, down, up in
+                GlobalShortcutMonitor(shortcut: shortcut,
                     onKeyDown: { MainActor.assumeIsolated { down() } },
                     onKeyUp: { MainActor.assumeIsolated { up() } })
             },
@@ -587,7 +604,7 @@ extension MainPageDependencies {
             "INFO microphone status=\(snapshot.microphone.displayText)",
             "INFO accessibility trusted=\(snapshot.accessibility)", "INFO post-event access=\(snapshot.postEvents)",
             "INFO listen-event access=\(snapshot.listenEvents)"]
-        let monitor = GlobalModifierMonitor(keyCode: rightOptionKeyCode, modifierFlag: .maskAlternate, onKeyDown: {}, onKeyUp: {})
+        let monitor = GlobalShortcutMonitor(shortcut: .rightOption, onKeyDown: {}, onKeyUp: {})
         _ = monitor.start()
         lines.append(monitor.hasEventDrivenBackend ? "PASS hotkey monitor start (event-driven backend active)" : "WARN hotkey monitor start (poll fallback only; release may lag)")
         lines.append("INFO hotkey backend=\(monitor.backendDescription)")

@@ -724,8 +724,8 @@ final class MainPageFixture {
                 }
                 return "fixture permission guidance"
             },
-            makeMonitor: { [self] down, up in
-                let monitor = MainPageMonitorFixture(down: down, up: up)
+            makeMonitor: { [self] shortcut, down, up in
+                let monitor = MainPageMonitorFixture(shortcut: shortcut, down: down, up: up)
                 monitors.append(monitor)
                 return monitor
             },
@@ -762,13 +762,18 @@ final class MainPageFixture {
 }
 
 @MainActor
-final class MainPageMonitorFixture: ModifierMonitoring {
+final class MainPageMonitorFixture: ShortcutMonitoring {
+    let shortcut: DictationShortcut
     let down: @MainActor () -> Void
     let up: @MainActor () -> Void
     let backendDescription = "fixture-poll"
     var startCount = 0
     var stopCount = 0
-    init(down: @escaping @MainActor () -> Void, up: @escaping @MainActor () -> Void) { self.down = down; self.up = up }
+    init(shortcut: DictationShortcut, down: @escaping @MainActor () -> Void, up: @escaping @MainActor () -> Void) {
+        self.shortcut = shortcut
+        self.down = down
+        self.up = up
+    }
     func start() -> Bool { startCount += 1; return true }
     func stop() { stopCount += 1 }
 }
