@@ -6,7 +6,7 @@ project:
 
 snapshot:
   source_session: session-645abfef-68cf-4f65-add9-94e8bf865b27
-  captured_through: 2ee2e046-0536-458c-8e3a-febb88d2bbe7
+  captured_through: 21eda856-8910-4414-9373-b636d4f22909
   semantics: current_state_at_capture
   superseded_entries: omitted
   historical_source: git
@@ -531,6 +531,13 @@ evidence:
     quote: |-
       lets create an intent to test this out. and see if we can solve it. /hai-checkpoint-intent
 
+  H58:
+    actor: human
+    type: direct_instruction
+    source_ref: a70b731e-0052-489c-8eb9-e3d0a751c859
+    quote: |-
+      for 2: stay a required step. we will try to figure it out later.
+
 human_approved:
   intents:
     - id: INT-001
@@ -1029,6 +1036,12 @@ human_approved:
             window so the user only has to toggle it on; when macOS does not allow that, Echo must
             state the exact remaining action instead of leaving an empty pane.
           evidence: [H46]
+        - id: DEC-078
+          statement: >-
+            Input Monitoring stays a required setup step rather than an optional row, even if
+            Accessibility alone turns out to keep the hotkey working. Making macOS list Echo in the
+            Input Monitoring pane automatically is deferred to later work.
+          evidence: [H58]
 
 agent_context:
   research:
@@ -1403,8 +1416,3 @@ open_questions:
     Short selections (Speak with Echo): what should a spoken summary do when the selection is
     too short for a one-third summary - force one sentence, read it verbatim, or skip with a
     status message? Deliberately left open by the human until Speak with Echo work resumes.
-  - >-
-    Issue #5 (Input Monitoring): if macOS cannot list Echo automatically and Accessibility alone
-    keeps the hotkey working, should Input Monitoring stop being a hard setup blocker and become an
-    optional "faster release latency" row, or stay a required step with guide-only instructions?
-    Deliberately left open pending the machine-level experiments.
