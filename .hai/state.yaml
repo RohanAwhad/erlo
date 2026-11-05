@@ -5,8 +5,8 @@ project:
   root: /Users/rawhad/1_Projects/personal_projects/superwhisper
 
 snapshot:
-  source_session: session-645abfef-68cf-4f65-add9-94e8bf865b27
-  captured_through: 21eda856-8910-4414-9373-b636d4f22909
+  source_session: session-b265422c-ade6-4c2e-9e86-e23b6ff5a988
+  captured_through: seq-203
   semantics: current_state_at_capture
   superseded_entries: omitted
   historical_source: git
@@ -538,6 +538,13 @@ evidence:
     quote: |-
       for 2: stay a required step. we will try to figure it out later.
 
+  H59:
+    actor: human
+    type: direct_instruction
+    source_ref: 20d6ac07-a894-43a3-8a59-6346942ac7aa
+    quote: |-
+      /hai-checkpoint-intent this as a new intent
+
 human_approved:
   intents:
     - id: INT-001
@@ -1043,6 +1050,20 @@ human_approved:
             Input Monitoring pane automatically is deferred to later work.
           evidence: [H58]
 
+    - id: INT-022
+      scope: project
+      lifecycle: active
+      statement: >-
+        The recording HUD speaks one warm amber-ember visual language: an ember-orange recording
+        dot, an amber-to-honey waveform gradient, warm off-white primary text and dim warm secondary
+        text on smoked warm glass, at low brightness and with no blue, teal, red or purple in the
+        recording surface; it stays legible over light documents, dark terminals, fullscreen video
+        and both light and dark appearance modes, keeps the recording state distinguishable without
+        relying on hue alone, reuses the same palette for any later recording indicator such as a
+        compact pill, and leaves layout, timing, accessibility labels, behaviour and the idle state
+        unchanged.
+      evidence: [H59]
+
 agent_context:
   research:
     - id: RES-001
@@ -1233,6 +1254,51 @@ agent_context:
         never observes whether a prompt appeared or was answered.
       basis: issue_recon_and_platform_evidence
       source_ref: github:RohanAwhad/superwhisper-clone#5
+    - id: RES-023
+      intent_ids: [INT-022]
+      statement: >-
+        Issue #9 asks for the amber-ember palette in the recording HUD: ember-orange dot,
+        amber/honey waveform, warm off-white primary and dim warm secondary text on smoked warm
+        glass, legible over light documents, dark terminals, fullscreen video and both appearance
+        modes, recording state distinguishable without hue alone, the same palette for future
+        recording indicators, and unchanged layout/timing/accessibility labels/behaviour with an
+        unchanged idle state. Its owner comment pins render 11b (amber-ember HUD over a light
+        editor) as preferred among 14 renders on branch docs/hud-mockups (commit ea16e80), produced
+        with gemini-3-pro-image at 1376x768.
+      basis: github_issue_inspection
+      source_ref: github:RohanAwhad/superwhisper-clone#9
+    - id: RES-024
+      intent_ids: [INT-022]
+      statement: >-
+        The whole palette surface is RecordingHudController.swift: three color sites (the red first
+        glyph of the "● Listening…" label, the systemBlue-to-systemTeal waveform blend, and the
+        labelColor-at-8-percent engine chip) plus the NSVisualEffectView .hudWindow material on a
+        430x140 nonactivating NSPanel; the waveform draws RecordingMeter.historyLimit = 40 samples
+        with no shadow or bloom, and the existing tests only assert panel style, controls and
+        presentation, so a palette change cannot be asserted offline.
+      basis: code_inspection
+      source_ref: seq-61
+    - id: RES-025
+      intent_ids: [INT-022]
+      statement: >-
+        Pixel measurement of the preferred render 11b: the panel is dark warm glass
+        (#342d25 to #3e3226) at 680x294 px inside a 1376x768 render, i.e. 49.4 percent of the width
+        and aspect 2.31, against the shipped 430x140 pt at 28.4 percent of a 1512 pt screen and
+        aspect 3.07; the dot is a separate glowing ember orb (#d46116 with a halo), not the current
+        glyph; title #feecc7 measures 11.6:1, the timer #796143 2.3:1, the release hint #8b7f6c
+        3.4:1, and the chip text #ffeac2 on #4f3924 9.2:1; the waveform is roughly 48 amber-to-honey
+        bars with bloom, and 11c renders the same language as a compact pill.
+      basis: render_pixel_measurement
+      source_ref: seq-130
+    - id: RES-026
+      intent_ids: [INT-022]
+      statement: >-
+        The renders are generative palette studies, not pixel specs, and the approved 02 baseline
+        shows a light frosted panel with a red dot while the shipped HUD uses the dark .hudWindow
+        material, so issue #9's Current Behavior may describe the render rather than the running
+        build.
+      basis: render_and_code_inspection
+      source_ref: seq-130
 
   assumptions:
     - id: ASM-001
@@ -1308,6 +1374,45 @@ agent_context:
         If a listen-only flagsChanged tap or the global monitor still needs Input Monitoring on
         macOS 26, the fix is limited to requesting/registering it properly and guiding the user
         through the pane; the blocker cannot be removed.
+    - id: ASM-011
+      intent_ids: [INT-022]
+      statement: >-
+        In the 11b render the hexes carry the intent and the geometry does not: panel size, the
+        roughly 48 bars, the option glyph, the chip border and its sparkle are render artifacts.
+      status: agent_derived
+      consequence: >-
+        Copying the render literally would resize the HUD to roughly 741x320 pt and change the bar
+        count, glyph and chip styling, contradicting the intent's own "layout unchanged" clause.
+    - id: ASM-012
+      intent_ids: [INT-022]
+      statement: >-
+        The render's literal secondary colors fail WCAG AA: the 18 pt timer at 2.3:1 misses the
+        3.0:1 large-text bar and the 10 pt release hint at 3.4:1 misses 4.5:1, so the warm palette
+        has to be lightened to satisfy the intent's legibility clause.
+      status: agent_derived
+      consequence: >-
+        Shipping the mockup hexes verbatim would regress legibility against the adaptive
+        secondaryLabelColor used today.
+    - id: ASM-013
+      intent_ids: [INT-022]
+      statement: >-
+        "Shape, glow and motion still convey that the mic is live" needs rendering that does not
+        exist yet (no bloom or shadow in the waveform, the dot is a glyph, nothing animates), so
+        "only color and material change" and the hue-independent-state clause cannot both hold
+        literally.
+      status: agent_derived
+      consequence: >-
+        The spec has to say whether glow is in scope now and whether motion stays deferred,
+        otherwise the implementation scope is ambiguous.
+    - id: ASM-014
+      intent_ids: [INT-022]
+      statement: >-
+        If the shipped HUD already renders dark through .hudWindow, the palette delta is a hue
+        change plus a warm tint over the existing material rather than a light-to-dark flip.
+      status: unverified
+      consequence: >-
+        Read the running build before restating Current Behavior; if it is already dark, the
+        current-behavior text in issue #9 is wrong and the change is smaller than it reads.
   observations:
     - id: OBS-001
       intent_ids: [INT-002]
