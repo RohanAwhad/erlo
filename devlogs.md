@@ -525,3 +525,28 @@ Remaining: verify the keyboard-trigger flow on device; observed-refresh the HAI 
 - [Artifact audit](<logs/release-v0.6.0-29F98CC6-ADBF-492D-8969-9D86BBB36199/artifact-verification.log>) passed the strict app/payload allowlist, signed-output versus mounted-file hashes, linked-library path check and product/executable credential-pattern scans. The binary UUID matches the locally smoke-confirmed build; 25 product/packaging input hashes are recorded for final-tag provenance. Image was detached after verification; older DMGs and the running installed app were left untouched.
 - [Release notes](<logs/release-v0.6.0-29F98CC6-ADBF-492D-8969-9D86BBB36199/release-notes.md>) retain both previous agent-prompt formats, now pinned to `v0.6.0`, build `9` and the exact checksum, with accurate signing and required Input Monitoring guidance. The install runbook's shell-profile check now lists matching filenames, never credential assignment values.
 - User-reported smoke success applies to the earlier local signed install, not an exhaustive native matrix or a live test of this new DMG. No new installation, TCC reset, login mutation, microphone/provider test, iOS version change or runtime source edit was performed for packaging. Publication remains gated on exact tag/source provenance and uploaded/downloaded asset verification.
+
+### Phase: v0.6.0 publication and post-upload verification
+
+- Published [v0.6.0](<https://github.com/RohanAwhad/superwhisper-clone/releases/tag/v0.6.0>)
+  as stable **Latest**, not draft/prerelease, at `2026-11-06T23:00:31Z`.
+  Repository remains private; previous releases were not changed.
+- Annotated tag `v0.6.0` peels to release commit
+  `f51cc82f5a7279908796a3e719a66e496916c8bf`, containing the fix `36e1348`.
+  The version commit and tag were pushed atomically; the tag is not retargeted.
+- GitHub release ID `437145914`, asset ID `718857556`: exactly one uploaded
+  [Echo-0.6.0.dmg](<https://github.com/RohanAwhad/superwhisper-clone/releases/download/v0.6.0/Echo-0.6.0.dmg>), 866,879 bytes.
+- Local artifact, REST asset digest and fresh authenticated draft/published
+  downloads all match SHA-256
+  `17a2805102fd98b1ebb5a762382c7ebac788a361cf8608ff2547b7b96f94f0bb`.
+- REST readback verifies Latest selection, stable/published state, reviewed body
+  and both checksum-pinned install/update prompts, unchanged asset identity,
+  size/digest, and the remote annotated tag's exact source commit.
+- Clean-release-commit gates passed again: debug build, **380/380** offline
+  tests, arm64 release build and identical raw executable checksum. All 25
+  packaged product/script inputs match the committed source exactly.
+- Local [published verification](<logs/release-v0.6.0-29F98CC6-ADBF-492D-8969-9D86BBB36199/published-verification.log#L1-L6>) and
+  [clean-commit tests](<logs/release-v0.6.0-29F98CC6-ADBF-492D-8969-9D86BBB36199/tagged-swift-test.log>) retain evidence.
+- No reinstall, TCC reset, provider call or login mutation was used to validate
+  publication. This post-release audit is documentation only; the released app
+  and immutable tag remain unchanged.
