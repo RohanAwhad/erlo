@@ -5,8 +5,8 @@ transcript is inserted at the cursor. This page is an **agent runbook** — hand
 Claude Code / Codex / any agentic harness on the Mac that should run Echo. Humans can
 follow the same commands.
 
-Requirements: macOS 13+ on Apple Silicon (`uname -m` = `arm64`). The DMG is signed
-with an Apple Development certificate but **not notarized**.
+Requirements: macOS 13+ on Apple Silicon (`uname -m` = `arm64`). The DMG contains
+an Apple Development-signed app; the app is **not notarized**.
 
 ---
 
@@ -63,9 +63,9 @@ hdiutil detach "$MP" -quiet
 ```
 
 - Confirm the resolved path is exactly `/Applications/Echo.app` before any `rm -rf`.
-- Replacing an existing install is safe: same bundle id + signing identity
-  (`com.echo.app`, team `X4S29CEYYG`), so Microphone/Accessibility/Input Monitoring
-  grants survive the update.
+- Keep the same bundle id + signing identity (`com.echo.app`, team `X4S29CEYYG`).
+  Existing Microphone/Accessibility/Input Monitoring grants normally survive, but
+  verify them after updating; never reset TCC automatically.
 - `/Applications` not writable → **ask before using sudo**, then run the same steps
   with `sudo`.
 - If the user installed from source before, the bundle may be at
@@ -90,8 +90,10 @@ First check whether first-launch seeding will work — Echo seeds a config from 
 profiles when `config.json` is absent. If these are already exported, you can skip
 writing the config:
 
+Check only matching filenames, never print assignment values:
+
 ```bash
-grep -hE '^(export )?(OPENAI_API_KEY|GOOGLE_CLOUD_PROJECT|GCLOUD_PROJECT|CLOUDSDK_CORE_PROJECT)=' \
+grep -lE '^(export )?(OPENAI_API_KEY|GOOGLE_CLOUD_PROJECT|GCLOUD_PROJECT|CLOUDSDK_CORE_PROJECT)=' \
   ~/.zshenv ~/.zprofile ~/.zshrc 2>/dev/null
 ```
 
@@ -150,25 +152,28 @@ The setup page opens. It shows a **"N steps left"** banner and cards for **AI en
 ### 8. Permissions — the user grants all three in one pass
 
 The setup page has three permission rows: **Microphone**, **Accessibility**, and
-**Input Monitoring**. Each row has a **Grant** button that opens the relevant System
-Settings pane or macOS prompt. Ask the user **once**, in a single message covering all
-three, then wait for one confirmation — do not ask row by row.
+**Input Monitoring**. Each has a **Grant** button. Microphone/Accessibility use a
+macOS prompt or Settings pane; Input Monitoring requests access but does not open
+Settings itself. Ask the user **once**, in a single message covering all three,
+then wait for one confirmation — do not ask row by row.
 
-> Please click **Grant** on each of these three rows on the Echo setup page and
-> complete what it opens:
+> Please click **Grant** on each of these three rows on the Echo setup page:
 >
 > 1. **Microphone** — **Grant** → **Allow** in the macOS prompt.
 > 2. **Accessibility** — **Grant** → enable **Echo** under Accessibility → return to
 >    Echo. This also covers PostEvent cursor insertion; without it, the transcript is
 >    saved to the History tab instead of being inserted.
-> 3. **Input Monitoring** — **Grant** → enable **Echo** under Input Monitoring.
->    Optional but recommended — it makes hotkey release detection smoother.
+> 3. **Input Monitoring** — **Grant** → follow **Open System Settings** if macOS
+>    offers it, or open **Privacy & Security → Input Monitoring** yourself and enable
+>    **Echo**. Required for complete setup. If Echo is absent, use **+** to add the
+>    installed app.
 >
 > Tell me when all three rows show **Granted**.
 
 The agent can't click these itself; only the user can. Once they confirm all three
 rows read **Granted**, move on to verification. The rows refresh when the user returns
-to Echo; if a row still shows **Needs action**, have them quit and reopen Echo.
+to Echo. A stale Input Monitoring grant may need off/on or remove/re-add of the
+installed app; quit and reopen Echo if the row still shows **Needs action**.
 
 Do not click **Run Diagnostics** / **Run Output Test** for the user; those can use the
 microphone or insert a test token and are for them to trigger explicitly.

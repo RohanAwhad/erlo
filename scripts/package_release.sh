@@ -3,19 +3,19 @@ set -euo pipefail
 
 # Builds a distributable Echo release: dist/Echo-<version>.dmg
 #
-# The DMG is signed but NOT notarized (free distribution), so macOS quarantines
-# it after download. Friends clear the flag once with:
+# The app in the DMG is signed but NOT notarized, so macOS quarantines it
+# after download. Friends clear the flag once with:
 #   xattr -dr com.apple.quarantine /Applications/Echo.app
 # The release notes include this and the right-click fallback.
 #
-# Version comes from ECHO_VERSION (default: 0.5.0); the bundle build number
-# comes from ECHO_BUILD (default: 8) and must stay numeric.
+# Version comes from ECHO_VERSION (default: 0.6.0); the bundle build number
+# comes from ECHO_BUILD (default: 9) and must stay numeric.
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 APP_NAME="Echo"
 APP_BUNDLE_ID="com.echo.app"
-VERSION="${ECHO_VERSION:-0.5.0}"
-BUILD="${ECHO_BUILD:-8}"
+VERSION="${ECHO_VERSION:-0.6.0}"
+BUILD="${ECHO_BUILD:-9}"
 DIST_DIR="$ROOT_DIR/dist"
 APP_DIR="$DIST_DIR/${APP_NAME}.app"
 STAGING_DIR="$DIST_DIR/dmg-staging"

@@ -22,7 +22,9 @@ Minimal macOS hold-to-talk transcription tool in Swift:
 - Closing the setup window keeps Echo running; click its Dock icon to reopen it. Use **Quit Echo** to stop the app.
 - **Advanced diagnostics** exposes Refresh Status, Run Diagnostics, Run Output Test and Privacy Settings. Diagnostics write to `~/logs/echo_diagnostics.log`; the explicit diagnostic/output tests can use the microphone or insert a test token.
 
-These descriptions cover the INT-009 main-page implementation plus the INT-018 History and INT-014 clipboard-free output changes, shipped in the `v0.5.0` release. Right-Option combo cancellation is an unreleased source change after that release.
+The main page, History and clipboard-free dictation shipped in `v0.5.0`.
+Release `v0.6.0` adds right-Option combo cancellation, the amber-ember recording
+HUD and clearer Input Monitoring registration/recovery guidance.
 
 ## History
 

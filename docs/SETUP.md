@@ -125,7 +125,7 @@ see `AGENTS.md`.
 
 The prebuilt release is the supported install path. Maintainers produce the
 artifact with `scripts/package_release.sh`, which writes
-`dist/Echo-<version>.dmg` (signed with an Apple Development certificate, **not
+`dist/Echo-<version>.dmg` containing an Apple Development-signed app (**not
 notarized**). To install:
 
 1. Download the DMG from the repo's **Releases** page (the repo is private, so
@@ -146,8 +146,8 @@ On first launch with no `config.json`, Echo seeds one from your shell profiles
 Maintainers: to build the artifact locally:
 
 ```bash
-./scripts/package_release.sh                 # -> dist/Echo-0.5.0.dmg (+ sha256)
-ECHO_VERSION=0.5.0 ./scripts/package_release.sh
+./scripts/package_release.sh                 # -> dist/Echo-0.6.0.dmg (+ sha256)
+ECHO_VERSION=0.6.0 ECHO_BUILD=9 ./scripts/package_release.sh
 ```
 
 ---
