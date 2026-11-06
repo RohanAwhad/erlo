@@ -1,6 +1,7 @@
 import AppKit
 import ApplicationServices
 import Foundation
+import IOKit
 
 let rightOptionKeyCode: Int64 = 61
 private let optionFallbackKeyCode: Int64 = 58
@@ -26,25 +27,55 @@ final class GlobalModifierMonitor: @unchecked Sendable {
     private let modifierFlag: CGEventFlags
     private let onKeyDown: Handler
     private let onKeyUp: Handler
+    private let onCancel: Handler
+    private let keyState: (Int64) -> Bool
+    private let currentModifierFlags: () -> CGEventFlags
     private var eventTap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
     private var globalMonitor: Any?
+    private var localMonitor: Any?
     private var pollTimer: Timer?
     private(set) var backendDescription = "none"
     private(set) var hasEventTap = false
     private(set) var hasGlobalMonitor = false
     private var isPressed = false
+    private var isCancelled = false
+    private var otherKeysDown: Set<Int64> = []
     private var pollReleaseStreak = 0
     private var sawEventReleaseCandidate = false
 
     private let pollIntervalSeconds = 0.035
     private let pollReleaseThreshold = 4
+    private static let ordinaryKeyCodes: [Int64] = (0...127).filter {
+        ![54, 55, 56, 57, 58, 59, 60, 61, 62, 63].contains($0)
+    }
+    private static let combinationModifiers: CGEventFlags = [
+        .maskShift, .maskControl, .maskSecondaryFn,
+        CGEventFlags(rawValue: UInt64(NSEvent.ModifierFlags.command.rawValue)),
+        CGEventFlags(rawValue: UInt64(NX_DEVICELALTKEYMASK)),
+    ]
 
-    init(keyCode: Int64, modifierFlag: CGEventFlags, onKeyDown: @escaping Handler, onKeyUp: @escaping Handler) {
+    init(
+        keyCode: Int64,
+        modifierFlag: CGEventFlags,
+        onKeyDown: @escaping Handler,
+        onKeyUp: @escaping Handler,
+        onCancel: @escaping Handler,
+        keyState: @escaping (Int64) -> Bool = { code in
+            CGEventSource.keyState(.hidSystemState, key: CGKeyCode(code))
+                || CGEventSource.keyState(.combinedSessionState, key: CGKeyCode(code))
+        },
+        currentModifierFlags: @escaping () -> CGEventFlags = {
+            CGEventSource.flagsState(.hidSystemState).union(CGEventSource.flagsState(.combinedSessionState))
+        }
+    ) {
         self.keyCode = keyCode
         self.modifierFlag = modifierFlag
         self.onKeyDown = onKeyDown
         self.onKeyUp = onKeyUp
+        self.onCancel = onCancel
+        self.keyState = keyState
+        self.currentModifierFlags = currentModifierFlags
     }
 
     /// True when at least one event-driven backend is active. The poll backend
@@ -57,7 +88,8 @@ final class GlobalModifierMonitor: @unchecked Sendable {
         stop()
 
         var backends: [String] = []
-        let mask = CGEventMask(1 << CGEventType.flagsChanged.rawValue)
+        let mask = CGEventMask((1 << CGEventType.flagsChanged.rawValue)
+            | (1 << CGEventType.keyDown.rawValue) | (1 << CGEventType.keyUp.rawValue))
         let unmanagedSelf = Unmanaged.passUnretained(self)
 
         if let eventTap = CGEvent.tapCreate(
@@ -89,13 +121,19 @@ final class GlobalModifierMonitor: @unchecked Sendable {
             backends.append("eventTap")
         }
 
-        globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: .flagsChanged) { [weak self] event in
+        let eventMask: NSEvent.EventTypeMask = [.flagsChanged, .keyDown, .keyUp]
+        globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: eventMask) { [weak self] event in
             self?.handleNSEvent(event)
         }
         if globalMonitor != nil {
             hasGlobalMonitor = true
             backends.append("globalMonitor")
         }
+        localMonitor = NSEvent.addLocalMonitorForEvents(matching: eventMask) { [weak self] event in
+            self?.handleNSEvent(event)
+            return event
+        }
+        if localMonitor != nil { backends.append("localMonitor") }
 
         startPolling()
         backends.append("poll")
@@ -118,6 +156,9 @@ final class GlobalModifierMonitor: @unchecked Sendable {
         if let globalMonitor {
             NSEvent.removeMonitor(globalMonitor)
         }
+        if let localMonitor {
+            NSEvent.removeMonitor(localMonitor)
+        }
 
         pollTimer?.invalidate()
         pollTimer = nil
@@ -125,10 +166,13 @@ final class GlobalModifierMonitor: @unchecked Sendable {
         eventTap = nil
         runLoopSource = nil
         globalMonitor = nil
+        localMonitor = nil
         hasEventTap = false
         hasGlobalMonitor = false
         backendDescription = "none"
         isPressed = false
+        isCancelled = false
+        otherKeysDown = []
         pollReleaseStreak = 0
         sawEventReleaseCandidate = false
     }
@@ -137,21 +181,19 @@ final class GlobalModifierMonitor: @unchecked Sendable {
         stop()
     }
 
-    private func handleNSEvent(_ event: NSEvent) {
-        guard event.type == .flagsChanged else {
-            return
+    func handleNSEvent(_ event: NSEvent) {
+        let type: CGEventType
+        switch event.type {
+        case .flagsChanged: type = .flagsChanged
+        case .keyDown: type = .keyDown
+        case .keyUp: type = .keyUp
+        default: return
         }
-
-        let eventKeyCode = Int64(event.keyCode)
-        guard eventKeyCode == keyCode else {
-            return
-        }
-
-        let nowPressed = event.modifierFlags.contains(.option)
-        processPressedState(nowPressed, source: .event)
+        handleKeyEvent(type: type, keyCode: Int64(event.keyCode),
+            flags: CGEventFlags(rawValue: UInt64(event.modifierFlags.rawValue)))
     }
 
-    private func handle(eventType: CGEventType, event: CGEvent) {
+    func handle(eventType: CGEventType, event: CGEvent) {
         if eventType == .tapDisabledByTimeout || eventType == .tapDisabledByUserInput {
             if let eventTap {
                 CGEvent.tapEnable(tap: eventTap, enable: true)
@@ -159,17 +201,45 @@ final class GlobalModifierMonitor: @unchecked Sendable {
             return
         }
 
-        guard eventType == .flagsChanged else {
-            return
-        }
+        handleKeyEvent(type: eventType, keyCode: event.getIntegerValueField(.keyboardEventKeycode),
+            flags: event.flags)
+    }
 
-        let eventKeyCode = event.getIntegerValueField(.keyboardEventKeycode)
-        guard eventKeyCode == keyCode else {
-            return
+    private func handleKeyEvent(type: CGEventType, keyCode eventKeyCode: Int64, flags: CGEventFlags) {
+        switch type {
+        case .keyDown:
+            otherKeysDown.insert(eventKeyCode)
+            if flags.contains(modifierFlag) { cancelPress() }
+        case .keyUp:
+            otherKeysDown.remove(eventKeyCode)
+        case .flagsChanged:
+            if eventKeyCode == keyCode {
+                processPressedState(flags.contains(modifierFlag), source: .event,
+                    hasCombination: hasCombination(flags: flags))
+            } else if flags.contains(modifierFlag) {
+                cancelPress()
+            }
+        default:
+            break
         }
+    }
 
-        let nowPressed = event.flags.contains(modifierFlag)
-        processPressedState(nowPressed, source: .event)
+    private func hasCombination(flags: CGEventFlags) -> Bool {
+        !flags.intersection(Self.combinationModifiers).isEmpty || !otherKeysDown.isEmpty
+            || Self.ordinaryKeyCodes.contains(where: keyState)
+    }
+
+    private func cancelPress() {
+        guard isPressed, !isCancelled else { return }
+        isCancelled = true
+        onCancel()
+    }
+
+    func poll() {
+        let nowPressed = isPressed ? isOptionPressedIncludingFallback() : isRightOptionPressed()
+        otherKeysDown = otherKeysDown.filter(keyState)
+        processPressedState(nowPressed, source: .poll,
+            hasCombination: nowPressed && hasCombination(flags: currentModifierFlags()))
     }
 
     private func startPolling() {
@@ -178,26 +248,31 @@ final class GlobalModifierMonitor: @unchecked Sendable {
                 return
             }
 
-            let nowPressed = self.isPressed ? self.isOptionPressedIncludingFallback() : self.isRightOptionPressed()
-            self.processPressedState(nowPressed, source: .poll)
+            self.poll()
         }
         if let pollTimer {
             RunLoop.main.add(pollTimer, forMode: .common)
         }
     }
 
-    private func processPressedState(_ nowPressed: Bool, source: SignalSource) {
+    private func processPressedState(_ nowPressed: Bool, source: SignalSource, hasCombination: Bool) {
         if nowPressed, !isPressed {
             pollReleaseStreak = 0
             sawEventReleaseCandidate = false
             isPressed = true
-            onKeyDown()
+            isCancelled = hasCombination
+            if isCancelled {
+                onCancel()
+            } else {
+                onKeyDown()
+            }
             return
         }
 
         if nowPressed, isPressed {
             pollReleaseStreak = 0
             sawEventReleaseCandidate = false
+            if hasCombination { cancelPress() }
             return
         }
 
@@ -222,6 +297,8 @@ final class GlobalModifierMonitor: @unchecked Sendable {
             pollReleaseStreak = 0
             sawEventReleaseCandidate = false
             isPressed = false
+            isCancelled = false
+            // Release closes even a cancelled hold; it must not be treated as transcription.
             onKeyUp()
         }
     }
@@ -235,7 +312,6 @@ final class GlobalModifierMonitor: @unchecked Sendable {
     }
 
     private func keyIsPressed(_ code: Int64) -> Bool {
-        let keyCode = CGKeyCode(code)
-        return CGEventSource.keyState(.hidSystemState, key: keyCode) || CGEventSource.keyState(.combinedSessionState, key: keyCode)
+        keyState(code)
     }
 }

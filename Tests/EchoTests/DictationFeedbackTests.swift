@@ -171,6 +171,180 @@ final class DictationFeedbackTests: OfflineTestCase {
         XCTAssertEqual(result.startCount, 1, "busy down must never replay after completion")
     }
 
+    func testCancelLongRecordingStopsSamplerAndCleansExactlyOnceWithoutTranscribing() async {
+        let runtime = FeedbackRuntime()
+        let generation = UUID()
+        let controller = runtime.controller(generation: generation)
+        await controller.handleKeyDown()
+        await runtime.tick(time: 45, power: -15)
+        runtime.configure { $0.time = 70 }
+
+        await controller.cancelRecording()
+        await runtime.wait(for: .terminations(1))
+        let cancelled = runtime.snapshot()
+        await controller.cancelRecording()
+        runtime.yieldTick(stream: 0)
+        let busy = await controller.isBusy()
+
+        let result = runtime.snapshot()
+        XCTAssertFalse(busy)
+        XCTAssertEqual(result.updates, cancelled.updates)
+        XCTAssertEqual(result.statuses, cancelled.statuses)
+        XCTAssertEqual(result.updates.map(\.phase), [.recording, .recording, .idle])
+        XCTAssertEqual(result.updates.map(\.sequence), [1, 2, 3])
+        XCTAssertEqual(result.updates.first?.sessionID, result.updates.last?.sessionID)
+        XCTAssertEqual(result.updates.last?.controllerGeneration, generation)
+        XCTAssertEqual(result.updates.last?.elapsedSeconds, 60)
+        XCTAssertNil(result.updates.last?.normalizedLevel)
+        XCTAssertEqual(result.updates.last?.outcome, .cancelled)
+        XCTAssertEqual(result.statuses.last, "Status: ready - hold right option")
+        XCTAssertEqual(result.startCount, 1)
+        XCTAssertEqual(result.stopCount, 1)
+        XCTAssertEqual(result.terminationCount, 1)
+        XCTAssertEqual(result.powerReadCount, 1)
+        XCTAssertEqual(result.removedFiles, [result.audioURL])
+        XCTAssertTrue(result.transcribedFiles.isEmpty)
+        XCTAssertTrue(result.recordedTexts.isEmpty)
+        XCTAssertTrue(result.outputTexts.isEmpty)
+    }
+
+    func testCancelledRecordingIgnoresLaterKeyUpAndAllowsNextCleanSession() async {
+        let runtime = FeedbackRuntime()
+        let controller = runtime.controller()
+        await controller.handleKeyDown()
+        runtime.configure { $0.time = 10.5 }
+        await controller.cancelRecording()
+        await runtime.wait(for: .terminations(1))
+        let cancelled = runtime.snapshot()
+
+        await controller.handleKeyUp()
+        await controller.handleKeyUp()
+        XCTAssertEqual(runtime.snapshot().updates, cancelled.updates)
+        XCTAssertEqual(runtime.snapshot().stopCount, 1)
+        XCTAssertTrue(runtime.snapshot().transcribedFiles.isEmpty)
+
+        runtime.configure { $0.time = 20 }
+        await controller.handleKeyDown()
+        let next = runtime.snapshot().updates.last
+        XCTAssertNotEqual(next?.sessionID, cancelled.updates.last?.sessionID)
+        XCTAssertEqual(next?.controllerGeneration, cancelled.updates.last?.controllerGeneration)
+        XCTAssertEqual(next?.sequence, 3)
+        XCTAssertEqual(next?.elapsedSeconds, 0)
+        XCTAssertNil(next?.outcome)
+        runtime.yieldTick(stream: 0)
+        await runtime.tick(time: 20.5, power: -30)
+        await controller.handleKeyUp()
+        await runtime.wait(for: .terminations(2))
+
+        let result = runtime.snapshot()
+        XCTAssertEqual(result.updates.map(\.phase), [.recording, .idle, .recording, .recording, .transcribing, .idle])
+        XCTAssertEqual(result.updates.last?.elapsedSeconds, 0.5)
+        XCTAssertEqual(result.updates.last?.outcome, .output(insertion: .inserted, history: .saved(
+            TranscriptionHistoryEntry(id: result.recordEntryID, recordedAt: Date(timeIntervalSince1970: 20.5),
+                                      text: "hello world"))))
+        XCTAssertEqual(result.startCount, 2)
+        XCTAssertEqual(result.stopCount, 2)
+        XCTAssertEqual(result.powerReadCount, 1, "cancelled session ticks never enter the new recorder")
+        XCTAssertEqual(result.streams.count, 2)
+        XCTAssertEqual(result.terminationCount, 2)
+        XCTAssertEqual(result.removedFiles, [result.audioURL, result.audioURL])
+        XCTAssertEqual(result.transcribedFiles, [result.audioURL])
+        XCTAssertEqual(result.recordedTexts, ["hello world"])
+        XCTAssertEqual(result.outputTexts, ["hello world"])
+    }
+
+    func testCancelRecordingCleansUpFromCancelledTask() async {
+        for hasAudio in [true, false] {
+            let runtime = FeedbackRuntime()
+            runtime.configure { $0.hasAudio = hasAudio }
+            let controller = runtime.controller()
+            await controller.handleKeyDown()
+            runtime.configure { $0.time = 10.5 }
+            let cancellation = Task {
+                withUnsafeCurrentTask { $0?.cancel() }
+                XCTAssertTrue(Task.isCancelled)
+                await controller.cancelRecording()
+            }
+            await cancellation.value
+            await runtime.wait(for: .terminations(1))
+            let busy = await controller.isBusy()
+
+            let result = runtime.snapshot()
+            XCTAssertFalse(busy)
+            XCTAssertEqual(result.updates.map(\.phase), [.recording, .idle])
+            XCTAssertEqual(result.updates.last?.elapsedSeconds, 0.5)
+            XCTAssertEqual(result.updates.last?.outcome, .cancelled)
+            XCTAssertEqual(result.statuses.last, "Status: ready - hold right option")
+            XCTAssertEqual(result.stopCount, 1)
+            XCTAssertEqual(result.removedFiles, hasAudio ? [result.audioURL] : [])
+            XCTAssertTrue(result.transcribedFiles.isEmpty)
+            XCTAssertTrue(result.recordedTexts.isEmpty)
+            XCTAssertTrue(result.outputTexts.isEmpty)
+        }
+    }
+
+    func testCancelRecordingWhileIdlePreservesStatusAndTerminalOutcome() async {
+        for completedSession in [false, true] {
+            let runtime = FeedbackRuntime()
+            let controller = runtime.controller()
+            if completedSession {
+                await controller.handleKeyDown()
+                runtime.configure { $0.time = 10.5 }
+                await controller.handleKeyUp()
+                await runtime.wait(for: .terminations(1))
+            }
+            let before = runtime.snapshot()
+
+            await controller.cancelRecording()
+            await controller.cancelRecording()
+            let busy = await controller.isBusy()
+
+            let result = runtime.snapshot()
+            XCTAssertFalse(busy)
+            XCTAssertEqual(result.updates, before.updates)
+            XCTAssertEqual(result.statuses, before.statuses)
+            XCTAssertEqual(result.ledger, before.ledger)
+            XCTAssertEqual(result.removedFiles, before.removedFiles)
+            XCTAssertEqual(result.streams.count, before.streams.count)
+            XCTAssertEqual(result.terminationCount, before.terminationCount)
+        }
+    }
+
+    func testCancelRecordingWhileTranscribingPreservesInflightResult() async {
+        let runtime = FeedbackRuntime()
+        runtime.configure { $0.transcribeResult = nil }
+        let controller = runtime.controller()
+        await controller.handleKeyDown()
+        runtime.configure { $0.time = 10.5 }
+        let release = Task { await controller.handleKeyUp() }
+        await runtime.wait(for: .transcriptions(1))
+        await runtime.wait(for: .terminations(1))
+        let before = runtime.snapshot()
+
+        await controller.cancelRecording()
+        await controller.cancelRecording()
+        let busy = await controller.isBusy()
+        let unchanged = runtime.snapshot()
+        XCTAssertTrue(busy)
+        XCTAssertEqual(unchanged.updates, before.updates)
+        XCTAssertEqual(unchanged.statuses, before.statuses)
+        XCTAssertEqual(unchanged.ledger, before.ledger)
+        XCTAssertTrue(unchanged.removedFiles.isEmpty, "the in-flight transcriber still owns its audio")
+
+        runtime.completeTranscription(.success(" prior result "))
+        await release.value
+        let result = runtime.snapshot()
+        XCTAssertEqual(result.updates.map(\.phase), [.recording, .transcribing, .idle])
+        XCTAssertEqual(result.updates.last?.outcome, .output(insertion: .inserted, history: .saved(
+            TranscriptionHistoryEntry(id: result.recordEntryID, recordedAt: Date(timeIntervalSince1970: 10.5),
+                                      text: "prior result"))))
+        XCTAssertEqual(result.stopCount, 1)
+        XCTAssertEqual(result.removedFiles, [result.audioURL])
+        XCTAssertEqual(result.transcribedFiles, [result.audioURL])
+        XCTAssertEqual(result.recordedTexts, ["prior result"])
+        XCTAssertEqual(result.outputTexts, ["prior result"])
+    }
+
     func testShutdownSuppressesInflightSuccessAndFailureButCleansFileAfterConsumerReturns() async {
         let completions: [Result<String, TranscriptionError>] = [
             .success("must never output"), .failure(.api(statusCode: 500, reason: "late failure")),

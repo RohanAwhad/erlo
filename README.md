@@ -10,8 +10,9 @@
 
 Minimal macOS hold-to-talk transcription tool in Swift:
 
-- Hold `right option` to record audio.
-- Release `right option` to transcribe via the selected provider.
+- Hold `right option` by itself to record audio; activation remains immediate.
+- Release `right option` after an uninterrupted hold to transcribe via the selected provider.
+- Combining right Option with another key (including Backspace/Delete or another modifier) cancels and discards the recording without transcription, History or text insertion. Native shortcuts are untouched. The hold stays cancelled until Option is fully released; the HUD may briefly appear before the second key arrives.
 - Transcribed text is inserted at the active cursor (synthetic Unicode keystrokes; no clipboard write and no `Cmd+V` fallback).
 - Every successful transcript is saved automatically to a **History** tab — no toggle, no per-session opt-in.
 - The main window has two tabs: **Setup** (the default: AI engine, Microphone, Keyboard access and Launch at login) and **History**.
@@ -21,7 +22,7 @@ Minimal macOS hold-to-talk transcription tool in Swift:
 - Closing the setup window keeps Echo running; click its Dock icon to reopen it. Use **Quit Echo** to stop the app.
 - **Advanced diagnostics** exposes Refresh Status, Run Diagnostics, Run Output Test and Privacy Settings. Diagnostics write to `~/logs/echo_diagnostics.log`; the explicit diagnostic/output tests can use the microphone or insert a test token.
 
-These descriptions cover the INT-009 main-page implementation plus the INT-018 History and INT-014 clipboard-free output changes, shipped in the `v0.5.0` release.
+These descriptions cover the INT-009 main-page implementation plus the INT-018 History and INT-014 clipboard-free output changes, shipped in the `v0.5.0` release. Right-Option combo cancellation is an unreleased source change after that release.
 
 ## History
 

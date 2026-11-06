@@ -453,6 +453,19 @@ actor DictationController {
         }
     }
 
+    func cancelRecording() {
+        guard state.phase == .recording else { return }
+        cancelSampler()
+        updateElapsed()
+        if let audioURL = dependencies.stopRecording() {
+            dependencies.removeFile(audioURL)
+        }
+        recordingStartClock = nil
+        state.phase = .idle
+        onStatus("Status: ready - hold right option")
+        publish(outcome: .cancelled)
+    }
+
     func shutdown() {
         guard !isRetired else { return }
         let wasBusy = state.phase != .idle

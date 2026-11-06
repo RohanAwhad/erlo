@@ -64,7 +64,8 @@ struct MainPageDependencies {
     let saveConnectionReceipt: (AppConfig, ConnectionReceipt) -> Void
     let permissions: () -> MainPagePermissions
     let requestPermission: (MainPagePermissionRequest) async -> String?
-    let makeMonitor: (@escaping @MainActor () -> Void, @escaping @MainActor () -> Void) -> any ModifierMonitoring
+    let makeMonitor: (@escaping @MainActor () -> Void, @escaping @MainActor () -> Void,
+                      @escaping @MainActor () -> Void) -> any ModifierMonitoring
     let makeController: (AppConfig, UUID, @escaping @Sendable (DictationUpdate) -> Void) -> DictationController
     let loadLoginPreference: () -> Result<Bool?, LoginFailure>
     let persistLoginPreference: (Bool) -> Result<Void, LoginFailure>
@@ -91,6 +92,7 @@ final class MainPageRuntime {
     private var isReplacingController = false
     private var sessionInFlight = false
     private var releaseInFlight = false
+    private var isGestureCancelled = false
     private var downTask: Task<Void, Never>?
     private var releaseTask: Task<Void, Never>?
     private var retirementTask: Task<Void, Never>?
@@ -242,6 +244,14 @@ final class MainPageRuntime {
     func hotkeyUp() {
         guard !isShutdown, let controller, !isReplacingController else { return }
         send(.hotkeyUpObserved)
+        if isGestureCancelled {
+            isGestureCancelled = false
+            if !releaseInFlight {
+                sessionInFlight = false
+                reconcileController()
+            }
+            return
+        }
         guard sessionInFlight, !releaseInFlight else { return }
         releaseInFlight = true
         let down = downTask
@@ -262,6 +272,37 @@ final class MainPageRuntime {
         audioTasks[taskID] = releaseTask
     }
 
+    func hotkeyCancelled() {
+        guard !isShutdown, let controller, !isReplacingController, !isGestureCancelled else { return }
+        isGestureCancelled = true
+        // A new blocked hold must not discard a previous session's in-flight transcription.
+        guard !releaseInFlight else { return }
+        guard sessionInFlight else {
+            sessionInFlight = true
+            return
+        }
+        releaseInFlight = true
+        downTask?.cancel()
+        let down = downTask
+        let generation = state.dictation.controllerGeneration
+        let taskID = UUID()
+        releaseTask = Task { [weak self] in
+            defer { self?.audioTasks[taskID] = nil }
+            await down?.value
+            guard let self, !self.isShutdown,
+                  self.state.dictation.controllerGeneration == generation else { return }
+            await controller.cancelRecording()
+            guard !self.isShutdown, self.state.dictation.controllerGeneration == generation else { return }
+            self.releaseInFlight = false
+            // Keep ownership until the cancelled physical hold ends, including pending config saves.
+            if !self.isGestureCancelled {
+                self.sessionInFlight = false
+                self.reconcileController()
+            }
+        }
+        audioTasks[taskID] = releaseTask
+    }
+
     private func accept(_ update: DictationUpdate) {
         guard !isShutdown, update.controllerGeneration == state.dictation.controllerGeneration else { return }
         send(.dictationUpdated(update))
@@ -273,7 +314,7 @@ final class MainPageRuntime {
         let eligible = state.config != nil && state.microphonePermission.isGranted
         let changed = controllerConfig.map { old in state.config.map { !old.hasSameConnectionSettings(as: $0) } ?? true } ?? false
         let needsReplacement = forceStop || changed || state.needsControllerReconfiguration
-        if !forceStop, sessionInFlight || state.dictation.isBusy { return }
+        if !forceStop, sessionInFlight || state.dictation.isBusy || isGestureCancelled { return }
         if monitor != nil, !needsReplacement, eligible { return }
         if monitor == nil, controller == nil, !eligible { return }
 
@@ -289,6 +330,7 @@ final class MainPageRuntime {
         controllerConfig = nil
         sessionInFlight = false
         releaseInFlight = false
+        isGestureCancelled = false
         send(.monitoringUpdated(isMonitoring: false, backendDescription: "none"))
         if eligible, !forceStop { send(.monitoringStarting) }
         send(.dictationControllerChanged(nil))
@@ -308,7 +350,10 @@ final class MainPageRuntime {
             self.controller = controller
             self.controllerConfig = config
             self.send(.dictationControllerChanged(generation))
-            let monitor = self.dependencies.makeMonitor({ [weak self] in self?.hotkeyDown() }, { [weak self] in self?.hotkeyUp() })
+            let monitor = self.dependencies.makeMonitor(
+                { [weak self] in self?.hotkeyDown() },
+                { [weak self] in self?.hotkeyUp() },
+                { [weak self] in self?.hotkeyCancelled() })
             if monitor.start() {
                 self.monitor = monitor
                 self.send(.monitoringUpdated(isMonitoring: true, backendDescription: monitor.backendDescription))
@@ -519,10 +564,11 @@ extension MainPageDependencies {
             },
             permissions: livePermissions,
             requestPermission: liveRequestPermission,
-            makeMonitor: { down, up in
+            makeMonitor: { down, up, cancel in
                 GlobalModifierMonitor(keyCode: rightOptionKeyCode, modifierFlag: .maskAlternate,
                     onKeyDown: { MainActor.assumeIsolated { down() } },
-                    onKeyUp: { MainActor.assumeIsolated { up() } })
+                    onKeyUp: { MainActor.assumeIsolated { up() } },
+                    onCancel: { MainActor.assumeIsolated { cancel() } })
             },
             makeController: { config, generation, update in
                 // The same store instance backs the controller's required save seam.
@@ -617,7 +663,8 @@ extension MainPageDependencies {
             "INFO microphone status=\(snapshot.microphone.displayText)",
             "INFO accessibility trusted=\(snapshot.accessibility)", "INFO post-event access=\(snapshot.postEvents)",
             "INFO listen-event access=\(snapshot.listenEvents)"]
-        let monitor = GlobalModifierMonitor(keyCode: rightOptionKeyCode, modifierFlag: .maskAlternate, onKeyDown: {}, onKeyUp: {})
+        let monitor = GlobalModifierMonitor(keyCode: rightOptionKeyCode, modifierFlag: .maskAlternate,
+            onKeyDown: {}, onKeyUp: {}, onCancel: {})
         _ = monitor.start()
         lines.append(monitor.hasEventDrivenBackend ? "PASS hotkey monitor start (event-driven backend active)" : "WARN hotkey monitor start (poll fallback only; release may lag)")
         lines.append("INFO hotkey backend=\(monitor.backendDescription)")

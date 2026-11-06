@@ -6,6 +6,207 @@ import XCTest
 
 @MainActor
 final class MainPageRuntimeTests: OfflineTestCase {
+    func testNativeOptionDeleteCancelsRecordingAndHUDWithoutTranscriptionAndAllowsNextHold() async throws {
+        let fixture = try MainPageFixture()
+        let runtime = fixture.makeRuntime()
+        var shows = 0
+        var hides = 0
+        let hud = RecordingHudController(show: { _ in shows += 1 }, hide: { _ in hides += 1 })
+        runtime.onRender = { hud.render($0.dictation) }
+        await runtime.start()
+        await runtime.finishEffects()
+        let monitor = try XCTUnwrap(fixture.monitors.first)
+        let input = HotkeyInputFixture(onKeyDown: monitor.down, onKeyUp: monitor.up, onCancel: monitor.cancel)
+
+        try input.pressOption()
+        await waitForState(runtime) { $0.dictation.recording != nil }
+        XCTAssertTrue(hud.isPresented)
+        fixture.audio.configure { $0.time = 30 }
+        input.keysDown.insert(51)
+        try input.send(.keyDown, code: 51, flags: .maskAlternate)
+        await runtime.finishKeyEvents()
+        await waitForState(runtime) { $0.dictation.latest?.outcome == .cancelled }
+        XCTAssertFalse(hud.isPresented)
+        XCTAssertEqual(shows, 1)
+        XCTAssertEqual(hides, 1)
+        XCTAssertEqual(fixture.audio.snapshot().stopCount, 1)
+        XCTAssertEqual(fixture.audio.snapshot().removedFiles.count, 1)
+        XCTAssertTrue(fixture.audio.snapshot().transcribedFiles.isEmpty)
+        XCTAssertTrue(fixture.audio.snapshot().recordedTexts.isEmpty)
+        XCTAssertTrue(fixture.audio.snapshot().outputTexts.isEmpty)
+        XCTAssertTrue(runtime.state.history.entries.isEmpty)
+        let history = await fixture.historyStore.load()
+        XCTAssertTrue(history.entries.isEmpty)
+
+        input.keysDown.remove(51)
+        try input.send(.keyUp, code: 51, flags: .maskAlternate)
+        input.poll(60)
+        await runtime.finishKeyEvents()
+        XCTAssertEqual(fixture.audio.snapshot().startCount, 1)
+        XCTAssertFalse(hud.isPresented)
+        try input.releaseOption()
+        input.poll(3)
+        fixture.audio.configure { $0.time = 40 }
+        try input.pressOption()
+        await waitForState(runtime) { $0.dictation.recording != nil }
+        fixture.audio.configure { $0.time = 40.5 }
+        try input.releaseOption()
+        input.poll(3)
+        await runtime.finishKeyEvents()
+        await waitForState(runtime) { $0.dictation.latest?.phase == .idle && $0.history.entries.count == 1 }
+        XCTAssertEqual(fixture.audio.snapshot().startCount, 2)
+        XCTAssertEqual(fixture.audio.snapshot().transcribedFiles.count, 1)
+        XCTAssertEqual(fixture.audio.snapshot().recordedTexts, ["hello world"])
+        XCTAssertEqual(fixture.audio.snapshot().outputTexts, ["hello world"])
+        XCTAssertFalse(hud.isPresented)
+        await runtime.shutdown()
+        fixture.cleanup()
+    }
+
+    func testComboCancellationRevokesQueuedStartWithReleaseBeforeOrAfterCleanup() async throws {
+        for releaseBeforeCleanup in [true, false] {
+            let fixture = try MainPageFixture()
+            let runtime = fixture.makeRuntime()
+            await runtime.start()
+            await runtime.finishEffects()
+            let monitor = try XCTUnwrap(fixture.monitors.first)
+            monitor.down()
+            monitor.cancel()
+            monitor.cancel()
+            if releaseBeforeCleanup { monitor.up() }
+            await runtime.finishKeyEvents()
+            if !releaseBeforeCleanup { monitor.up() }
+            XCTAssertEqual(fixture.audio.snapshot().startCount, 0)
+            XCTAssertEqual(fixture.audio.snapshot().stopCount, 0)
+            XCTAssertTrue(fixture.audio.snapshot().transcribedFiles.isEmpty)
+            XCTAssertTrue(fixture.audio.snapshot().recordedTexts.isEmpty)
+            XCTAssertTrue(fixture.audio.snapshot().outputTexts.isEmpty)
+
+            monitor.down()
+            await waitForState(runtime) { $0.dictation.recording != nil }
+            monitor.cancel()
+            monitor.up()
+            await runtime.finishKeyEvents()
+            XCTAssertEqual(fixture.audio.snapshot().startCount, 1, "the next clean hold is admitted")
+            XCTAssertEqual(fixture.audio.snapshot().stopCount, 1)
+            await runtime.shutdown()
+            fixture.cleanup()
+        }
+    }
+
+    func testCancelledHoldDefersPendingControllerReplacementUntilPhysicalRelease() async throws {
+        let fixture = try MainPageFixture()
+        let runtime = fixture.makeRuntime()
+        await runtime.start()
+        await runtime.finishEffects()
+        let monitor = try XCTUnwrap(fixture.monitors.first)
+        monitor.down()
+        await waitForState(runtime) { $0.dictation.recording != nil }
+        let generation = runtime.state.dictation.controllerGeneration
+        runtime.selectProvider(.gemini)
+        monitor.cancel()
+        await runtime.finishKeyEvents()
+        await waitForState(runtime) { $0.dictation.latest?.outcome == .cancelled }
+        await runtime.finishEffects()
+        XCTAssertEqual(runtime.state.dictation.controllerGeneration, generation)
+        XCTAssertEqual(fixture.controllers.count, 1)
+        XCTAssertEqual(monitor.stopCount, 0)
+        XCTAssertTrue(fixture.audio.snapshot().transcribedFiles.isEmpty)
+        monitor.up()
+        await runtime.finishEffects()
+        XCTAssertEqual(fixture.controllers.count, 2)
+        XCTAssertNotEqual(runtime.state.dictation.controllerGeneration, generation)
+        XCTAssertEqual(fixture.controllerConfigs.map(\.provider), [.openai, .gemini])
+        XCTAssertEqual(monitor.stopCount, 1)
+        await runtime.shutdown()
+        fixture.cleanup()
+    }
+
+    func testSuppressedHoldSurvivesConfigChangeAndPreviousTranscriptionCompletion() async throws {
+        for previousTranscription in [false, true] {
+            let fixture = try MainPageFixture()
+            if previousTranscription { fixture.audio.configure { $0.transcribeResult = nil } }
+            let runtime = fixture.makeRuntime()
+            await runtime.start()
+            await runtime.finishEffects()
+            let monitor = try XCTUnwrap(fixture.monitors.first)
+            let generation = runtime.state.dictation.controllerGeneration
+            if previousTranscription {
+                monitor.down()
+                await waitForState(runtime) { $0.dictation.recording != nil }
+                fixture.audio.configure { $0.time = 10.5 }
+                monitor.up()
+                await fixture.audio.wait(for: .transcriptions(1))
+            }
+            let input = HotkeyInputFixture(onKeyDown: monitor.down, onKeyUp: monitor.up, onCancel: monitor.cancel)
+            if previousTranscription { try input.pressOption() }
+            input.keysDown.insert(51)
+            try input.send(.keyDown, code: 51, flags: previousTranscription ? .maskAlternate : [])
+            if !previousTranscription { try input.pressOption() }
+            input.keysDown.remove(51)
+            try input.send(.keyUp, code: 51, flags: .maskAlternate)
+            runtime.selectProvider(.gemini)
+            if previousTranscription {
+                fixture.audio.completeTranscription(.success(" previous dictation "))
+                await runtime.finishKeyEvents()
+                await waitForState(runtime) { $0.dictation.latest?.phase == .idle }
+            }
+            await runtime.finishEffects()
+            input.poll(30)
+            XCTAssertEqual(runtime.state.dictation.controllerGeneration, generation)
+            XCTAssertEqual(fixture.controllers.count, 1)
+            XCTAssertEqual(monitor.stopCount, 0)
+            XCTAssertEqual(fixture.audio.snapshot().startCount, previousTranscription ? 1 : 0)
+            XCTAssertEqual(fixture.audio.snapshot().transcribedFiles.count, previousTranscription ? 1 : 0)
+            XCTAssertEqual(fixture.audio.snapshot().recordedTexts, previousTranscription ? ["previous dictation"] : [])
+            XCTAssertEqual(fixture.audio.snapshot().outputTexts, previousTranscription ? ["previous dictation"] : [])
+            XCTAssertEqual(runtime.state.history.entries.count, previousTranscription ? 1 : 0)
+
+            try input.releaseOption()
+            input.poll(3)
+            await runtime.finishEffects()
+            XCTAssertEqual(fixture.controllers.count, 2)
+            XCTAssertEqual(monitor.stopCount, 1)
+            XCTAssertNotEqual(runtime.state.dictation.controllerGeneration, generation)
+            fixture.audio.configure { $0.time = 20 }
+            let next = try XCTUnwrap(fixture.monitors.last)
+            next.down()
+            await waitForState(runtime) { $0.dictation.recording != nil }
+            next.cancel()
+            next.up()
+            await runtime.finishKeyEvents()
+            XCTAssertEqual(fixture.audio.snapshot().startCount, previousTranscription ? 2 : 1)
+            XCTAssertEqual(fixture.audio.snapshot().transcribedFiles.count, previousTranscription ? 1 : 0)
+            await runtime.shutdown()
+            fixture.cleanup()
+        }
+    }
+
+    func testNewComboWhilePreviousTranscriptionIsBusyDoesNotCancelItsResult() async throws {
+        let fixture = try MainPageFixture()
+        fixture.audio.configure { $0.transcribeResult = nil }
+        let runtime = fixture.makeRuntime()
+        await runtime.start()
+        await runtime.finishEffects()
+        let monitor = try XCTUnwrap(fixture.monitors.first)
+        monitor.down()
+        await waitForState(runtime) { $0.dictation.recording != nil }
+        fixture.audio.configure { $0.time = 10.5 }
+        monitor.up()
+        await fixture.audio.wait(for: .transcriptions(1))
+        monitor.down()
+        monitor.cancel()
+        monitor.up()
+        fixture.audio.completeTranscription(.success(" previous dictation "))
+        await runtime.finishKeyEvents()
+        await waitForState(runtime) { $0.dictation.latest?.phase == .idle }
+        XCTAssertEqual(fixture.audio.snapshot().startCount, 1)
+        XCTAssertEqual(fixture.audio.snapshot().recordedTexts, ["previous dictation"])
+        XCTAssertEqual(fixture.audio.snapshot().outputTexts, ["previous dictation"])
+        await runtime.shutdown()
+        fixture.cleanup()
+    }
+
     func testCancelledActorEntryAndReturnedConsumerCannotRecordOrOutputBeforeRetirement() async {
         let audio = FeedbackRuntime()
         let controller = audio.controller()
@@ -831,8 +1032,8 @@ final class MainPageFixture {
                 if suspendsPermissionRequests { await permissionGate.suspend() }
                 return "fixture permission guidance"
             },
-            makeMonitor: { [self] down, up in
-                let monitor = MainPageMonitorFixture(down: down, up: up)
+            makeMonitor: { [self] down, up, cancel in
+                let monitor = MainPageMonitorFixture(down: down, up: up, cancel: cancel)
                 monitors.append(monitor)
                 return monitor
             },
@@ -872,10 +1073,16 @@ final class MainPageFixture {
 final class MainPageMonitorFixture: ModifierMonitoring {
     let down: @MainActor () -> Void
     let up: @MainActor () -> Void
+    let cancel: @MainActor () -> Void
     let backendDescription = "fixture-poll"
     var startCount = 0
     var stopCount = 0
-    init(down: @escaping @MainActor () -> Void, up: @escaping @MainActor () -> Void) { self.down = down; self.up = up }
+    init(down: @escaping @MainActor () -> Void, up: @escaping @MainActor () -> Void,
+         cancel: @escaping @MainActor () -> Void) {
+        self.down = down
+        self.up = up
+        self.cancel = cancel
+    }
     func start() -> Bool { startCount += 1; return true }
     func stop() { stopCount += 1 }
 }
