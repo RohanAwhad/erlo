@@ -292,6 +292,7 @@ final class GlobalModifierMonitor: @unchecked Sendable {
             }
 
             pollReleaseStreak += 1
+            // Without a release event, require 24 clear polls (~840 ms) to ride out transient key-state loss.
             let releaseThreshold = sawEventReleaseCandidate ? pollReleaseThreshold : (pollReleaseThreshold * 6)
             if pollReleaseStreak == (sawEventReleaseCandidate ? 2 : 1) {
                 EchoLogger.debug("hotkey_poll keys_up=true option_flag=\(currentModifierFlags().contains(modifierFlag))"
