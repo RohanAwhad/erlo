@@ -138,9 +138,7 @@ final class RecordingReliabilityTests: OfflineTestCase {
         try Data().write(to: file)
         XCTAssertEqual(AudioRecorder.captureSummary(file), "decode=unreadable")
         let decision = DictationBehavior.keyUpDecision(for: .recording, heldFor: 3, audioURL: file, byteCount: 0)
-        XCTExpectFailure("Case 22 offers a zero-byte capture to the transcriber", strict: true) {
-            XCTAssertEqual(decision, .missingAudio)
-        }
+        XCTAssertEqual(decision, .missingAudio)
     }
 
     func testCaptureDiagnosticsDistinguishSilenceFromSignalBeyondFirstBuffer() throws {
@@ -230,31 +228,32 @@ final class RecordingReliabilityTests: OfflineTestCase {
         fixture.audio.configure { $0.time = 0.840 }
         input.poll(1)
         await runtime.finishKeyEvents()
-        if fixture.audio.snapshot().stopCount > 0 {
-            await waitForState(runtime) { $0.dictation.latest?.phase == .idle }
-        }
         let beforeRelease = fixture.audio.snapshot()
         XCTAssertEqual(input.flags, .maskAlternate)
         EchoLogger.log("case=09 simulated_ms=840 polls=24 option_flag=true release_sent=false"
             + " events=\(input.events) stops=\(beforeRelease.stopCount) hud=\(hud.isPresented)"
             + " transcriptions=\(beforeRelease.transcribedFiles.count) history=\(beforeRelease.recordedTexts.count)"
             + " insertions=\(beforeRelease.outputTexts.count)")
-        XCTExpectFailure("Case 09 ends a hold despite the active Option flag", strict: true) {
-            XCTAssertEqual(input.events, ["down"], "No release has been sent")
-        }
-        // An unexpected cancellation or a UI-only disappearance is a separate failure.
-        XCTAssertEqual(hud.isPresented, input.events.last == "down")
-        XCTAssertEqual(beforeRelease.stopCount, input.events.last == "up" ? 1 : 0)
-        XCTAssertEqual(beforeRelease.transcribedFiles.count, beforeRelease.stopCount)
+        XCTAssertEqual(input.events, ["down"], "No release has been sent")
+        XCTAssertTrue(hud.isPresented)
+        XCTAssertEqual(beforeRelease.stopCount, 0)
+        XCTAssertTrue(beforeRelease.transcribedFiles.isEmpty)
+        XCTAssertTrue(beforeRelease.recordedTexts.isEmpty)
+        XCTAssertTrue(beforeRelease.outputTexts.isEmpty)
 
+        input.poll(61)
+        XCTAssertEqual(input.events, ["down"])
         fixture.audio.configure { $0.time = 3 }
         EchoLogger.log("case=09 simulated_ms=3000 release_sent=true")
         try input.releaseOption()
-        input.poll(24)
+        input.poll(3)
         await runtime.finishKeyEvents()
         XCTAssertEqual(input.events, ["down", "up"])
-        XCTAssertEqual(fixture.audio.snapshot().stopCount, 1)
-        XCTAssertEqual(fixture.audio.snapshot().transcribedFiles.count, 1)
+        let completed = fixture.audio.snapshot()
+        XCTAssertEqual(completed.stopCount, 1)
+        XCTAssertEqual(completed.transcribedFiles.count, 1)
+        XCTAssertEqual(completed.updates.last?.elapsedSeconds, 3)
+        XCTAssertEqual(completed.outputTexts.count, 1)
         let history = await fixture.historyStore.load()
         XCTAssertEqual(history.entries.count, 1)
         await runtime.shutdown()
@@ -270,11 +269,53 @@ final class RecordingReliabilityTests: OfflineTestCase {
         XCTAssertEqual(input.events, ["down"])
         input.poll(1)
         XCTAssertEqual(input.flags, .maskAlternate)
-        XCTExpectFailure("Case 10 ends a hold after a false release and three lost samples", strict: true) {
-            XCTAssertEqual(input.events, ["down"])
-        }
+        XCTAssertEqual(input.events, ["down"])
         try input.releaseOption()
-        input.poll(24)
+        input.poll(3)
+        XCTAssertEqual(input.events, ["down", "up"])
+    }
+
+    func testOptionFlagOnlySustainsActiveHoldsAndReleaseCanStillBePolled() throws {
+        let input = HotkeyInputFixture()
+        input.flags = .maskAlternate
+        input.poll(30)
+        XCTAssertTrue(input.events.isEmpty, "An unsided flag cannot start recording")
+        try input.pressOption()
+        input.keysDown = []
+        try input.send(.flagsChanged, code: 61, flags: [], appKit: true)
+        input.poll(60)
+        XCTAssertEqual(input.events, ["down"])
+
+        // The real key-up event was lost. Only start counting once all signals agree.
+        input.flags = []
+        input.poll(23)
+        XCTAssertEqual(input.events, ["down"])
+        input.poll(1)
+        XCTAssertEqual(input.events, ["down", "up"])
+    }
+
+    func testOptionFlagReturnsAtFinalReleaseRecheck() throws {
+        let input = HotkeyInputFixture()
+        try input.pressOption()
+        try input.releaseOption()
+        input.poll(2)
+        var reads = 0
+        input.keyStateOverride = { code in
+            if code == 61 {
+                reads += 1
+                if reads == 2 { input.flags = .maskAlternate }
+            }
+            return false
+        }
+        input.poll(1)
+        input.keyStateOverride = nil
+        XCTAssertEqual(input.events, ["down"])
+        // The recheck invalidated the release event. A later poll-only release
+        // must still get the full debounce window.
+        input.flags = []
+        input.poll(23)
+        XCTAssertEqual(input.events, ["down"])
+        input.poll(1)
         XCTAssertEqual(input.events, ["down", "up"])
     }
 
@@ -318,17 +359,19 @@ final class RecordingReliabilityTests: OfflineTestCase {
         active.flags = input.flags
         active.poll(60)
         await runtime.finishKeyEvents()
-        XCTExpectFailure("Case 30 re-admits a rejected hold after monitor replacement",
-                         enabled: changeProvider, strict: true) {
-            XCTAssertEqual(fixture.audio.snapshot().startCount, 1)
-        }
-        if !changeProvider {
-            try active.releaseOption()
-            active.poll(3)
-            try active.pressOption()
-            await runtime.finishKeyEvents()
-            XCTAssertEqual(fixture.audio.snapshot().startCount, 2)
-        }
+        XCTAssertEqual(fixture.audio.snapshot().startCount, 1)
+        XCTAssertEqual(first.stopCount, 0, "Keep the monitor that owns the rejected hold")
+        try active.releaseOption()
+        active.poll(3)
+        await runtime.finishEffects()
+        XCTAssertEqual(fixture.controllerConfigs.last?.provider, changeProvider ? .gemini : .openai)
+        XCTAssertEqual(first.stopCount, changeProvider ? 1 : 0)
+        let next = try XCTUnwrap(fixture.monitors.last)
+        let fresh = next === current ? active : HotkeyInputFixture(
+            onKeyDown: next.down, onKeyUp: next.up, onCancel: next.cancel)
+        try fresh.pressOption()
+        await runtime.finishKeyEvents()
+        XCTAssertEqual(fixture.audio.snapshot().startCount, 2)
         await runtime.shutdown()
         XCTAssertEqual(fixture.audio.snapshot().removedFiles.count, fixture.audio.snapshot().startCount)
         XCTAssertEqual(fixture.audio.snapshot().outputTexts, ["first"])
@@ -378,14 +421,14 @@ final class RecordingReliabilityTests: OfflineTestCase {
     }
 
     func testTenThousandSeededKeyboardSequences() throws {
-        // Each seed is independent. The two sustained-loss counterexamples run separately.
+        // Include dropouts longer than both release thresholds.
         for seed in 1...10_000 {
             try autoreleasepool {
                 var random = SequenceRandom(state: UInt64(seed))
                 let input = HotkeyInputFixture()
                 let pollStart = random.pick(3) == 0
                 let combo = random.pick(5) == 0
-                let lost = random.pick(24)
+                let lost = random.pick(61)
                 let falseRelease = random.pick(2) == 0
                 let pollEnd = random.pick(3) == 0
                 let context = "seed=\(seed) pollStart=\(pollStart) combo=\(combo) lost=\(lost)"
@@ -406,7 +449,7 @@ final class RecordingReliabilityTests: OfflineTestCase {
                 if falseRelease {
                     try input.send(.flagsChanged, code: 61, flags: [], appKit: random.pick(2) == 0)
                     input.keysDown = []
-                    input.poll(random.pick(3))
+                    input.poll(random.pick(31))
                     input.keysDown = [61]
                     input.poll(1)
                 }

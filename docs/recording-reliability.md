@@ -1,6 +1,6 @@
 # Recording reliability
 
-## Reproduce an early stop offline
+## Check the early-stop regression offline
 
 Run from the repo root. The focused test drives the actual hotkey monitor, runtime,
 recording actor, offscreen HUD and a temporary history store. Keyboard samples,
@@ -18,41 +18,39 @@ real process timing. The test advances the recorder clock directly. Use
 `simulated_ms` and poll counts for the injected timeline.
 
 1. Right Option goes down. Keep the aggregate Option flag set and provide no release event.
-2. Return false for **both** Option key codes (61 and 58), including the final recheck.
-3. After 23 polls the recorder is running. At poll 24 (nominally 840 ms at 35 ms per poll),
-   the monitor emits up. The actor stops, the HUD hides and the partial recording reaches
-   the transcription, history and insertion boundaries. Release is sent at simulated 3 s.
-4. Compare with the control where only 58 remains down. That hold survives. A false
-   release event primes the counter at one, so just three missing samples can also end a hold.
+2. Return false for **both** Option key codes (61 and 58). At poll 24 (nominally
+   840 ms), expect `hud=true`, `stops=0` and `transcriptions=0`. Earlier builds
+   stopped at this point, or after three missed polls following a false release event.
+3. Continue for another 61 polls. Release at simulated 3 s. Expect one stop, one
+   transcription, one history entry and one insertion.
 
 The release decision in [HotkeyMonitor.swift](../Sources/superwhisper/HotkeyMonitor.swift)
-uses the two key states even when the modifier flag disagrees. The trace observes that
-disagreement. A missing native release **must** still allow a genuine release through
-polling. Preserve this control when fixing the early stop.
+accepts the aggregate flag as evidence that an existing hold continues. Only right
+Option can start a hold. A held signal invalidates a pending release, including
+at the final recheck. Once both keys and the flag are clear, an observed release
+needs three confirming polls. A missing release event needs 24 clear polls.
 
 ## Coverage of the 70 planned cases
 
 New offline tests are in [RecordingReliabilityTests.swift](../Tests/EchoTests/RecordingReliabilityTests.swift).
 Other suite names below refer to [Tests/EchoTests](../Tests/EchoTests/).
-**Known failure** marks a reproduced defect. Each has a strict `XCTExpectFailure`
-around one new assertion. Review the expected-failure lines even when XCTest exits
-successfully. Remove the marker and retain the assertion when fixing that defect.
+Cases 09, 10, 22 and 30 run as ordinary regression assertions.
 
 | Cases | Exercise | Coverage |
 | --- | --- | --- |
 | 01–04 | Hold 1, 5, 30 and 120 s | New simulated holds through runtime, HUD, output and history |
 | 05–08 | Left-only samples during a right hold, then 1, 3 or 23 missed samples | HotkeyMonitorTests and new recovery controls |
-| 09 | 24 missing samples with Option flag held | **Known failure** in the full offline path |
-| 10 | False release event | Recovers on a held sample. **Known failure** with three missing samples |
+| 09 | 24 missing samples with Option flag held | Recording and HUD persist until release |
+| 10 | False release event | A held flag protects against missing samples and resets the release counter |
 | 11–13 | Duplicate down/up, missing release | HotkeyMonitorTests, DictationFeedbackTests and seeded sequences |
 | 14–15 | Tap disabled, stale and duplicate input | New injected events. Real tap re-enabling needs a live check |
 | 16–18 | Actor elapsed time 149 ms, 150 ms and immediate release | New boundary test. Physical hold duration also includes debounce effects |
 | 19–21 | Failed start, interruption, missing audio | DictationFeedbackTests. Meter loss is traced and tested. Actual device interruption remains live |
-| 22 | Zero bytes at an existing URL | **Known failure** in DictationBehavior. Empty audio proceeds to transcription |
+| 22 | Zero bytes at an existing URL | DictationControllerBehaviorTests verify cleanup, no provider call and recovery on the next hold |
 | 23–24 | Silent container and unavailable meter | New PCM silence, late signal and AAC fixtures. Trace measures audio without rejecting silence |
 | 25–27 | Cancel then reuse, busy press, hold through completion | MainPageRuntimeTests and new unchanged-provider control |
 | 28–29 | Change provider during recording or transcription | MainPageIntegrationTests and MainPageRuntimeTests |
-| 30 | Hold a rejected press across a pending provider switch | **Known failure** when a replacement monitor samples the same key |
+| 30 | Hold a rejected press across a pending provider switch | Keep the original monitor until release, then accept a fresh press with the new provider |
 | 31–32 | Refresh and close the setup window during capture | New refresh coverage and extended WindowLifecycleTests |
 | 33–35 | Quit recording, quit while transcribing, late feedback | DictationFeedbackTests and WindowLifecycleTests |
 | 36–38 | Right, left and both Options | HotkeyMonitorTests. Verify sided delivery physically |
@@ -71,8 +69,8 @@ successfully. Remove the marker and retain the assertion when fixing that defect
 | 70 | Eight-hour session | Live only |
 
 The randomized run varies poll/event starts and ends, duplicated events, right/left
-samples, combos and dropouts of 0–23 polls or 0–2 polls following a false release.
-The longer loss cases run separately. To replay a seed, narrow the loop in
+samples, combos and dropouts of 0–60 polls or 0–30 polls following a false release.
+To replay a seed, narrow the loop in
 `testTenThousandSeededKeyboardSequences` to that seed locally. These synthetic
 counts do not estimate the frequency of a hardware failure.
 

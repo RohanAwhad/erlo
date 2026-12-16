@@ -442,6 +442,7 @@ actor DictationController {
             onStatus("Status: hold key slightly longer")
             publish(outcome: .shortHold)
         case .missingAudio:
+            if let audioURL { dependencies.removeFile(audioURL) }
             state.phase = .idle
             onStatus("Status: captured audio missing")
             publish(outcome: .missingAudio)

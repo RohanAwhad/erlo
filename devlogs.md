@@ -560,3 +560,12 @@ Remaining: verify the keyboard-trigger flow on device; observed-refresh the HAI 
 - Four strict expected failures remain open. Cases 09 and 10 cover the poll-only and false-event release paths, 22 sends zero-byte audio to transcription, and 30 starts a rejected hold after monitor replacement. The [initial run](logs/recording-reliability-k04HiHxV/unclassified.log#L662-L694) exposed all four before classification.
 - Debug and release builds passed. [Full suite](logs/recording-reliability-k04HiHxV/final-full.log#L680-L719) ran 394 tests with four expected failures and no unexpected failures. The 10,000 seeded bounded-dropout scenarios and 1,000 recording cycles passed.
 - Physical input, microphone, OS grants, live transcription, patch comparison and fixes remain outside this run. The affected machine's cause is unconfirmed.
+
+### Recording reliability fixes, cases 09, 10, 22 and 30
+
+- Kept right Option as the only activation key. An active hold now survives missing per-key samples while the Option flag is set. A positive final recheck also clears a stale release event. Genuine releases still work through polling alone.
+- Reject and remove zero-byte captures before transcription. Defer monitor replacement until a press rejected during transcription is released, then use the newly selected provider for the next press.
+- Removed all four expected-failure markers. Added coverage for discarded files and recovery, flag-only holds, the final release recheck and provider changes. Expanded randomized dropouts to 60 polls and 30 after a false release.
+- [Ten independent reruns](logs/recording-fixes-MAJQtgF6/repetitions.log#L1-L10) kept the HUD visible at simulated 840 ms, then stopped and transcribed once at 3 s. [Full offline suite](logs/recording-fixes-MAJQtgF6/full.log#L896-L898) passed all 397 tests, including the previous 394 and three new methods. No expected failures or skips.
+- [Release build and 75 focused tests](logs/recording-fixes-MAJQtgF6/release.log#L267-L276) passed, including 10,000 keyboard sequences and 1,000 recording cycles.
+- No installation, physical input, microphone, permission changes or live provider checks. The [live checklist](docs/recording-reliability.md#live-follow-up-with-permission) remains open.

@@ -226,10 +226,13 @@ final class MainPageRuntime {
     }
 
     func hotkeyDown() {
-        guard !isShutdown, let controller, !isReplacingController else { return }
+        guard !isShutdown, let controller, !isReplacingController, !isGestureCancelled else { return }
         send(.hotkeyDownObserved)
         // Do not queue a down behind a suspended transcription: it would replay after completion.
         guard !sessionInFlight, !state.dictation.isBusy else {
+            // Keep the monitor until a rejected new hold ends. A duplicate down
+            // during recording still belongs to the current session.
+            if releaseInFlight || !sessionInFlight { isGestureCancelled = true }
             EchoLogger.debug("hotkey_rejected reason=busy")
             send(.runtimeOverrideUpdated("Status: busy - waiting for previous transcription"))
             return

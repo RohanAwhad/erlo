@@ -304,6 +304,7 @@ final class GlobalModifierMonitor: @unchecked Sendable {
             if isOptionPressedIncludingFallback() {
                 EchoLogger.debug("hotkey_recheck held=true streak=\(pollReleaseStreak)")
                 pollReleaseStreak = 0
+                sawEventReleaseCandidate = false
                 return
             }
 
@@ -323,7 +324,9 @@ final class GlobalModifierMonitor: @unchecked Sendable {
     }
 
     private func isOptionPressedIncludingFallback() -> Bool {
-        keyIsPressed(keyCode) || keyIsPressed(optionFallbackKeyCode)
+        // Per-key samples can both drop out. The unsided flag can sustain an
+        // existing hold (including the final release recheck), never start one.
+        keyIsPressed(keyCode) || keyIsPressed(optionFallbackKeyCode) || currentModifierFlags().contains(modifierFlag)
     }
 
     private func keyIsPressed(_ code: Int64) -> Bool {

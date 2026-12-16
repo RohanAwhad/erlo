@@ -12,6 +12,7 @@ Minimal macOS hold-to-talk transcription tool in Swift:
 
 - Hold `right option` by itself to record audio; activation remains immediate.
 - Release `right option` after an uninterrupted hold to transcribe via the selected provider.
+- If Echo is still transcribing when you press right Option again, release it and start a fresh hold once Echo is ready. An ignored hold stays ignored even if you switch providers.
 - Combining right Option with another key (including Backspace/Delete or another modifier) cancels and discards the recording without transcription, History or text insertion. Native shortcuts are untouched. The hold stays cancelled until Option is fully released; the HUD may briefly appear before the second key arrives.
 - Transcribed text is inserted at the active cursor (synthetic Unicode keystrokes; no clipboard write and no `Cmd+V` fallback).
 - Every successful transcript is saved automatically to a **History** tab — no toggle, no per-session opt-in.
@@ -69,7 +70,7 @@ transcript is inserted at the cursor. Without Accessibility/PostEvent the transc
 saved to History instead of typed, with matching guidance.
 The HUD appears only while recording. Release hides it while transcription runs;
 failures and empty results remain visible on the setup page.
-Saving/changing providers during a session affects the next session, not the active one.
+Provider changes apply to the next session. If the recorder returns an empty file, Echo discards it and reports missing audio without sending a request.
 
 ### OpenAI
 Paste an OpenAI API key and click **Save API Key**.
