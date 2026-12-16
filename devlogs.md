@@ -550,3 +550,13 @@ Remaining: verify the keyboard-trigger flow on device; observed-refresh the HAI 
 - No reinstall, TCC reset, provider call or login mutation was used to validate
   publication. This post-release audit is documentation only; the released app
   and immutable tag remain unchanged.
+
+## 2026-12-16
+
+### Recording reliability investigation, phases 1–4
+
+- Mapped [70 cases](docs/recording-reliability.md), added opt-in `LOGGING_LEVEL=debug` diagnostics and [14 offline tests](Tests/EchoTests/RecordingReliabilityTests.swift), and extended the close-window test. No hotkey policy changes.
+- Reproduced the premature stop in 10/10 independent simulated holds. Both Option key codes read up while the aggregate flag stayed set. Poll 24 ended capture at nominal 840 ms, hid the HUD and triggered transcription before the simulated 3 s release. A left-only sample during an active hold survived. [Local traces](logs/recording-reliability-k04HiHxV/verified-repetitions.log#L1-L10)
+- Four strict expected failures remain open. Cases 09 and 10 cover the poll-only and false-event release paths, 22 sends zero-byte audio to transcription, and 30 starts a rejected hold after monitor replacement. The [initial run](logs/recording-reliability-k04HiHxV/unclassified.log#L662-L694) exposed all four before classification.
+- Debug and release builds passed. [Full suite](logs/recording-reliability-k04HiHxV/final-full.log#L680-L719) ran 394 tests with four expected failures and no unexpected failures. The 10,000 seeded bounded-dropout scenarios and 1,000 recording cycles passed.
+- Physical input, microphone, OS grants, live transcription, patch comparison and fixes remain outside this run. The affected machine's cause is unconfirmed.

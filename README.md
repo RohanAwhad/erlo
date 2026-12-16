@@ -186,6 +186,12 @@ until it is repaired or moved aside. To recover, rename it (for example
 swift run
 ```
 
+For intermittent recording stops, launch a build containing the [recording
+diagnostics](docs/recording-reliability.md) with `LOGGING_LEVEL=debug` in its
+environment. This adds timing, hotkey, recorder, HUD and audio measurements to
+`~/logs/echo_diagnostics.log`. The extra trace is off by default. Treat the log
+as private and share only reviewed lines.
+
 ## Permissions
 
 Each permission row has its own **Grant** button. Grant makes the macOS access
