@@ -19,7 +19,8 @@ final class GlobalModifierMonitor: @unchecked Sendable {
     typealias Handler = () -> Void
 
     private enum SignalSource {
-        case event
+        case eventTap
+        case appKit
         case poll
     }
 
@@ -189,35 +190,37 @@ final class GlobalModifierMonitor: @unchecked Sendable {
         case .keyUp: type = .keyUp
         default: return
         }
-        handleKeyEvent(type: type, keyCode: Int64(event.keyCode),
+        handleKeyEvent(source: .appKit, type: type, keyCode: Int64(event.keyCode),
             flags: CGEventFlags(rawValue: UInt64(event.modifierFlags.rawValue)))
     }
 
     func handle(eventType: CGEventType, event: CGEvent) {
         if eventType == .tapDisabledByTimeout || eventType == .tapDisabledByUserInput {
+            EchoLogger.debug("hotkey_tap_disabled timeout=\(eventType == .tapDisabledByTimeout) pressed=\(isPressed)")
             if let eventTap {
                 CGEvent.tapEnable(tap: eventTap, enable: true)
             }
             return
         }
 
-        handleKeyEvent(type: eventType, keyCode: event.getIntegerValueField(.keyboardEventKeycode),
+        handleKeyEvent(source: .eventTap, type: eventType, keyCode: event.getIntegerValueField(.keyboardEventKeycode),
             flags: event.flags)
     }
 
-    private func handleKeyEvent(type: CGEventType, keyCode eventKeyCode: Int64, flags: CGEventFlags) {
+    private func handleKeyEvent(source: SignalSource, type: CGEventType, keyCode eventKeyCode: Int64, flags: CGEventFlags) {
         switch type {
         case .keyDown:
             otherKeysDown.insert(eventKeyCode)
-            if flags.contains(modifierFlag) { cancelPress() }
+            if flags.contains(modifierFlag) { cancelPress(source: source, reason: "ordinary_key") }
         case .keyUp:
             otherKeysDown.remove(eventKeyCode)
         case .flagsChanged:
             if eventKeyCode == keyCode {
-                processPressedState(flags.contains(modifierFlag), source: .event,
+                EchoLogger.debug("hotkey_event source=\(source) option_flag=\(flags.contains(modifierFlag)) pressed=\(isPressed)")
+                processPressedState(flags.contains(modifierFlag), source: source,
                     hasCombination: hasCombination(flags: flags))
             } else if flags.contains(modifierFlag) {
-                cancelPress()
+                cancelPress(source: source, reason: "modifier")
             }
         default:
             break
@@ -229,9 +232,10 @@ final class GlobalModifierMonitor: @unchecked Sendable {
             || Self.ordinaryKeyCodes.contains(where: keyState)
     }
 
-    private func cancelPress() {
+    private func cancelPress(source: SignalSource, reason: String) {
         guard isPressed, !isCancelled else { return }
         isCancelled = true
+        EchoLogger.debug("hotkey_cancel source=\(source) reason=\(reason)")
         onCancel()
     }
 
@@ -261,6 +265,7 @@ final class GlobalModifierMonitor: @unchecked Sendable {
             sawEventReleaseCandidate = false
             isPressed = true
             isCancelled = hasCombination
+            EchoLogger.debug("hotkey_down source=\(source) blocked_by_combo=\(hasCombination)")
             if isCancelled {
                 onCancel()
             } else {
@@ -270,30 +275,42 @@ final class GlobalModifierMonitor: @unchecked Sendable {
         }
 
         if nowPressed, isPressed {
+            if pollReleaseStreak > 0 {
+                EchoLogger.debug("hotkey_recovered source=\(source) streak=\(pollReleaseStreak)")
+            }
             pollReleaseStreak = 0
             sawEventReleaseCandidate = false
-            if hasCombination { cancelPress() }
+            if hasCombination { cancelPress(source: source, reason: "sampled_combo") }
             return
         }
 
         if !nowPressed, isPressed {
-            if source == .event {
+            if source != .poll {
                 sawEventReleaseCandidate = true
                 pollReleaseStreak = max(1, pollReleaseStreak)
                 return
             }
 
             pollReleaseStreak += 1
+            // Without a release event, require 24 clear polls (~840 ms) to ride out transient key-state loss.
             let releaseThreshold = sawEventReleaseCandidate ? pollReleaseThreshold : (pollReleaseThreshold * 6)
+            if pollReleaseStreak == (sawEventReleaseCandidate ? 2 : 1) {
+                EchoLogger.debug("hotkey_poll keys_up=true option_flag=\(currentModifierFlags().contains(modifierFlag))"
+                    + " threshold=\(releaseThreshold)")
+            }
             if pollReleaseStreak < releaseThreshold {
                 return
             }
 
             if isOptionPressedIncludingFallback() {
+                EchoLogger.debug("hotkey_recheck held=true streak=\(pollReleaseStreak)")
                 pollReleaseStreak = 0
+                sawEventReleaseCandidate = false
                 return
             }
 
+            EchoLogger.debug("hotkey_up source=poll event_candidate=\(sawEventReleaseCandidate) streak=\(pollReleaseStreak)"
+                + " option_flag=\(currentModifierFlags().contains(modifierFlag)) cancelled=\(isCancelled)")
             pollReleaseStreak = 0
             sawEventReleaseCandidate = false
             isPressed = false
@@ -308,7 +325,9 @@ final class GlobalModifierMonitor: @unchecked Sendable {
     }
 
     private func isOptionPressedIncludingFallback() -> Bool {
-        keyIsPressed(keyCode) || keyIsPressed(optionFallbackKeyCode)
+        // Per-key samples can both drop out. The unsided flag can sustain an
+        // existing hold (including the final release recheck), never start one.
+        keyIsPressed(keyCode) || keyIsPressed(optionFallbackKeyCode) || currentModifierFlags().contains(modifierFlag)
     }
 
     private func keyIsPressed(_ code: Int64) -> Bool {

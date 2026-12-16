@@ -338,6 +338,9 @@ final class MainPageIntegrationTests: OfflineTestCase {
         fixture.http.release(.transcription)
         await fixture.runtime.finishKeyEvents()
         await fixture.runtime.finishEffects()
+        XCTAssertEqual(fixture.runtime.state.dictation.controllerGeneration, generation)
+        XCTAssertEqual(fixture.storage.audio.snapshot().startCount, 1)
+        fixture.storage.monitors.last?.up()
         await waitForState(fixture.runtime) { $0.isMonitoring && $0.dictation.controllerGeneration != generation }
         XCTAssertEqual(fixture.storage.audio.snapshot().startCount, 1)
         XCTAssertEqual(fixture.storage.controllerConfigs.last?.geminiModel, "synthetic-m3-next-model")

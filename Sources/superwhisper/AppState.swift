@@ -297,7 +297,7 @@ enum DictationBehavior {
             return .ignoreShortHold
         }
 
-        guard let audioURL else {
+        guard let audioURL, byteCount > 0 else {
             return .missingAudio
         }
 

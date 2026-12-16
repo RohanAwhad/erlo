@@ -35,6 +35,36 @@ final class DictationControllerBehaviorTests: OfflineTestCase {
         )
     }
 
+    func testEmptyCaptureIsDiscardedOnceAndNextRecordingCanSucceed() async {
+        let runtime = DictationRuntimeBox()
+        let empty = TestPaths.root.appendingPathComponent("empty.m4a")
+        let valid = TestPaths.root.appendingPathComponent("valid.m4a")
+        runtime.stopURL = empty
+        runtime.byteCount = 0
+        runtime.nowQueue = [Date(timeIntervalSince1970: 10), Date(timeIntervalSince1970: 11)]
+        runtime.transcribeResult = .success("next")
+        let controller = DictationController(dependencies: runtime.dependencies, onUpdate: { update in
+            if let outcome = update.outcome { runtime.updateOutcomes.append(outcome) }
+        }, onStatus: { _ in })
+        await controller.handleKeyDown()
+        await controller.handleKeyUp()
+        await controller.handleKeyUp()
+        XCTAssertEqual(runtime.updateOutcomes, [.missingAudio])
+        XCTAssertEqual(runtime.removedFiles, [empty])
+        XCTAssertEqual(runtime.transcribeCallCount, 0)
+        XCTAssertTrue(runtime.recordedTexts.isEmpty)
+        XCTAssertTrue(runtime.outputTexts.isEmpty)
+
+        runtime.stopURL = valid
+        runtime.byteCount = 1_024
+        runtime.nowQueue = [Date(timeIntervalSince1970: 12), Date(timeIntervalSince1970: 13)]
+        await controller.handleKeyDown()
+        await controller.handleKeyUp()
+        XCTAssertEqual(runtime.transcribedAudioURLs, [valid])
+        XCTAssertEqual(runtime.removedFiles, [empty, valid])
+        XCTAssertEqual(runtime.outputTexts, ["next"])
+    }
+
     func testGivenValidHoldWhenKeyUpThenTranscribeOutputAndReady() async {
         let runtime = DictationRuntimeBox()
         runtime.startResult = true

@@ -1,3 +1,4 @@
+import Accelerate
 import AppKit
 import AVFoundation
 import Foundation
@@ -32,10 +33,14 @@ final class AudioRecorder: @unchecked Sendable {
 
         self.recorder = recorder
         self.outputURL = fileURL
+        EchoLogger.debug("audio_capture default_input_type=\(AVCaptureDevice.default(for: .audio)?.deviceType.rawValue ?? "unknown")")
         return true
     }
 
     func stop() -> URL? {
+        if let recorder {
+            EchoLogger.debug("audio_capture active_at_stop=\(recorder.isRecording) seconds=\(recorder.currentTime)")
+        }
         recorder?.stop()
         recorder = nil
         defer { outputURL = nil }
@@ -46,6 +51,23 @@ final class AudioRecorder: @unchecked Sendable {
         guard let recorder, recorder.isRecording else { return nil }
         recorder.updateMeters()
         return recorder.averagePower(forChannel: 0)
+    }
+
+    /// Inspect finalized mono audio in bounded chunks. File size alone includes container overhead.
+    static func captureSummary(_ url: URL) -> String {
+        guard let file = try? AVAudioFile(forReading: url),
+              let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: 4096),
+              let samples = buffer.floatChannelData?[0] else { return "decode=unreadable" }
+        var frames = 0
+        var peak: Float = 0
+        while file.framePosition < file.length {
+            guard (try? file.read(into: buffer)) != nil, buffer.frameLength > 0 else { return "decode=incomplete" }
+            var chunkPeak: Float = 0
+            vDSP_maxmgv(samples, 1, &chunkPeak, vDSP_Length(buffer.frameLength))
+            peak = max(peak, chunkPeak)
+            frames += Int(buffer.frameLength)
+        }
+        return "decoded_frames=\(frames) seconds=\(Double(frames) / file.processingFormat.sampleRate) peak=\(peak)"
     }
 
     private func temporaryRecordingURL() -> URL {
@@ -270,7 +292,10 @@ struct DictationDependencies: Sendable {
             stopRecording: {
                 recorder.stop()
             },
-            transcribe: transcribe,
+            transcribe: { url in
+                EchoLogger.debug("audio_finalized \(AudioRecorder.captureSummary(url))")
+                return await transcribe(url)
+            },
             outputText: { text in
                 TextPaster.insertAtCursor(text)
             },
@@ -316,6 +341,8 @@ actor DictationController {
     private var elapsedSeconds: TimeInterval = 0
     private var sampler: Task<Void, Never>?
     private var isRetired = false
+    private var meterUnavailable = false
+    private var traceID: String { sessionID?.uuidString ?? "none" }
 
     init(
         transcribe: @escaping @Sendable (URL) async -> Result<String, TranscriptionError>,
@@ -362,7 +389,9 @@ actor DictationController {
         case .startRecording:
             sessionID = UUID()
             elapsedSeconds = 0
+            meterUnavailable = false
             guard dependencies.startRecording() else {
+                EchoLogger.debug("recording_start session=\(traceID) success=false")
                 onStatus("Status: failed to start microphone recording")
                 publish(outcome: .failedToStart)
                 return
@@ -370,6 +399,7 @@ actor DictationController {
 
             state.phase = .recording
             recordingStartClock = currentTime()
+            EchoLogger.debug("recording_start session=\(traceID) success=true")
             onStatus("Status: recording... (right option is active)")
             publish()
             startSampler()
@@ -390,6 +420,7 @@ actor DictationController {
         let audioURL = dependencies.stopRecording()
         recordingStartClock = nil
         let byteCount = dependencies.byteCount(audioURL)
+        EchoLogger.debug("recording_stop session=\(traceID) reason=release seconds=\(elapsedSeconds) bytes=\(byteCount)")
 
         let decision = DictationBehavior.keyUpDecision(
             for: .recording,
@@ -411,6 +442,7 @@ actor DictationController {
             onStatus("Status: hold key slightly longer")
             publish(outcome: .shortHold)
         case .missingAudio:
+            if let audioURL { dependencies.removeFile(audioURL) }
             state.phase = .idle
             onStatus("Status: captured audio missing")
             publish(outcome: .missingAudio)
@@ -421,7 +453,10 @@ actor DictationController {
             publish()
 
             let transcribingSession = sessionID
+            let started = ProcessInfo.processInfo.systemUptime
             let result = await dependencies.transcribe(audioURL)
+            EchoLogger.debug("transcription_end session=\(traceID) seconds=\(ProcessInfo.processInfo.systemUptime - started)"
+                + " success=\((try? result.get()) != nil)")
             // An in-flight consumer owns the file until it returns, even after shutdown.
             dependencies.removeFile(audioURL)
             guard !isRetired, !Task.isCancelled, sessionID == transcribingSession else { return }
@@ -457,6 +492,7 @@ actor DictationController {
         guard state.phase == .recording else { return }
         cancelSampler()
         updateElapsed()
+        EchoLogger.debug("recording_stop session=\(traceID) reason=cancel seconds=\(elapsedSeconds)")
         if let audioURL = dependencies.stopRecording() {
             dependencies.removeFile(audioURL)
         }
@@ -472,6 +508,7 @@ actor DictationController {
         cancelSampler()
         if state.phase == .recording {
             updateElapsed()
+            EchoLogger.debug("recording_stop session=\(traceID) reason=shutdown seconds=\(elapsedSeconds)")
             if let audioURL = dependencies.stopRecording() {
                 dependencies.removeFile(audioURL)
             }
@@ -521,7 +558,12 @@ actor DictationController {
     private func sample(sessionID: UUID) {
         guard !isRetired, state.phase == .recording, self.sessionID == sessionID else { return }
         updateElapsed()
-        publish(level: RecordingMeter.normalize(decibels: dependencies.averagePower()))
+        let power = dependencies.averagePower()
+        if meterUnavailable != (power == nil) {
+            meterUnavailable = power == nil
+            EchoLogger.debug("recording_meter session=\(traceID) unavailable=\(meterUnavailable)")
+        }
+        publish(level: RecordingMeter.normalize(decibels: power))
     }
 
     private func publish(level: Float? = nil, outcome: DictationOutcome? = nil) {

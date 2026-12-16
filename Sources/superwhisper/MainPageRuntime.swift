@@ -136,8 +136,18 @@ final class MainPageRuntime {
 
     func send(_ event: AppEvent) {
         guard !isShutdown else { return }
+        let previousRecording = state.dictation.recording?.sessionID
         let effects = store.send(event)
         render()
+        if EchoLogger.isDebugEnabled, previousRecording != state.dictation.recording?.sessionID {
+            // Trace the accepted projection. Actual panel visibility needs a separate observation.
+            if let recording = state.dictation.recording {
+                EchoLogger.debug("recording_hud show session=\(recording.sessionID)")
+            } else if let previousRecording {
+                let phase = state.dictation.latest.map { String(describing: $0.phase) } ?? "retired"
+                EchoLogger.debug("recording_hud hide session=\(previousRecording) phase=\(phase)")
+            }
+        }
         apply(effects)
     }
 
@@ -216,10 +226,14 @@ final class MainPageRuntime {
     }
 
     func hotkeyDown() {
-        guard !isShutdown, let controller, !isReplacingController else { return }
+        guard !isShutdown, let controller, !isReplacingController, !isGestureCancelled else { return }
         send(.hotkeyDownObserved)
         // Do not queue a down behind a suspended transcription: it would replay after completion.
         guard !sessionInFlight, !state.dictation.isBusy else {
+            // Keep the monitor until a rejected new hold ends. A duplicate down
+            // during recording still belongs to the current session.
+            if releaseInFlight || !sessionInFlight { isGestureCancelled = true }
+            EchoLogger.debug("hotkey_rejected reason=busy")
             send(.runtimeOverrideUpdated("Status: busy - waiting for previous transcription"))
             return
         }
@@ -509,6 +523,9 @@ final class MainPageRuntime {
         let retiring = controller
         controller = nil
         controllerConfig = nil
+        if let recording = state.dictation.recording {
+            EchoLogger.debug("recording_hud hide session=\(recording.sessionID) phase=shutdown")
+        }
         _ = store.send(.connectionTestCancelled)
         _ = store.send(.dictationControllerChanged(nil))
         _ = store.send(.monitoringUpdated(isMonitoring: false, backendDescription: "none"))

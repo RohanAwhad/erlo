@@ -50,6 +50,9 @@ final class WindowLifecycleTests: OfflineTestCase {
         XCTAssertTrue(delegate.windowController.window === original)
         XCTAssertEqual(ledger.shownWindows, Array(repeating: ObjectIdentifier(delegate.windowController), count: 3))
         XCTAssertEqual(fixture.monitors.count, 1)
+        original.performClose(nil)
+        XCTAssertTrue(delegate.recordingHUD.isPresented)
+        XCTAssertEqual(fixture.audio.snapshot().stopCount, 0)
         fixture.audio.configure { $0.time = 10.5 }
         fixture.monitors[0].up()
         await delegate.runtime.finishKeyEvents()
