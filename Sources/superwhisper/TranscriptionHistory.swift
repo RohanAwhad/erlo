@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 struct TranscriptionHistoryEntry: Codable, Equatable, Sendable, Identifiable {
     let id: UUID
@@ -44,6 +45,12 @@ enum HistoryRecordOutcome: Equatable, Sendable {
     case failed(HistoryStoreFailure)
 }
 
+enum HistoryDraftResult: Equatable, Sendable {
+    case saved(TranscriptionHistoryEntry)
+    case retired
+    case failed(HistoryStoreFailure)
+}
+
 /// Transient, reducer-owned history view state. Persisted state lives only in the
 /// version-1 document owned by `TranscriptionHistoryStore`.
 struct HistoryProjection: Equatable, Sendable {
@@ -69,15 +76,26 @@ struct HistoryProjection: Equatable, Sendable {
         statusText = nil
     }
 
-    /// Idempotent: an outcome whose entry id is already projected is ignored.
+    /// Upserts by id: a terminal save with an existing id replaces its text in place.
     mutating func record(_ outcome: HistoryRecordOutcome) {
         switch outcome {
         case let .saved(entry):
             guard isSavedAfterLastClear(entry) else { return }
-            insertNewestFirst(entry)
+            upsert(entry)
         case let .failed(failure):
             if failure == .unreadableExistingFile { condition = .unreadable }
             statusText = HistoryStatusText.saveFailed(failure)
+        }
+    }
+
+    /// Folds a preview-created draft change. It never changes `statusText`.
+    mutating func applyDraftChange(_ change: HistoryDraftChange) {
+        switch change {
+        case let .upserted(entry):
+            guard isSavedAfterLastClear(entry) else { return }
+            upsert(entry)
+        case let .removed(id):
+            entries.removeAll { $0.id == id }
         }
     }
 
@@ -110,6 +128,15 @@ struct HistoryProjection: Equatable, Sendable {
         guard !entries.contains(where: { $0.id == entry.id }) else { return }
         entries.insert(entry, at: 0)
         if entries.count > cap { entries.removeLast(entries.count - cap) }
+    }
+
+    private mutating func upsert(_ entry: TranscriptionHistoryEntry) {
+        if let index = entries.firstIndex(where: { $0.id == entry.id }) {
+            guard entries[index].text != entry.text else { return }
+            entries[index] = entry
+            return
+        }
+        insertNewestFirst(entry)
     }
 }
 
@@ -174,6 +201,11 @@ actor TranscriptionHistoryStore {
     private let cap: Int
     private var cachedEntries: [TranscriptionHistoryEntry]?
     private var cachedCondition: HistoryStoreCondition?
+    private nonisolated let clearEpochMirror = OSAllocatedUnfairLock<UInt64>(initialState: 0)
+    private var retiredIDs: Set<UUID> = []
+    /// Entries produced by a final append/replace. A late preview write or removal
+    /// may never overwrite, delete or duplicate one of these.
+    private var finalizedEntryIDs: Set<UUID> = []
 
     init(fileURL: URL, cap: Int = TranscriptionHistoryStore.defaultCap) {
         self.fileURL = fileURL
@@ -195,7 +227,25 @@ actor TranscriptionHistoryStore {
         }
     }
 
+    func currentClearEpoch() -> UInt64 {
+        clearEpochMirror.withLock { $0 }
+    }
+
+    /// Synchronous epoch snapshot so a recording session can capture the epoch at
+    /// recording start without a suspension window in which a Clear could slip in.
+    nonisolated var clearEpochSnapshot: UInt64 {
+        clearEpochMirror.withLock { $0 }
+    }
+
     func append(text: String, recordedAt: Date) -> Result<TranscriptionHistoryEntry, HistoryStoreFailure> {
+        append(text: text, recordedAt: recordedAt, replacingDraftID: nil)
+    }
+
+    func append(
+        text: String,
+        recordedAt: Date,
+        replacingDraftID: UUID?
+    ) -> Result<TranscriptionHistoryEntry, HistoryStoreFailure> {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         // Defensive only: the M2 seam offers only non-empty trimmed transcripts and a
         // finite clock, so neither rejection is reachable in production. The failure
@@ -211,8 +261,26 @@ actor TranscriptionHistoryStore {
         }
         let current = loadForMutation()
         guard current.condition == .readable else { return .failure(.unreadableExistingFile) }
-        let entry = TranscriptionHistoryEntry(recordedAt: recordedAt, text: trimmed)
         var updated = current.entries
+        if let replacingDraftID,
+           let index = updated.firstIndex(where: { $0.id == replacingDraftID }) {
+            let replaced = TranscriptionHistoryEntry(
+                id: updated[index].id,
+                recordedAt: updated[index].recordedAt,
+                text: trimmed
+            )
+            updated[index] = replaced
+            guard write(updated) else {
+                EchoLogger.log("history_saved_failed reason=write_failed total=\(current.entries.count)")
+                return .failure(.writeFailed)
+            }
+            cachedEntries = updated
+            cachedCondition = .readable
+            finalizedEntryIDs.insert(replaced.id)
+            EchoLogger.log("history_replaced id=\(replaced.id) chars=\(replaced.text.count) total=\(updated.count)")
+            return .success(replaced)
+        }
+        let entry = TranscriptionHistoryEntry(recordedAt: recordedAt, text: trimmed)
         updated.insert(entry, at: 0)
         var droppedID: UUID?
         while updated.count > cap, !updated.isEmpty {
@@ -224,8 +292,69 @@ actor TranscriptionHistoryStore {
         }
         cachedEntries = updated
         cachedCondition = .readable
+        finalizedEntryIDs.insert(entry.id)
         EchoLogger.log("history_saved id=\(entry.id) chars=\(entry.text.count) total=\(updated.count)\(droppedID.map { " dropped_id=\($0.uuidString)" } ?? "")")
         return .success(entry)
+    }
+
+    func upsertPreviewDraft(
+        id: UUID,
+        text: String,
+        recordedAt: Date,
+        sessionClearEpoch: UInt64
+    ) -> HistoryDraftResult {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, recordedAt.timeIntervalSinceReferenceDate.isFinite else {
+            EchoLogger.log("history_draft_rejected reason=invalid_text_or_timestamp")
+            return .failed(.writeFailed)
+        }
+        guard sessionClearEpoch == currentClearEpoch(), !retiredIDs.contains(id),
+              !finalizedEntryIDs.contains(id) else {
+            EchoLogger.log("history_draft_retired id=\(id)")
+            return .retired
+        }
+        let current = loadForMutation()
+        guard current.condition == .readable else { return .failed(.unreadableExistingFile) }
+        var updated = current.entries
+        let entry: TranscriptionHistoryEntry
+        if let index = updated.firstIndex(where: { $0.id == id }) {
+            entry = TranscriptionHistoryEntry(id: id, recordedAt: updated[index].recordedAt, text: trimmed)
+            updated[index] = entry
+        } else {
+            entry = TranscriptionHistoryEntry(id: id, recordedAt: recordedAt, text: trimmed)
+            updated.insert(entry, at: 0)
+            while updated.count > cap, !updated.isEmpty {
+                updated.remove(at: Self.oldestIndex(in: updated))
+            }
+        }
+        guard write(updated) else {
+            EchoLogger.log("history_draft_failed id=\(id) reason=write_failed total=\(current.entries.count)")
+            return .failed(.writeFailed)
+        }
+        cachedEntries = updated
+        cachedCondition = .readable
+        EchoLogger.log("history_draft_saved id=\(id) chars=\(entry.text.count) total=\(updated.count)")
+        return .saved(entry)
+    }
+
+    func removePreviewDraft(id: UUID) -> Result<Void, HistoryStoreFailure> {
+        guard !finalizedEntryIDs.contains(id) else {
+            EchoLogger.log("history_draft_remove_skipped_final id=\(id)")
+            return .success(())
+        }
+        retiredIDs.insert(id)
+        let current = loadForMutation()
+        guard current.condition == .readable else { return .failure(.unreadableExistingFile) }
+        guard current.entries.contains(where: { $0.id == id }) else { return .success(()) }
+        let updated = current.entries.filter { $0.id != id }
+        guard write(updated) else {
+            EchoLogger.log("history_draft_remove_failed id=\(id) reason=write_failed")
+            return .failure(.writeFailed)
+        }
+        cachedEntries = updated
+        cachedCondition = .readable
+        EchoLogger.log("history_draft_removed id=\(id) total=\(updated.count)")
+        return .success(())
     }
 
     func clearAll() -> Result<Void, HistoryStoreFailure> {
@@ -235,6 +364,8 @@ actor TranscriptionHistoryStore {
             EchoLogger.log("history_clear_failed reason=write_failed total=\(current.entries.count)")
             return .failure(.writeFailed)
         }
+        retiredIDs.formUnion(current.entries.map(\.id))
+        clearEpochMirror.withLock { $0 &+= 1 }
         cachedEntries = []
         cachedCondition = .readable
         EchoLogger.log("history_cleared removed=\(current.entries.count)")

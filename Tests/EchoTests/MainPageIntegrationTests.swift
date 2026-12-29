@@ -330,7 +330,7 @@ final class MainPageIntegrationTests: OfflineTestCase {
         fixture.storage.monitors.last?.up()
         await fixture.http.waitForRequests(1)
         await waitForState(fixture.runtime) { $0.dictation.latest?.phase == .transcribing }
-        XCTAssertFalse(fixture.delegate.recordingHUD.isPresented)
+        XCTAssertTrue(fixture.delegate.recordingHUD.isPresented)
         fixture.storage.monitors.last?.down()
         let oldRequest = try XCTUnwrap(fixture.http.requests.last)
         XCTAssertEqual(oldRequest.url?.path, "/v1/audio/transcriptions")

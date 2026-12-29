@@ -7,6 +7,8 @@ final class AudioRecorder: @unchecked Sendable {
     private var recorder: AVAudioRecorder?
     private var outputURL: URL?
 
+    var currentRecordingURL: URL? { outputURL }
+
     func start() -> Bool {
         if let staleURL = stop() {
             try? FileManager.default.removeItem(at: staleURL)
@@ -190,6 +192,29 @@ enum DictationOutcome: Equatable, Sendable {
     case cancelled
 }
 
+struct LiveTranscriptPreview: Equatable, Sendable {
+    let text: String
+    let revision: UInt64
+}
+
+enum HistoryDraftChange: Equatable, Sendable {
+    case upserted(TranscriptionHistoryEntry)
+    case removed(UUID)
+}
+
+extension TranscriptionError {
+    static func isTransient(_ error: TranscriptionError) -> Bool {
+        switch error {
+        case .transportUnavailable:
+            return true
+        case let .api(statusCode, _):
+            return statusCode == 408 || statusCode == 429 || (500...599).contains(statusCode)
+        case .audioUnreadable, .malformedResponse:
+            return false
+        }
+    }
+}
+
 struct DictationUpdate: Equatable, Sendable {
     let controllerGeneration: UUID
     let sessionID: UUID
@@ -199,6 +224,32 @@ struct DictationUpdate: Equatable, Sendable {
     let normalizedLevel: Float?
     let engineLabel: String
     let outcome: DictationOutcome?
+    let preview: LiveTranscriptPreview?
+    let historyDraft: HistoryDraftChange?
+
+    init(
+        controllerGeneration: UUID,
+        sessionID: UUID,
+        sequence: UInt64,
+        phase: DictationPhase,
+        elapsedSeconds: TimeInterval,
+        normalizedLevel: Float?,
+        engineLabel: String,
+        outcome: DictationOutcome?,
+        preview: LiveTranscriptPreview? = nil,
+        historyDraft: HistoryDraftChange? = nil
+    ) {
+        self.controllerGeneration = controllerGeneration
+        self.sessionID = sessionID
+        self.sequence = sequence
+        self.phase = phase
+        self.elapsedSeconds = elapsedSeconds
+        self.normalizedLevel = normalizedLevel
+        self.engineLabel = engineLabel
+        self.outcome = outcome
+        self.preview = preview
+        self.historyDraft = historyDraft
+    }
 }
 
 enum RecordingMeter {
@@ -224,6 +275,9 @@ enum RecordingMeter {
 }
 
 struct DictationDependencies: Sendable {
+    static let previewTickInterval: TimeInterval = 3.0
+    static let defaultAttemptTimeout: TimeInterval = 15.0
+
     let startRecording: @Sendable () -> Bool
     let stopRecording: @Sendable () -> URL?
     let transcribe: @Sendable (URL) async -> Result<String, TranscriptionError>
@@ -237,6 +291,20 @@ struct DictationDependencies: Sendable {
     let averagePower: @Sendable () -> Float?
     let meterTicks: @Sendable () -> AsyncStream<Void>
     let monotonicTime: (@Sendable () -> TimeInterval)?
+    let currentAudioURL: @Sendable () -> URL?
+    let previewTicks: @Sendable () -> AsyncStream<Void>
+    let previewSleep: (@Sendable (TimeInterval) async -> Void)?
+    let snapshotAudio: @Sendable (URL) async -> URL?
+    let currentClearEpoch: @Sendable () async -> UInt64
+    /// Synchronous clear-epoch snapshot captured at recording start without a
+    /// suspension gap. Production supplies it; nil falls back to the async seam for legacy callers.
+    let currentClearEpochSnapshot: (@Sendable () -> UInt64)?
+    let previewDraftUpsert: @Sendable (UUID, String, Date, UInt64) async -> HistoryDraftResult
+    let previewDraftRemove: @Sendable (UUID) async -> Result<Void, HistoryStoreFailure>
+    let finalTranscript: @Sendable (UUID?, String, Date) async -> Result<TranscriptionHistoryEntry, HistoryStoreFailure>
+    let retryJitter: (@Sendable () -> Double)?
+    let retrySleep: (@Sendable (TimeInterval) async -> Void)?
+    let attemptTimeout: TimeInterval
 
     init(
         startRecording: @escaping @Sendable () -> Bool,
@@ -249,7 +317,21 @@ struct DictationDependencies: Sendable {
         removeFile: @escaping @Sendable (URL) -> Void,
         averagePower: @escaping @Sendable () -> Float? = { nil },
         meterTicks: @escaping @Sendable () -> AsyncStream<Void> = { AsyncStream { $0.finish() } },
-        monotonicTime: (@Sendable () -> TimeInterval)? = nil
+        monotonicTime: (@Sendable () -> TimeInterval)? = nil,
+        currentAudioURL: @escaping @Sendable () -> URL? = { nil },
+        previewTicks: (@Sendable () -> AsyncStream<Void>)? = nil,
+        previewSleep: (@Sendable (TimeInterval) async -> Void)? = nil,
+        snapshotAudio: @escaping @Sendable (URL) async -> URL? = { _ in nil },
+        currentClearEpoch: @escaping @Sendable () async -> UInt64 = { 0 },
+        currentClearEpochSnapshot: (@Sendable () -> UInt64)? = nil,
+        previewDraftUpsert: @escaping @Sendable (UUID, String, Date, UInt64) async -> HistoryDraftResult = { _, _, _, _ in
+            .failed(.writeFailed)
+        },
+        previewDraftRemove: @escaping @Sendable (UUID) async -> Result<Void, HistoryStoreFailure> = { _ in .success(()) },
+        finalTranscript: (@Sendable (UUID?, String, Date) async -> Result<TranscriptionHistoryEntry, HistoryStoreFailure>)? = nil,
+        retryJitter: (@Sendable () -> Double)? = nil,
+        retrySleep: (@Sendable (TimeInterval) async -> Void)? = nil,
+        attemptTimeout: TimeInterval = DictationDependencies.defaultAttemptTimeout
     ) {
         self.startRecording = startRecording
         self.stopRecording = stopRecording
@@ -262,6 +344,47 @@ struct DictationDependencies: Sendable {
         self.averagePower = averagePower
         self.meterTicks = meterTicks
         self.monotonicTime = monotonicTime
+        self.currentAudioURL = currentAudioURL
+        if let previewTicks {
+            self.previewTicks = previewTicks
+        } else if let previewSleep {
+            self.previewTicks = { DictationDependencies.previewTickStream(sleep: previewSleep) }
+        } else {
+            self.previewTicks = { AsyncStream { $0.finish() } }
+        }
+        self.previewSleep = previewSleep
+        self.snapshotAudio = snapshotAudio
+        self.currentClearEpoch = currentClearEpoch
+        self.currentClearEpochSnapshot = currentClearEpochSnapshot
+        self.previewDraftUpsert = previewDraftUpsert
+        self.previewDraftRemove = previewDraftRemove
+        self.finalTranscript = finalTranscript ?? { _, text, date in
+            await recordTranscript(text, date)
+        }
+        self.retryJitter = retryJitter
+        self.retrySleep = retrySleep
+        self.attemptTimeout = attemptTimeout
+    }
+
+    /// Production tick source: sleep 3.0 s, then yield once. The next sleep only
+    /// begins when the consumer asks for the next tick, after its attempt returned.
+    static func previewTickStream(
+        sleep: @escaping @Sendable (TimeInterval) async -> Void
+    ) -> AsyncStream<Void> {
+        AsyncStream(unfolding: {
+            guard !Task.isCancelled else { return nil }
+            await sleep(previewTickInterval)
+            return Task.isCancelled ? nil : ()
+        })
+    }
+
+    /// Whole-buffer byte snapshot of the active recording to a unique temporary URL.
+    static func snapshotWholeFile(_ url: URL) -> URL? {
+        guard let data = try? Data(contentsOf: url), !data.isEmpty else { return nil }
+        let destination = URL(fileURLWithPath: NSTemporaryDirectory())
+            .appendingPathComponent("echo-preview-\(UUID().uuidString).m4a")
+        guard (try? data.write(to: destination, options: .atomic)) != nil else { return nil }
+        return destination
     }
 
     /// The single production save closure. It trims and refuses empty text before the store is
@@ -285,6 +408,9 @@ struct DictationDependencies: Sendable {
         historyStore: TranscriptionHistoryStore
     ) -> DictationDependencies {
         let recorder = AudioRecorder()
+        let sleep: @Sendable (TimeInterval) async -> Void = { seconds in
+            try? await Task.sleep(for: .seconds(seconds))
+        }
         return DictationDependencies(
             startRecording: {
                 recorder.start()
@@ -321,8 +447,151 @@ struct DictationDependencies: Sendable {
             },
             monotonicTime: {
                 ProcessInfo.processInfo.systemUptime
-            }
+            },
+            currentAudioURL: {
+                recorder.currentRecordingURL
+            },
+            previewSleep: sleep,
+            snapshotAudio: { url in
+                DictationDependencies.snapshotWholeFile(url)
+            },
+            currentClearEpoch: {
+                await historyStore.currentClearEpoch()
+            },
+            currentClearEpochSnapshot: {
+                historyStore.clearEpochSnapshot
+            },
+            previewDraftUpsert: { id, text, recordedAt, sessionClearEpoch in
+                await historyStore.upsertPreviewDraft(
+                    id: id,
+                    text: text,
+                    recordedAt: recordedAt,
+                    sessionClearEpoch: sessionClearEpoch
+                )
+            },
+            previewDraftRemove: { id in
+                await historyStore.removePreviewDraft(id: id)
+            },
+            finalTranscript: { draftID, text, recordedAt in
+                await historyStore.append(text: text, recordedAt: recordedAt, replacingDraftID: draftID)
+            },
+            retryJitter: {
+                Double.random(in: 0..<1)
+            },
+            retrySleep: sleep
         )
+    }
+}
+
+private enum TimedTranscriptionOutcome: Sendable {
+    case completed(Result<String, TranscriptionError>)
+    case timedOut
+    case cancelled
+}
+
+private final class TranscriptionAttemptGate: @unchecked Sendable {
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<TimedTranscriptionOutcome, Never>?
+    private var finished = false
+    private var pending: TimedTranscriptionOutcome?
+
+    func install(_ continuation: CheckedContinuation<TimedTranscriptionOutcome, Never>) {
+        lock.lock()
+        if let pending {
+            lock.unlock()
+            continuation.resume(returning: pending)
+            return
+        }
+        self.continuation = continuation
+        lock.unlock()
+    }
+
+    func finish(_ outcome: TimedTranscriptionOutcome) {
+        lock.lock()
+        guard !finished else {
+            lock.unlock()
+            return
+        }
+        finished = true
+        let continuation = self.continuation
+        self.continuation = nil
+        if continuation == nil {
+            pending = outcome
+        }
+        lock.unlock()
+        continuation?.resume(returning: outcome)
+    }
+}
+
+private final class RetryWaitGate: @unchecked Sendable {
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<Void, Never>?
+    private var finished = false
+
+    func install(_ continuation: CheckedContinuation<Void, Never>) {
+        lock.lock()
+        if finished {
+            lock.unlock()
+            continuation.resume()
+            return
+        }
+        self.continuation = continuation
+        lock.unlock()
+    }
+
+    func finish() {
+        lock.lock()
+        guard !finished else {
+            lock.unlock()
+            return
+        }
+        finished = true
+        let continuation = self.continuation
+        self.continuation = nil
+        lock.unlock()
+        continuation?.resume()
+    }
+}
+
+private final class FinalAudioCleanup: @unchecked Sendable {
+    private let lock = NSLock()
+    private let url: URL
+    private let remove: @Sendable (URL) -> Void
+    private var consumers = 0
+    private var isClosed = false
+    private var isRemoved = false
+
+    init(url: URL, remove: @escaping @Sendable (URL) -> Void) {
+        self.url = url
+        self.remove = remove
+    }
+
+    func addConsumer() {
+        lock.lock()
+        consumers += 1
+        lock.unlock()
+    }
+
+    func consumerFinished() {
+        lock.lock()
+        consumers -= 1
+        let shouldRemove = readyToRemove()
+        lock.unlock()
+        if shouldRemove { remove(url) }
+    }
+
+    func close() {
+        lock.lock()
+        isClosed = true
+        let shouldRemove = readyToRemove()
+        lock.unlock()
+        if shouldRemove { remove(url) }
+    }
+
+    private func readyToRemove() -> Bool {
+        guard isClosed, consumers <= 0, !isRemoved else { return false }
+        isRemoved = true
+        return true
     }
 }
 
@@ -332,7 +601,7 @@ actor DictationController {
     private let onUpdate: (@Sendable (DictationUpdate) -> Void)?
     private let providerLabel: String
     private let engineLabel: String
-    let controllerGeneration: UUID
+    nonisolated let controllerGeneration: UUID
 
     private var state = DictationState()
     private var sessionID: UUID?
@@ -342,6 +611,20 @@ actor DictationController {
     private var sampler: Task<Void, Never>?
     private var isRetired = false
     private var meterUnavailable = false
+    private var previewTask: Task<Void, Never>?
+    private var currentPreview: LiveTranscriptPreview?
+    private var previewRevision: UInt64 = 0
+    private var previewDraftID: UUID?
+    private var previewDraftRecordedAt: Date?
+    private var previewAttemptToken: UUID?
+    private var sessionClearEpoch: UInt64 = 0
+    private var previewHistorySuppressed = false
+    /// Final entries saved by this controller, across sessions. A late preview write
+    /// or removal must never overwrite, delete or duplicate one of these.
+    private var finalizedEntries: [UUID: TranscriptionHistoryEntry] = [:]
+    private var currentAttemptGate: TranscriptionAttemptGate?
+    private var retryWaitGate: RetryWaitGate?
+    private var isCancelling = false
     private var traceID: String { sessionID?.uuidString ?? "none" }
 
     init(
@@ -381,33 +664,47 @@ actor DictationController {
         state.phase != .idle
     }
 
-    func handleKeyDown() {
-        guard !isRetired, !Task.isCancelled else { return }
+    func handleKeyDown() async {
+        guard !isRetired, !Task.isCancelled, !isCancelling else { return }
         switch DictationBehavior.keyDownDecision(for: state.phase) {
         case .busy:
             onStatus("Status: busy - waiting for previous transcription")
         case .startRecording:
-            sessionID = UUID()
+            let session = UUID()
+            sessionID = session
             elapsedSeconds = 0
             meterUnavailable = false
+            resetPreviewState()
             guard dependencies.startRecording() else {
-                EchoLogger.debug("recording_start session=\(traceID) success=false")
+                EchoLogger.debug("recording_start session=\(session.uuidString) success=false")
                 onStatus("Status: failed to start microphone recording")
                 publish(outcome: .failedToStart)
                 return
             }
-
             state.phase = .recording
             recordingStartClock = currentTime()
-            EchoLogger.debug("recording_start session=\(traceID) success=true")
+            EchoLogger.debug("recording_start session=\(session.uuidString) success=true")
             onStatus("Status: recording... (right option is active)")
-            publish()
-            startSampler()
+            if let snapshotEpoch = dependencies.currentClearEpochSnapshot?() {
+                // Capture the epoch synchronously at recording start: no suspension
+                // gap in which a Clear could slip between start and capture.
+                sessionClearEpoch = snapshotEpoch
+                publish()
+                startSampler()
+                startPreviewLoop(sessionID: session)
+            } else {
+                publish()
+                startSampler()
+                let clearEpoch = await dependencies.currentClearEpoch()
+                guard !isRetired, state.phase == .recording, sessionID == session else { return }
+                sessionClearEpoch = clearEpoch
+                startPreviewLoop(sessionID: session)
+            }
         }
     }
 
     func handleKeyUp() async {
-        guard !isRetired, !Task.isCancelled else { return }
+        guard !isRetired, !Task.isCancelled, !isCancelling else { return }
         guard state.phase == .recording else {
             if state.phase == .idle {
                 onStatus("Status: hold right option to record")
@@ -415,6 +712,8 @@ actor DictationController {
             return
         }
 
+        let session = sessionID
+        invalidatePreviewForRelease()
         cancelSampler()
         updateElapsed()
         let audioURL = dependencies.stopRecording()
@@ -435,43 +734,93 @@ actor DictationController {
             onStatus("Status: hold right option to record")
             publish()
         case .ignoreShortHold:
-            if let audioURL {
-                dependencies.removeFile(audioURL)
-            }
+            if let audioURL { dependencies.removeFile(audioURL) }
+            var draftChange: HistoryDraftChange?
+            if let session { draftChange = await discardPreviewDraft(session: session) }
+            guard !isRetired, !Task.isCancelled, sessionID == session else { return }
             state.phase = .idle
             onStatus("Status: hold key slightly longer")
-            publish(outcome: .shortHold)
+            publish(outcome: .shortHold, historyDraft: draftChange)
         case .missingAudio:
             if let audioURL { dependencies.removeFile(audioURL) }
+            var draftChange: HistoryDraftChange?
+            if let session { draftChange = await discardPreviewDraft(session: session) }
+            guard !isRetired, !Task.isCancelled, sessionID == session else { return }
             state.phase = .idle
             onStatus("Status: captured audio missing")
-            publish(outcome: .missingAudio)
+            publish(outcome: .missingAudio, historyDraft: draftChange)
         case let .transcribe(audioURL, byteCount):
-            EchoLogger.log("recording_file bytes=\(byteCount)")
-            state.phase = .transcribing
-            onStatus("Status: transcribing... (captured \(byteCount) bytes)")
-            publish()
+            await transcribeFinal(audioURL: audioURL, byteCount: byteCount, session: session)
+        }
+    }
 
-            let transcribingSession = sessionID
-            let started = ProcessInfo.processInfo.systemUptime
-            let result = await dependencies.transcribe(audioURL)
-            EchoLogger.debug("transcription_end session=\(traceID) seconds=\(ProcessInfo.processInfo.systemUptime - started)"
-                + " success=\((try? result.get()) != nil)")
-            // An in-flight consumer owns the file until it returns, even after shutdown.
-            dependencies.removeFile(audioURL)
+    private func transcribeFinal(audioURL: URL, byteCount: Int, session: UUID?) async {
+        EchoLogger.log("recording_file bytes=\(byteCount)")
+        state.phase = .transcribing
+        onStatus("Status: transcribing... (captured \(byteCount) bytes)")
+        publish()
+
+        let transcribingSession = session
+        let started = ProcessInfo.processInfo.systemUptime
+        let cleanup = FinalAudioCleanup(url: audioURL, remove: dependencies.removeFile)
+        defer { cleanup.close() }
+
+        var attempt = 0
+        var finalResult: Result<String, TranscriptionError>?
+        var finalTimedOut = false
+        while attempt < 2 {
+            attempt += 1
+            cleanup.addConsumer()
+            let attemptOutcome = await timedTranscription(of: audioURL, timeout: dependencies.attemptTimeout) {
+                cleanup.consumerFinished()
+            }
+            EchoLogger.debug("transcription_end session=\(traceID) attempt=\(attempt) seconds=\(ProcessInfo.processInfo.systemUptime - started) outcome=\(Self.logValue(attemptOutcome))")
             guard !isRetired, !Task.isCancelled, sessionID == transcribingSession else { return }
+            var transient = false
+            switch attemptOutcome {
+            case .cancelled:
+                return
+            case .timedOut:
+                finalTimedOut = true
+                finalResult = nil
+                transient = true
+            case let .completed(result):
+                finalTimedOut = false
+                finalResult = result
+                if case let .failure(error) = result {
+                    transient = TranscriptionError.isTransient(error)
+                }
+            }
+            if attempt == 1, transient, let retryJitter = dependencies.retryJitter,
+               dependencies.retrySleep != nil {
+                let fraction = min(1, max(0, retryJitter()))
+                let delay = 0.8 + 0.4 * fraction
+                await waitForRetryGap(delay)
+                guard !isRetired, !Task.isCancelled, sessionID == transcribingSession else { return }
+                continue
+            }
+            break
+        }
 
-            let outcome: DictationOutcome
-            switch result {
+        guard !isRetired, !Task.isCancelled, sessionID == transcribingSession else { return }
+        cleanup.close()
+
+        let outcome: DictationOutcome
+        if finalTimedOut {
+            let prefix = providerLabel.isEmpty ? "" : "\(providerLabel) "
+            onStatus("Status: \(prefix)transcription failed - timed out")
+            outcome = .transcriptionFailed("timed out")
+        } else if let finalResult {
+            switch finalResult {
             case let .success(transcript):
                 let text = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
                 if text.isEmpty {
                     onStatus("Status: no transcription returned")
                     outcome = .emptyTranscript
                 } else {
-                    // Save before insertion (R-003); a failed save never aborts insertion.
-                    let history = await recordHistory(text)
-                    guard !isRetired, !Task.isCancelled, sessionID == transcribingSession else { return }
+                    let history = await recordFinalHistory(text, session: transcribingSession)
+                    guard let history, !isRetired, !Task.isCancelled,
+                          sessionID == transcribingSession else { return }
                     let insertion = dependencies.outputText(text)
                     outcome = .output(insertion: insertion, history: history)
                     onStatus("Status: \(DictationStatusText.output(insertion: insertion, history: history))")
@@ -481,15 +830,22 @@ actor DictationController {
                 onStatus("Status: \(prefix)transcription failed - \(error.shortReason)")
                 outcome = .transcriptionFailed(error.shortReason)
             }
-
-            state.phase = .idle
-            onStatus("Status: ready - hold right option")
-            publish(outcome: outcome)
+        } else {
+            let prefix = providerLabel.isEmpty ? "" : "\(providerLabel) "
+            onStatus("Status: \(prefix)transcription failed - timed out")
+            outcome = .transcriptionFailed("timed out")
         }
+
+        state.phase = .idle
+        onStatus("Status: ready - hold right option")
+        publish(outcome: outcome)
     }
 
-    func cancelRecording() {
-        guard state.phase == .recording else { return }
+    func cancelRecording() async {
+        guard state.phase == .recording, !isCancelling else { return }
+        isCancelling = true
+        let session = sessionID
+        invalidatePreviewForRelease()
         cancelSampler()
         updateElapsed()
         EchoLogger.debug("recording_stop session=\(traceID) reason=cancel seconds=\(elapsedSeconds)")
@@ -497,41 +853,323 @@ actor DictationController {
             dependencies.removeFile(audioURL)
         }
         recordingStartClock = nil
+        var draftChange: HistoryDraftChange?
+        if let session { draftChange = await discardPreviewDraft(session: session) }
+        isCancelling = false
+        guard !isRetired, sessionID == session else { return }
         state.phase = .idle
         onStatus("Status: ready - hold right option")
-        publish(outcome: .cancelled)
+        publish(outcome: .cancelled, historyDraft: draftChange)
     }
 
-    func shutdown() {
+    func shutdown() async {
         guard !isRetired else { return }
         let wasBusy = state.phase != .idle
+        let phaseAtShutdown = state.phase
+        let session = sessionID
+        isRetired = true
         cancelSampler()
-        if state.phase == .recording {
+        var draftChange: HistoryDraftChange?
+        switch phaseAtShutdown {
+        case .recording:
+            invalidatePreviewForRelease()
             updateElapsed()
             EchoLogger.debug("recording_stop session=\(traceID) reason=shutdown seconds=\(elapsedSeconds)")
             if let audioURL = dependencies.stopRecording() {
                 dependencies.removeFile(audioURL)
             }
+            if let session, previewDraftID != nil {
+                draftChange = await discardPreviewDraft(session: session)
+            }
+        case .transcribing:
+            // Do not abort an in-flight consumer: it still owns the audio file until it
+            // returns. The retired flag suppresses any later record, insertion or retry.
+            previewAttemptToken = nil
+            previewTask?.cancel()
+            previewTask = nil
+            retryWaitGate?.finish()
+        case .idle:
+            break
         }
         recordingStartClock = nil
-        isRetired = true
         state.phase = .idle
         if wasBusy {
-            publish(outcome: .cancelled)
+            publish(outcome: .cancelled, historyDraft: draftChange)
+        }
+    }
+
+    private func resetPreviewState() {
+        previewTask?.cancel()
+        previewTask = nil
+        currentAttemptGate?.finish(.cancelled)
+        currentAttemptGate = nil
+        retryWaitGate?.finish()
+        retryWaitGate = nil
+        currentPreview = nil
+        previewRevision = 0
+        previewDraftID = nil
+        previewDraftRecordedAt = nil
+        previewAttemptToken = nil
+        sessionClearEpoch = 0
+        previewHistorySuppressed = false
+    }
+
+    private func invalidatePreviewForRelease() {
+        previewAttemptToken = nil
+        previewTask?.cancel()
+        previewTask = nil
+        currentAttemptGate?.finish(.cancelled)
+    }
+
+    private func startPreviewLoop(sessionID: UUID) {
+        previewTask?.cancel()
+        let ticks = dependencies.previewTicks()
+        previewTask = Task { [weak self] in
+            var iterator = ticks.makeAsyncIterator()
+            while true {
+                guard !Task.isCancelled else { return }
+                guard await iterator.next() != nil else { return }
+                guard let self else { return }
+                await self.previewTick(sessionID: sessionID)
+            }
+        }
+    }
+
+    private func previewTick(sessionID: UUID) async {
+        guard !isRetired, !Task.isCancelled, state.phase == .recording, self.sessionID == sessionID else { return }
+        guard let audioURL = dependencies.currentAudioURL() else {
+            EchoLogger.debug("preview_skip session=\(sessionID.uuidString) reason=no_active_url")
+            return
+        }
+        let token = UUID()
+        previewAttemptToken = token
+        guard let snapshotURL = await dependencies.snapshotAudio(audioURL) else {
+            guard isValidPreviewToken(token, sessionID: sessionID) else { return }
+            EchoLogger.debug("preview_skip session=\(sessionID.uuidString) reason=snapshot_unavailable")
+            return
+        }
+        guard isValidPreviewToken(token, sessionID: sessionID) else {
+            dependencies.removeFile(snapshotURL)
+            return
+        }
+        let removeFile = dependencies.removeFile
+        let outcome = await timedTranscription(of: snapshotURL, timeout: dependencies.attemptTimeout) {
+            removeFile(snapshotURL)
+        }
+        guard isValidPreviewToken(token, sessionID: sessionID) else { return }
+        switch outcome {
+        case .cancelled:
+            return
+        case .timedOut:
+            EchoLogger.debug("preview_ignored session=\(sessionID.uuidString) reason=timed_out")
+            return
+        case let .completed(result):
+            switch result {
+            case let .failure(error):
+                EchoLogger.debug("preview_ignored session=\(sessionID.uuidString) reason=\(Self.errorLogValue(error))")
+            case let .success(raw):
+                let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !text.isEmpty else {
+                    EchoLogger.debug("preview_ignored session=\(sessionID.uuidString) reason=empty_text")
+                    return
+                }
+                await acceptPreview(text, token: token, sessionID: sessionID)
+            }
+        }
+    }
+
+    private func isValidPreviewToken(_ token: UUID, sessionID: UUID) -> Bool {
+        !isRetired && !Task.isCancelled && state.phase == .recording
+            && self.sessionID == sessionID && previewAttemptToken == token
+    }
+
+    private struct PreviewCompensation {
+        let draftID: UUID
+        let priorPreview: LiveTranscriptPreview?
+        let priorRecordedAt: Date?
+        let clearEpoch: UInt64
+    }
+
+    private func acceptPreview(_ text: String, token: UUID, sessionID: UUID) async {
+        let revision = previewRevision + 1
+        let recordedAt = previewDraftRecordedAt ?? dependencies.now()
+        let draftID = previewDraftID ?? UUID()
+        // Snapshot the attempt's own session state before any await. Compensation must
+        // use this attempt's prior draft/epoch, never live state that a new session or
+        // a completed final may already have replaced.
+        let compensation = PreviewCompensation(
+            draftID: draftID,
+            priorPreview: currentPreview,
+            priorRecordedAt: previewDraftRecordedAt,
+            clearEpoch: sessionClearEpoch
+        )
+        var draftChange: HistoryDraftChange?
+        if !previewHistorySuppressed {
+            let result = await dependencies.previewDraftUpsert(draftID, text, recordedAt, sessionClearEpoch)
+            guard isValidPreviewToken(token, sessionID: sessionID) else {
+                await compensateStalePreviewUpsert(result, context: compensation)
+                return
+            }
+            switch result {
+            case let .saved(entry):
+                // A Clear that completed while this write was in flight wins: the
+                // store already removed/retired the id, so only the HUD preview advances.
+                let epochAfterUpsert = await dependencies.currentClearEpoch()
+                guard isValidPreviewToken(token, sessionID: sessionID) else {
+                    await compensateStalePreviewUpsert(result, context: compensation)
+                    return
+                }
+                if epochAfterUpsert == sessionClearEpoch {
+                    draftChange = .upserted(entry)
+                } else {
+                    previewHistorySuppressed = true
+                }
+            case .retired:
+                previewHistorySuppressed = true
+            case let .failed(failure):
+                EchoLogger.log("preview_draft_failed session=\(sessionID.uuidString) draft=\(draftID.uuidString) failure=\(failure)")
+            }
+        }
+        previewDraftID = draftID
+        previewDraftRecordedAt = recordedAt
+        previewRevision = revision
+        currentPreview = LiveTranscriptPreview(text: text, revision: revision)
+        EchoLogger.debug("preview_accepted session=\(sessionID.uuidString) revision=\(revision) chars=\(text.count) draft=\(draftID.uuidString)")
+        publish(historyDraft: draftChange)
+    }
+
+    private func compensateStalePreviewUpsert(
+        _ result: HistoryDraftResult,
+        context: PreviewCompensation
+    ) async {
+        guard case .saved = result else { return }
+        let draftID = context.draftID
+        // A final entry (from this session or an earlier one) is never a preview draft.
+        guard finalizedEntries[draftID] == nil else { return }
+        if let prior = context.priorPreview, let priorRecordedAt = context.priorRecordedAt {
+            // Restore only this attempt's own previous accepted preview. The store refuses
+            // preview writes once an id is finalized, so a final committed while this await
+            // is in flight always wins.
+            _ = await dependencies.previewDraftUpsert(
+                draftID, prior.text, priorRecordedAt, context.clearEpoch
+            )
+        } else {
+            // This attempt was the first preview; remove only its own unfinalized draft.
+            _ = await dependencies.previewDraftRemove(draftID)
+        }
+    }
+
+    private func discardPreviewDraft(session: UUID) async -> HistoryDraftChange? {
+        guard let id = previewDraftID else { return nil }
+        let result = await dependencies.previewDraftRemove(id)
+        if case let .failure(failure) = result {
+            EchoLogger.log("preview_draft_remove_failed session=\(session.uuidString) draft=\(id.uuidString) failure=\(failure)")
+        }
+        guard self.sessionID == session else { return nil }
+        previewDraftID = nil
+        previewDraftRecordedAt = nil
+        return .removed(id)
+    }
+
+    private func timedTranscription(
+        of url: URL,
+        timeout: TimeInterval,
+        afterConsumerReturns: @escaping @Sendable () async -> Void
+    ) async -> TimedTranscriptionOutcome {
+        let gate = TranscriptionAttemptGate()
+        currentAttemptGate = gate
+        let transcribe = dependencies.transcribe
+        let attempt = Task {
+            let result = await transcribe(url)
+            await afterConsumerReturns()
+            gate.finish(.completed(result))
+        }
+        let timeoutTask = Task {
+            do {
+                try await Task.sleep(for: .seconds(timeout))
+            } catch {
+                return
+            }
+            gate.finish(.timedOut)
+        }
+        // A cancelled caller still owns the in-flight consumer: it keeps waiting until
+        // the consumer returns or the attempt timeout fires, so audio cleanup follows
+        // the consumer. Retry-gap waits have their own cancellation hook.
+        let outcome = await withCheckedContinuation { (continuation: CheckedContinuation<TimedTranscriptionOutcome, Never>) in
+            gate.install(continuation)
+        }
+        timeoutTask.cancel()
+        if currentAttemptGate === gate {
+            currentAttemptGate = nil
+        }
+        _ = attempt
+        return outcome
+    }
+
+    private func waitForRetryGap(_ delay: TimeInterval) async {
+        guard let sleep = dependencies.retrySleep else { return }
+        let gate = RetryWaitGate()
+        retryWaitGate = gate
+        let sleepTask = Task {
+            await sleep(delay)
+            gate.finish()
+        }
+        await withTaskCancellationHandler {
+            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                gate.install(continuation)
+            }
+        } onCancel: {
+            gate.finish()
+        }
+        sleepTask.cancel()
+        if retryWaitGate === gate {
+            retryWaitGate = nil
+        }
+    }
+
+    private static func logValue(_ outcome: TimedTranscriptionOutcome) -> String {
+        switch outcome {
+        case let .completed(result):
+            switch result {
+            case let .success(text):
+                return "success chars=\(text.count)"
+            case let .failure(error):
+                return "failure=\(errorLogValue(error))"
+            }
+        case .timedOut:
+            return "timed_out"
+        case .cancelled:
+            return "cancelled"
+        }
+    }
+
+    private static func errorLogValue(_ error: TranscriptionError) -> String {
+        switch error {
+        case .audioUnreadable:
+            return "audio_unreadable"
+        case .transportUnavailable:
+            return "transport_unavailable"
+        case let .api(statusCode, _):
+            return "api_\(statusCode)"
+        case .malformedResponse:
+            return "malformed_response"
+        }
+    }
+
+    private func recordFinalHistory(_ text: String, session: UUID?) async -> HistoryRecordOutcome? {
+        let result = await dependencies.finalTranscript(previewDraftID, text, dependencies.now())
+        guard !isRetired, !Task.isCancelled, sessionID == session else { return nil }
+        switch result {
+        case let .success(entry):
+            finalizedEntries[entry.id] = entry
+            return .saved(entry)
+        case let .failure(failure):
+            return .failed(failure)
         }
     }
 
     private func currentTime() -> TimeInterval {
         dependencies.monotonicTime?() ?? dependencies.now().timeIntervalSinceReferenceDate
-    }
-
-    private func recordHistory(_ text: String) async -> HistoryRecordOutcome {
-        switch await dependencies.recordTranscript(text, dependencies.now()) {
-        case let .success(entry):
-            return .saved(entry)
-        case let .failure(failure):
-            return .failed(failure)
-        }
     }
 
     private func updateElapsed() {
@@ -566,7 +1204,7 @@ actor DictationController {
         publish(level: RecordingMeter.normalize(decibels: power))
     }
 
-    private func publish(level: Float? = nil, outcome: DictationOutcome? = nil) {
+    private func publish(level: Float? = nil, outcome: DictationOutcome? = nil, historyDraft: HistoryDraftChange? = nil) {
         guard let sessionID else { return }
         sequence += 1
         onUpdate?(DictationUpdate(
@@ -577,7 +1215,9 @@ actor DictationController {
             elapsedSeconds: elapsedSeconds,
             normalizedLevel: state.phase == .recording ? level : nil,
             engineLabel: engineLabel,
-            outcome: outcome
+            outcome: outcome,
+            preview: state.phase == .idle ? nil : currentPreview,
+            historyDraft: historyDraft
         ))
     }
 }

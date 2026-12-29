@@ -601,13 +601,14 @@ final class RecordingHudPaletteTests: OfflineTestCase {
 
             let nodes = hudDescendants(background)
             for identifier in ["recording-hud", "recording-listening", "recording-elapsed", "recording-engine",
-                               "recording-release-hint", "recording-waveform"] {
+                               "recording-release-hint", "recording-waveform",
+                               "recording-transcript-preview"] {
                 XCTAssertEqual(nodes.filter { $0.identifier?.rawValue == identifier }.count, 1, identifier)
             }
-            XCTAssertEqual(nodes.compactMap { $0.identifier?.rawValue }.count, 6,
-                           "no identifier is added or duplicated")
+            XCTAssertEqual(nodes.compactMap { $0.identifier?.rawValue }.count, 7,
+                           "the one additive preview identifier is present exactly once")
             let controls = nodes.compactMap { $0 as? NSControl }
-            XCTAssertEqual(controls.count, 4, "the HUD has exactly the four labels as controls")
+            XCTAssertEqual(controls.count, 5, "the HUD has exactly the five labels as controls")
             XCTAssertTrue(controls.allSatisfy { $0 is NSTextField })
             XCTAssertTrue(nodes.compactMap { $0 as? NSButton }.isEmpty)
             XCTAssertTrue(nodes.compactMap { $0 as? NSSlider }.isEmpty)
@@ -658,6 +659,32 @@ final class RecordingHudPaletteTests: OfflineTestCase {
                 XCTAssertEqual(hud.panel.frame, RecordingHudController.hudFrame(in: screen.visibleFrame),
                                "the screen-picking caller uses the pure placement helper")
             }
+
+            projection.accept(DictationUpdate(controllerGeneration: generation, sessionID: session, sequence: 2,
+                phase: .recording, elapsedSeconds: 66, normalizedLevel: 0.5,
+                engineLabel: "Gemini · pinned-model", outcome: nil,
+                preview: LiveTranscriptPreview(
+                    text: "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twentyone twentytwo twentythree twentyfour twentyfive twentysix twentyseven twentyeight twentynine thirty",
+                    revision: 1
+                )))
+            hud.render(projection)
+            let previewFrame = NSRect(x: 0, y: 0, width: 1440, height: 875)
+            hud.positionPanel(in: previewFrame, previewLineCount: 3)
+            hud.panel.contentView?.layoutSubtreeIfNeeded()
+            let transcript = try XCTUnwrap(
+                hudView("recording-transcript-preview", in: background) as? NSTextField)
+            XCTAssertFalse(transcript.isHidden)
+            XCTAssertEqual(transcript.accessibilityLabel(), "Live transcript preview")
+            XCTAssertEqual(transcript.accessibilityValue() as? String, transcript.stringValue)
+            XCTAssertTrue(transcript.stringValue.hasPrefix("…"))
+            XCTAssertEqual(transcript.maximumNumberOfLines, 3)
+            XCTAssertEqual(hud.panel.frame.width, 430)
+            XCTAssertEqual(hud.panel.frame.height,
+                           RecordingHudController.hudFrame(in: previewFrame, previewLineCount: 3).height)
+            XCTAssertGreaterThan(hud.panel.frame.height, 140)
+            XCTAssertEqual(waveform.frame.width, (430 - 32) * 0.25, accuracy: 1.5)
+            XCTAssertEqual(transcript.alignmentRect(forFrame: transcript.frame).width, (430 - 32) * 0.75,
+                           accuracy: 1.5)
         }
     }
 }

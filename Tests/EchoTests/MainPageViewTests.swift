@@ -598,7 +598,8 @@ final class MainPageViewTests: OfflineTestCase {
             for (index, level) in [Float(0), 0.25, 1].enumerated() {
                 projection.accept(DictationUpdate(controllerGeneration: generation, sessionID: session,
                     sequence: UInt64(index + 1), phase: .recording, elapsedSeconds: Double(index) * 32.5,
-                    normalizedLevel: level, engineLabel: "Gemini · pinned-model", outcome: nil))
+                    normalizedLevel: level, engineLabel: "Gemini · pinned-model", outcome: nil,
+                    preview: index == 2 ? LiveTranscriptPreview(text: "live preview text", revision: 1) : nil))
                 hud.render(projection)
             }
             XCTAssertEqual(shown, 1)
@@ -608,16 +609,24 @@ final class MainPageViewTests: OfflineTestCase {
             XCTAssertTrue(try XCTUnwrap(view("recording-release-hint", in: hud.panel.contentView) as? NSTextField).stringValue.contains("right Option"))
             projection.accept(DictationUpdate(controllerGeneration: generation, sessionID: session,
                 sequence: 4, phase: .transcribing, elapsedSeconds: 65, normalizedLevel: nil,
-                engineLabel: "Gemini · pinned-model", outcome: nil))
+                engineLabel: "Gemini · pinned-model", outcome: nil,
+                preview: LiveTranscriptPreview(text: "live preview text", revision: 1)))
             hud.render(projection)
-            XCTAssertFalse(hud.isPresented)
-            XCTAssertEqual(hidden, 1)
+            XCTAssertTrue(hud.isPresented, "the HUD stays presented through .transcribing")
+            XCTAssertEqual(hidden, 0, "the HUD does not hide at release")
+            XCTAssertEqual(try XCTUnwrap(view("recording-transcript-preview", in: hud.panel.contentView) as? NSTextField).stringValue,
+                           "live preview text", "the last accepted preview stays displayed while transcribing")
+            XCTAssertEqual(try XCTUnwrap(view("recording-waveform", in: hud.panel.contentView) as? RecordingWaveformView).levels,
+                           [0, 0.25, 1], "levels are frozen through .transcribing")
+            XCTAssertEqual(try XCTUnwrap(view("recording-elapsed", in: hud.panel.contentView) as? NSTextField).stringValue, "1:05")
             projection.accept(DictationUpdate(controllerGeneration: generation, sessionID: session,
                 sequence: 2, phase: .recording, elapsedSeconds: 1, normalizedLevel: 1, engineLabel: "stale", outcome: nil))
             hud.render(projection)
             XCTAssertEqual(shown, 1)
+            XCTAssertTrue(hud.isPresented, "a rejected stale update cannot hide the transcribing HUD")
             projection.replaceController(nil)
             hud.render(projection)
+            XCTAssertEqual(hidden, 1, "the HUD hides when the controller is retired")
             hud.hide()
             XCTAssertEqual(hidden, 1)
             XCTAssertFalse(hud.panel.isVisible, "Spies must prevent actual window presentation")
