@@ -20,6 +20,7 @@ Minimal macOS hold-to-talk transcription tool in Swift:
 - Choose **OpenAI** (pasteable secure API-key field) or **Gemini (Vertex)** (Google Application Default Credentials) in the AI engine selector.
 - **Save**, then **Test** the selected provider. Saving alone never means Connected.
 - A separate, nonactivating recording HUD shows microphone levels, elapsed time, the active engine and a release hint.
+- While recording, the HUD also shows a live transcript preview: every 3 seconds Echo re-transcribes the whole recording so far with the provider you already configured (no new provider or streaming service). Previews are provisional; only the final whole-file transcript is inserted. After the first preview the HUD stays 430 pt wide and switches to a borderless 25% waveform / 75% transcript split showing at most the last three lines.
 - Closing the setup window keeps Echo running; click its Dock icon to reopen it. Use **Quit Echo** to stop the app.
 - **Advanced diagnostics** exposes Refresh Status, Run Diagnostics, Run Output Test and Privacy Settings. Diagnostics write to `~/logs/echo_diagnostics.log`; the explicit diagnostic/output tests can use the microphone or insert a test token.
 
@@ -38,6 +39,14 @@ that tile's text, and **Clear** removes the whole history (the file becomes an e
 version-1 document). Saving is always on. Dictation never writes the clipboard, so
 when cursor insertion is unavailable the transcript is still kept here and the status
 says it was saved to history.
+
+While you record, the live preview is also kept in History as one provisional entry for that
+session: the first non-empty preview creates it, later previews update its text in place, and
+the final transcript replaces it. It is an ordinary entry with no visible preview label. If
+the final transcription fails or is empty, the last preview stays in History and nothing is
+inserted; cancelled or too-short holds leave no history entry. Clearing History during a
+recording removes that draft, later previews stay HUD-only for that session, and a successful
+final still saves a fresh entry.
 
 An unreadable history file is never overwritten, truncated or deleted: the tab shows
 its path and disables Clear. Recover by moving it aside (for example
@@ -68,9 +77,17 @@ Existing dictation keeps running with incomplete setup when valid saved provider
 settings and microphone access are present; keyboard access only controls whether the
 transcript is inserted at the cursor. Without Accessibility/PostEvent the transcript is
 saved to History instead of typed, with matching guidance.
-The HUD appears only while recording. Release hides it while transcription runs;
-failures and empty results remain visible on the setup page.
+The HUD stays visible while recording and through the final transcription (including the
+retry), holding the last preview, and hides at idle, on cancel or when shut down. Failures
+and empty results remain visible on the setup page.
 Provider changes apply to the next session. If the recorder returns an empty file, Echo discards it and reports missing audio without sending a request.
+
+Final transcription retries once after a 0.8–1.2 s jittered gap, and only for transient
+failures (transport errors, a 15-second attempt timeout, HTTP 429 or 5xx; HTTP 408 counts as
+a timeout). Validation/auth failures, unreadable audio, malformed responses and empty
+transcripts are not retried. Every transcription attempt is capped at 15 seconds. A failed
+or empty preview is ignored: the last preview stays on screen and in History, and the next
+3-second tick is its only retry.
 
 ### OpenAI
 Paste an OpenAI API key and click **Save API Key**.
