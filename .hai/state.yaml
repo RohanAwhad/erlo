@@ -1743,6 +1743,13 @@ agent_context:
         checkpoint.
       source_ref: seq-381
 
+    - id: OBS-016
+      intent_ids: [INT-023]
+      statement: >-
+        GitHub issue #20 (feat: live transcription preview in the recording HUD) tracks INT-023 and
+        embeds mockup 07; the checkpoint commit is 31e4a03.
+      source_ref: github:RohanAwhad/superwhisper-clone#20
+
   unapproved_actions:
     - id: ACT-001
       intent_ids: [INT-002, INT-003]
