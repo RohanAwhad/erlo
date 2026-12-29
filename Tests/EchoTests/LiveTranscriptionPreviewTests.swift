@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import XCTest
 
@@ -591,6 +592,78 @@ final class LiveTranscriptionPreviewTests: OfflineTestCase {
         await controller.shutdown()
     }
 
+
+    func testWholeBufferSnapshotIsDecodableByAVAudioFileAndKeepsWholeBuffer() async throws {
+        let directory = try TestPaths.makeDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let pcmURL = directory.appendingPathComponent("active.pcm")
+        let inputFormat = try XCTUnwrap(AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 48_000,
+                                                      channels: 2, interleaved: false))
+        let targetFormat = try XCTUnwrap(AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16_000,
+                                                       channels: 1, interleaved: false))
+        let converter = try XCTUnwrap(AudioTapConverter(from: inputFormat, to: targetFormat))
+        let firstInput = try makeTapBuffer(format: inputFormat, frames: 4_800, frequency: 0.08)
+        let first = try XCTUnwrap(converter.convert(firstInput))
+        XCTAssertEqual(first.format.sampleRate, 16_000)
+        XCTAssertEqual(first.format.channelCount, 1)
+        XCTAssertTrue((1_590 ... 1_601).contains(Int(first.frameLength)),
+                      "48 kHz stereo is converted to 16 kHz mono without losing the tap")
+        try appendTapBuffer(first, to: pcmURL)
+
+        let snapshot1 = try XCTUnwrap(DictationDependencies.snapshotWholeFile(pcmURL))
+        defer { try? FileManager.default.removeItem(at: snapshot1) }
+        XCTAssertNotEqual(snapshot1, pcmURL)
+        XCTAssertEqual(snapshot1.pathExtension, "wav")
+        let firstRead = try AVAudioFile(forReading: snapshot1)
+        XCTAssertEqual(firstRead.processingFormat.sampleRate, 16_000)
+        XCTAssertEqual(firstRead.processingFormat.channelCount, 1)
+        XCTAssertEqual(firstRead.length, AVAudioFramePosition(first.frameLength),
+                       "the snapshot contains exactly the whole buffer captured so far")
+        let firstSummary = AudioRecorder.captureSummary(snapshot1)
+        XCTAssertTrue(firstSummary.hasPrefix("decoded_frames=\(first.frameLength) "), firstSummary)
+        XCTAssertFalse(firstSummary.hasSuffix("peak=0.0"), firstSummary)
+
+        let secondInput = try makeTapBuffer(format: inputFormat, frames: 4_800, frequency: 0.11)
+        let second = try XCTUnwrap(converter.convert(secondInput))
+        try appendTapBuffer(second, to: pcmURL)
+        let snapshot2 = try XCTUnwrap(DictationDependencies.snapshotWholeFile(pcmURL))
+        defer { try? FileManager.default.removeItem(at: snapshot2) }
+        XCTAssertNotEqual(snapshot1, snapshot2)
+        XCTAssertEqual(snapshot2.pathExtension, "wav")
+        XCTAssertEqual(try AVAudioFile(forReading: snapshot2).length,
+                       AVAudioFramePosition(first.frameLength + second.frameLength),
+                       "a later tick snapshots the larger whole buffer")
+        XCTAssertEqual(try AVAudioFile(forReading: snapshot1).length,
+                       AVAudioFramePosition(first.frameLength),
+                       "an earlier snapshot is self-contained and never changes")
+        XCTAssertEqual(try Data(contentsOf: pcmURL).count % MemoryLayout<Float>.size, 0)
+    }
+
+    func testFinalM4AKeepsSixteenKilohertzMonoAACFormat() throws {
+        let directory = try TestPaths.makeDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let floatCount = 8_000
+        let format = try XCTUnwrap(AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16_000,
+                                                 channels: 1, interleaved: false))
+        let source = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(floatCount)))
+        source.frameLength = AVAudioFrameCount(floatCount)
+        let samples = try XCTUnwrap(source.floatChannelData?[0])
+        for index in 0 ..< floatCount {
+            samples[index] = sin(Float(index) * 0.05) * 0.4
+        }
+        let data = Data(bytes: samples, count: floatCount * MemoryLayout<Float>.size)
+        let m4a = directory.appendingPathComponent("final.m4a")
+        XCTAssertTrue(AudioRecorder.writeM4A(pcmFloatData: data, to: m4a))
+        let file = try AVAudioFile(forReading: m4a)
+        XCTAssertEqual(file.processingFormat.sampleRate, 16_000)
+        XCTAssertEqual(file.processingFormat.channelCount, 1)
+        XCTAssertEqual(file.fileFormat.streamDescription.pointee.mFormatID, kAudioFormatMPEG4AAC)
+        XCTAssertEqual(file.length, AVAudioFramePosition(floatCount))
+        let summary = AudioRecorder.captureSummary(m4a)
+        XCTAssertTrue(summary.hasPrefix("decoded_frames=\(floatCount) "), summary)
+        XCTAssertEqual(m4a.pathExtension, "m4a")
+    }
+
 }
 
 private extension DictationOutcome {
@@ -607,5 +680,36 @@ private extension LiveHarness {
             if let preview = update.preview { seen[preview.revision] = preview.text }
         }
         return seen.keys.sorted().compactMap { seen[$0] }
+    }
+}
+
+
+private func makeTapBuffer(
+    format: AVAudioFormat,
+    frames: AVAudioFrameCount,
+    frequency: Float
+) throws -> AVAudioPCMBuffer {
+    let buffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frames))
+    buffer.frameLength = frames
+    let channels = try XCTUnwrap(buffer.floatChannelData)
+    for channel in 0 ..< Int(format.channelCount) {
+        for index in 0 ..< Int(frames) {
+            channels[channel][index] = sin(Float(index) * frequency) * 0.25
+        }
+    }
+    return buffer
+}
+
+private func appendTapBuffer(_ buffer: AVAudioPCMBuffer, to url: URL) throws {
+    let frames = Int(buffer.frameLength)
+    let samples = try XCTUnwrap(buffer.floatChannelData?[0])
+    let data = Data(bytes: samples, count: frames * MemoryLayout<Float>.size)
+    if FileManager.default.fileExists(atPath: url.path) {
+        let handle = try FileHandle(forWritingTo: url)
+        defer { try? handle.close() }
+        try handle.seekToEnd()
+        try handle.write(contentsOf: data)
+    } else {
+        try data.write(to: url)
     }
 }

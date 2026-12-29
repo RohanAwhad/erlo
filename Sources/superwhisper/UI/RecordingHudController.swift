@@ -186,9 +186,38 @@ enum LiveTranscriptLayout {
         }
         let visible = Array(wrapped.suffix(maxVisibleLines))
         return LiveTranscriptLines(
-            lines: [ellipsis + visible[0]] + Array(visible.dropFirst()),
+            lines: [ellipsizedFirstLine(visible[0], columnWidth: columnWidth, measure: measure)]
+                + Array(visible.dropFirst()),
             isTruncated: true
         )
+    }
+
+    /// Adding the ellipsis can push the first visible line past the column width; an
+    /// NSTextField would then re-wrap it and clip the final line. Drop leading words
+    /// (or characters for a force-broken word) only from that first line until the
+    /// ellipsized line fits, leaving the trailing wrapped lines intact.
+    private static func ellipsizedFirstLine(
+        _ line: String,
+        columnWidth: CGFloat,
+        measure: (String) -> CGFloat
+    ) -> String {
+        let full = ellipsis + line
+        if measure(full) <= columnWidth { return full }
+        let words = line.split(separator: " ", omittingEmptySubsequences: true).map(String.init)
+        if words.count > 1 {
+            for drop in 1 ..< words.count {
+                let candidate = ellipsis + words[drop...].joined(separator: " ")
+                if measure(candidate) <= columnWidth { return candidate }
+            }
+        }
+        let characters = Array(line)
+        if characters.count > 1 {
+            for drop in 1 ..< characters.count {
+                let candidate = ellipsis + String(characters[drop...])
+                if measure(candidate) <= columnWidth { return candidate }
+            }
+        }
+        return ellipsis
     }
 
     static func preferredHeight(lineCount: Int, lineHeight: CGFloat, lineSpacing: CGFloat) -> CGFloat {

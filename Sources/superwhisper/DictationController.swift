@@ -3,56 +3,240 @@ import AppKit
 import AVFoundation
 import Foundation
 
-final class AudioRecorder: @unchecked Sendable {
-    private var recorder: AVAudioRecorder?
-    private var outputURL: URL?
+/// Converts audio tap buffers into the 16 kHz mono float PCM used by preview snapshots
+/// and the final m4a. Each input buffer is sliced to the packet count requested by
+/// AVAudioConverter so streaming sample-rate conversion consumes every frame.
+private final class AudioTapCursor: @unchecked Sendable {
+    let buffer: AVAudioPCMBuffer
+    var offset: AVAudioFrameCount = 0
 
-    var currentRecordingURL: URL? { outputURL }
+    init(buffer: AVAudioPCMBuffer) {
+        self.buffer = buffer
+    }
+}
+
+final class AudioTapConverter: @unchecked Sendable {
+    private let converter: AVAudioConverter
+    private let outputFormat: AVAudioFormat
+
+    init?(from inputFormat: AVAudioFormat, to outputFormat: AVAudioFormat) {
+        guard let converter = AVAudioConverter(from: inputFormat, to: outputFormat) else { return nil }
+        self.converter = converter
+        self.outputFormat = outputFormat
+    }
+
+    func convert(_ input: AVAudioPCMBuffer) -> AVAudioPCMBuffer? {
+        let ratio = outputFormat.sampleRate / input.format.sampleRate
+        let capacity = AVAudioFrameCount((Double(input.frameLength) * ratio).rounded(.up)) + 64
+        guard let output = AVAudioPCMBuffer(pcmFormat: outputFormat, frameCapacity: max(1, capacity)) else {
+            return nil
+        }
+        let cursor = AudioTapCursor(buffer: input)
+        var conversionError: NSError?
+        let status = converter.convert(to: output, error: &conversionError) { requested, state in
+            let available = cursor.buffer.frameLength - cursor.offset
+            guard available > 0 else {
+                state.pointee = .noDataNow
+                return nil
+            }
+            let take = min(AVAudioFrameCount(requested), available)
+            guard let chunk = Self.slice(cursor.buffer, offset: cursor.offset, count: take) else {
+                state.pointee = .noDataNow
+                return nil
+            }
+            cursor.offset += take
+            state.pointee = .haveData
+            return chunk
+        }
+        guard conversionError == nil, status != .error, output.frameLength > 0 else { return nil }
+        return output
+    }
+
+    private static func slice(
+        _ buffer: AVAudioPCMBuffer,
+        offset: AVAudioFrameCount,
+        count: AVAudioFrameCount
+    ) -> AVAudioPCMBuffer? {
+        guard let source = buffer.floatChannelData,
+              let slice = AVAudioPCMBuffer(pcmFormat: buffer.format, frameCapacity: count),
+              let destination = slice.floatChannelData else { return nil }
+        slice.frameLength = count
+        let bytes = Int(count) * MemoryLayout<Float>.size
+        for channel in 0 ..< Int(buffer.format.channelCount) {
+            memcpy(destination[channel], source[channel].advanced(by: Int(offset)), bytes)
+        }
+        return slice
+    }
+}
+
+/// Captures the microphone through AVAudioEngine into a growing raw 16 kHz mono float
+/// PCM file (the whole-buffer preview source), then encodes that whole buffer to the
+/// same 16 kHz mono AAC m4a the finalized transcription consumes.
+final class AudioRecorder: @unchecked Sendable {
+    private let lock = NSLock()
+    private var engine: AVAudioEngine?
+    private var pcmURL: URL?
+    private var pcmHandle: FileHandle?
+    private var outputURL: URL?
+    private var tapConverter: AudioTapConverter?
+    private var lastLevel: Float?
+
+    var currentRecordingURL: URL? {
+        lock.lock()
+        defer { lock.unlock() }
+        return pcmURL
+    }
 
     func start() -> Bool {
         if let staleURL = stop() {
             try? FileManager.default.removeItem(at: staleURL)
         }
-        let fileURL = temporaryRecordingURL()
-        let settings: [String: Any] = [
-            AVFormatIDKey: kAudioFormatMPEG4AAC,
-            AVSampleRateKey: 16_000,
-            AVNumberOfChannelsKey: 1,
-            AVEncoderAudioQualityKey: AVAudioQuality.high.rawValue,
-        ]
-
-        guard let recorder = try? AVAudioRecorder(url: fileURL, settings: settings) else {
-            try? FileManager.default.removeItem(at: fileURL)
+        let finalURL = temporaryRecordingURL(extension: "m4a")
+        let rawURL = temporaryRecordingURL(extension: "pcm")
+        guard FileManager.default.createFile(atPath: rawURL.path, contents: nil),
+              let handle = try? FileHandle(forWritingTo: rawURL),
+              let targetFormat = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16_000,
+                                               channels: 1, interleaved: false) else {
+            try? FileManager.default.removeItem(at: rawURL)
             return false
         }
-
-        recorder.isMeteringEnabled = true
-        guard recorder.prepareToRecord(), recorder.record() else {
-            recorder.stop()
-            try? FileManager.default.removeItem(at: fileURL)
+        let engine = AVAudioEngine()
+        let inputFormat = engine.inputNode.outputFormat(forBus: 0)
+        guard inputFormat.sampleRate > 0, inputFormat.channelCount > 0,
+              let tapConverter = AudioTapConverter(from: inputFormat, to: targetFormat) else {
+            try? handle.close()
+            try? FileManager.default.removeItem(at: rawURL)
             return false
         }
+        lock.lock()
+        self.engine = engine
+        self.pcmURL = rawURL
+        self.pcmHandle = handle
+        self.outputURL = finalURL
+        self.tapConverter = tapConverter
+        self.lastLevel = nil
+        lock.unlock()
 
-        self.recorder = recorder
-        self.outputURL = fileURL
-        EchoLogger.debug("audio_capture default_input_type=\(AVCaptureDevice.default(for: .audio)?.deviceType.rawValue ?? "unknown")")
+        engine.inputNode.installTap(onBus: 0, bufferSize: 4_096, format: inputFormat) { [weak self] buffer, _ in
+            self?.consume(buffer)
+        }
+        engine.prepare()
+        do {
+            try engine.start()
+        } catch {
+            engine.inputNode.removeTap(onBus: 0)
+            engine.stop()
+            lock.lock()
+            self.engine = nil
+            self.pcmURL = nil
+            self.outputURL = nil
+            self.tapConverter = nil
+            self.pcmHandle = nil
+            lock.unlock()
+            try? handle.close()
+            try? FileManager.default.removeItem(at: rawURL)
+            try? FileManager.default.removeItem(at: finalURL)
+            return false
+        }
+        EchoLogger.debug("audio_capture engine=AVAudioEngine sample_rate=\(inputFormat.sampleRate) channels=\(inputFormat.channelCount) default_input_type=\(AVCaptureDevice.default(for: .audio)?.deviceType.rawValue ?? "unknown")")
         return true
     }
 
     func stop() -> URL? {
-        if let recorder {
-            EchoLogger.debug("audio_capture active_at_stop=\(recorder.isRecording) seconds=\(recorder.currentTime)")
+        lock.lock()
+        let engine = self.engine
+        let handle = self.pcmHandle
+        let rawURL = self.pcmURL
+        let finalURL = self.outputURL
+        self.engine = nil
+        self.pcmURL = nil
+        self.pcmHandle = nil
+        self.outputURL = nil
+        self.tapConverter = nil
+        lock.unlock()
+
+        if let engine {
+            let wasRunning = engine.isRunning
+            engine.inputNode.removeTap(onBus: 0)
+            engine.stop()
+            EchoLogger.debug("audio_capture active_at_stop=\(wasRunning)")
         }
-        recorder?.stop()
-        recorder = nil
-        defer { outputURL = nil }
-        return outputURL
+        if let handle { try? handle.close() }
+        guard let rawURL, let finalURL else { return nil }
+        let encoded = Self.writeFinalM4A(fromPCM: rawURL, to: finalURL)
+        try? FileManager.default.removeItem(at: rawURL)
+        guard encoded else {
+            try? FileManager.default.removeItem(at: finalURL)
+            return nil
+        }
+        return finalURL
     }
 
     func averagePower() -> Float? {
-        guard let recorder, recorder.isRecording else { return nil }
-        recorder.updateMeters()
-        return recorder.averagePower(forChannel: 0)
+        lock.lock()
+        defer { lock.unlock() }
+        return engine == nil ? nil : lastLevel
+    }
+
+    private func consume(_ input: AVAudioPCMBuffer) {
+        lock.lock()
+        guard let tapConverter else {
+            lock.unlock()
+            return
+        }
+        lock.unlock()
+        guard let output = tapConverter.convert(input) else { return }
+        let frames = Int(output.frameLength)
+        guard frames > 0, let samples = output.floatChannelData?[0] else { return }
+        let data = Data(bytes: samples, count: frames * MemoryLayout<Float>.size)
+        var rms: Float = 0
+        vDSP_rmsqv(samples, 1, &rms, vDSP_Length(frames))
+        let level = max(-160, min(0, 20 * log10(max(rms, 0.000_000_1))))
+        lock.lock()
+        if let handle = pcmHandle {
+            try? handle.write(contentsOf: data)
+            lastLevel = level
+        }
+        lock.unlock()
+    }
+
+    /// Encodes the whole buffered 16 kHz mono float PCM into the finalized AAC m4a.
+    static func writeFinalM4A(fromPCM rawURL: URL, to finalURL: URL) -> Bool {
+        guard let data = try? Data(contentsOf: rawURL) else { return false }
+        return writeM4A(pcmFloatData: data, to: finalURL)
+    }
+
+    static func writeM4A(pcmFloatData data: Data, to finalURL: URL) -> Bool {
+        let floatCount = data.count / MemoryLayout<Float>.size
+        guard floatCount > 0,
+              let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16_000,
+                                         channels: 1, interleaved: false) else { return false }
+        do {
+            let file = try AVAudioFile(forWriting: finalURL, settings: [
+                AVFormatIDKey: kAudioFormatMPEG4AAC,
+                AVSampleRateKey: 16_000,
+                AVNumberOfChannelsKey: 1,
+                AVEncoderAudioQualityKey: AVAudioQuality.high.rawValue,
+            ])
+            let chunkFrames = 16_000
+            return data.withUnsafeBytes { raw -> Bool in
+                guard let base = raw.baseAddress else { return false }
+                var offset = 0
+                while offset < floatCount {
+                    let count = min(chunkFrames, floatCount - offset)
+                    guard let chunk = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(count)),
+                          let destination = chunk.floatChannelData?[0] else { return false }
+                    chunk.frameLength = AVAudioFrameCount(count)
+                    memcpy(destination, base.advanced(by: offset * MemoryLayout<Float>.size),
+                           count * MemoryLayout<Float>.size)
+                    do { try file.write(from: chunk) } catch { return false }
+                    offset += count
+                }
+                return true
+            }
+        } catch {
+            return false
+        }
     }
 
     /// Inspect finalized mono audio in bounded chunks. File size alone includes container overhead.
@@ -72,9 +256,9 @@ final class AudioRecorder: @unchecked Sendable {
         return "decoded_frames=\(frames) seconds=\(Double(frames) / file.processingFormat.sampleRate) peak=\(peak)"
     }
 
-    private func temporaryRecordingURL() -> URL {
+    private func temporaryRecordingURL(extension pathExtension: String) -> URL {
         URL(fileURLWithPath: NSTemporaryDirectory())
-            .appendingPathComponent("echo-\(UUID().uuidString).m4a")
+            .appendingPathComponent("echo-\(UUID().uuidString).\(pathExtension)")
     }
 }
 
@@ -380,11 +564,50 @@ struct DictationDependencies: Sendable {
 
     /// Whole-buffer byte snapshot of the active recording to a unique temporary URL.
     static func snapshotWholeFile(_ url: URL) -> URL? {
+        if url.pathExtension.lowercased() == "pcm" {
+            return snapshotPCMFile(url)
+        }
         guard let data = try? Data(contentsOf: url), !data.isEmpty else { return nil }
         let destination = URL(fileURLWithPath: NSTemporaryDirectory())
             .appendingPathComponent("echo-preview-\(UUID().uuidString).m4a")
         guard (try? data.write(to: destination, options: .atomic)) != nil else { return nil }
         return destination
+    }
+
+    /// Whole-buffer preview snapshot: the raw 16 kHz mono float PCM captured at this tick
+    /// is written as a self-contained 16-bit WAV an AVAudioFile reader (and the provider)
+    /// can decode. The snapshot is fixed once written; later capture appends do not change it.
+    static func snapshotPCMFile(_ url: URL) -> URL? {
+        guard let data = try? Data(contentsOf: url) else { return nil }
+        let floatCount = data.count / MemoryLayout<Float>.size
+        guard floatCount > 0,
+              let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16_000,
+                                         channels: 1, interleaved: false),
+              let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(floatCount)),
+              let channel = buffer.floatChannelData?[0] else { return nil }
+        buffer.frameLength = AVAudioFrameCount(floatCount)
+        data.withUnsafeBytes { raw in
+            guard let base = raw.baseAddress else { return }
+            memcpy(channel, base, floatCount * MemoryLayout<Float>.size)
+        }
+        let destination = URL(fileURLWithPath: NSTemporaryDirectory())
+            .appendingPathComponent("echo-preview-\(UUID().uuidString).wav")
+        do {
+            let file = try AVAudioFile(forWriting: destination, settings: [
+                AVFormatIDKey: kAudioFormatLinearPCM,
+                AVSampleRateKey: 16_000,
+                AVNumberOfChannelsKey: 1,
+                AVLinearPCMBitDepthKey: 16,
+                AVLinearPCMIsFloatKey: false,
+                AVLinearPCMIsBigEndianKey: false,
+                AVLinearPCMIsNonInterleaved: false,
+            ])
+            try file.write(from: buffer)
+            return destination
+        } catch {
+            try? FileManager.default.removeItem(at: destination)
+            return nil
+        }
     }
 
     /// The single production save closure. It trims and refuses empty text before the store is

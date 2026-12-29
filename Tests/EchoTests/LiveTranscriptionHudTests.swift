@@ -68,8 +68,10 @@ final class LiveTranscriptionHudTests: OfflineTestCase {
         let suffix = LiveTranscriptLayout.visibleLines(
             text: "one two three four five six seven eight", columnWidth: 9, measure: measure
         )
-        XCTAssertEqual(suffix.lines, ["…four five", "six seven", "eight"],
-                       "the chosen suffix is the last wrapped lines")
+        XCTAssertEqual(suffix.lines, ["…five", "six seven", "eight"],
+                       "the ellipsized first line shrinks to fit; the trailing wrapped lines stay intact")
+        XCTAssertTrue(suffix.lines.allSatisfy { $0.count <= 9 },
+                      "the ellipsis cannot widen the first visible line past the column")
 
         var measured: [String] = []
         _ = LiveTranscriptLayout.visibleLines(text: "one two three", columnWidth: 10) { candidate in
@@ -79,6 +81,33 @@ final class LiveTranscriptionHudTests: OfflineTestCase {
         XCTAssertFalse(measured.isEmpty, "the injected measure is the only width source")
         XCTAssertTrue(measured.contains("one two"))
         XCTAssertTrue(measured.contains("one two three"))
+    }
+
+    @MainActor
+    func testRealFontMeasureEllipsisKeepsLastThreeLinesAndFinalWords() {
+        let font = NSFont.systemFont(ofSize: 14)
+        let measure: (String) -> CGFloat = { candidate in
+            (candidate as NSString).size(withAttributes: [.font: font]).width
+        }
+        let text = "I am speaking through the microphone so the recording HUD can show a live preview before I let go of the key, and the final transcription should replace that preview."
+        let columnWidth: CGFloat = 298.5
+        let wrapped = greedyWrappedLines(text, columnWidth: columnWidth, measure: measure)
+        XCTAssertGreaterThanOrEqual(wrapped.count, 4,
+                                    "regression precondition: the real 14 pt measure wraps this text to 4+ lines")
+        let visible = LiveTranscriptLayout.visibleLines(text: text, columnWidth: columnWidth, measure: measure)
+        XCTAssertEqual(visible.lines.count, 3)
+        XCTAssertTrue(visible.isTruncated)
+        XCTAssertTrue(visible.lines[0].hasPrefix("…"))
+        XCTAssertFalse(visible.lines[0].hasPrefix("……"))
+        XCTAssertEqual(Array(visible.lines.dropFirst()), Array(wrapped.suffix(2)),
+                       "the two trailing wrapped lines are unchanged")
+        XCTAssertEqual(visible.lines.last, "should replace that preview.",
+                       "the final words must survive the ellipsis fitting")
+        XCTAssertTrue(visible.lines.joined(separator: " ").hasSuffix("should replace that preview."))
+        for line in visible.lines {
+            XCTAssertLessThanOrEqual(measure(line), columnWidth,
+                                     "every displayed line, including the ellipsized one, fits the column: \(line)")
+        }
     }
 
     @MainActor
@@ -529,4 +558,45 @@ private func hudDescendants(_ root: NSView?) -> [NSView] {
 @MainActor
 private func hudView(_ identifier: String, in root: NSView?) -> NSView? {
     hudDescendants(root).first { $0.identifier?.rawValue == identifier }
+}
+
+
+private func greedyWrappedLines(
+    _ text: String,
+    columnWidth: CGFloat,
+    measure: (String) -> CGFloat
+) -> [String] {
+    var lines: [String] = []
+    for paragraph in text.split(whereSeparator: { $0.isNewline }) {
+        let words = paragraph.split(separator: " ", omittingEmptySubsequences: true).map(String.init)
+        var current = ""
+        for word in words {
+            let candidate = current.isEmpty ? word : current + " " + word
+            if measure(candidate) <= columnWidth {
+                current = candidate
+                continue
+            }
+            if !current.isEmpty {
+                lines.append(current)
+                current = ""
+            }
+            if measure(word) <= columnWidth {
+                current = word
+                continue
+            }
+            var chunk = ""
+            for character in word {
+                let next = chunk + String(character)
+                if !chunk.isEmpty, measure(next) > columnWidth {
+                    lines.append(chunk)
+                    chunk = String(character)
+                } else {
+                    chunk = next
+                }
+            }
+            current = chunk
+        }
+        if !current.isEmpty { lines.append(current) }
+    }
+    return lines
 }
