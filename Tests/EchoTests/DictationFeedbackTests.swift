@@ -369,6 +369,10 @@ final class DictationFeedbackTests: OfflineTestCase {
             await controller.handleKeyUp()
             runtime.completeTranscription(completion)
             await release.value
+            for _ in 0 ..< 400 {
+                if !runtime.snapshot().removedFiles.isEmpty { break }
+                try? await Task.sleep(for: .milliseconds(5))
+            }
 
             let result = runtime.snapshot()
             XCTAssertTrue(result.outputTexts.isEmpty)

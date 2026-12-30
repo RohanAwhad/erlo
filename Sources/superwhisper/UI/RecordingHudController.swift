@@ -158,8 +158,119 @@ final class RecordingHudGlassTintView: NSView {
     required init?(coder: NSCoder) { nil }
 }
 
+struct LiveTranscriptLines: Equatable, Sendable {
+    let lines: [String]
+    let isTruncated: Bool
+}
+
+enum LiveTranscriptLayout {
+    static let maxVisibleLines = 3
+    static let ellipsis = "…"
+
+    static func visibleLines(
+        text: String,
+        columnWidth: CGFloat,
+        measure: (String) -> CGFloat
+    ) -> LiveTranscriptLines {
+        let paragraphs = text.split(omittingEmptySubsequences: false, whereSeparator: { $0.isNewline })
+        var wrapped: [String] = []
+        for paragraph in paragraphs {
+            let trimmed = paragraph.trimmingCharacters(in: .whitespaces)
+            guard !trimmed.isEmpty else { continue }
+            wrapped.append(contentsOf: wrapParagraph(trimmed, columnWidth: columnWidth, measure: measure))
+        }
+        guard wrapped.count > maxVisibleLines else {
+            return LiveTranscriptLines(lines: wrapped, isTruncated: false)
+        }
+        let visible = Array(wrapped.suffix(maxVisibleLines))
+        return LiveTranscriptLines(
+            lines: [ellipsizedFirstLine(visible[0], columnWidth: columnWidth, measure: measure)]
+                + Array(visible.dropFirst()),
+            isTruncated: true
+        )
+    }
+
+    // NSTextField re-wraps an overlong first line and clips the last; drop leading words until it fits.
+    private static func ellipsizedFirstLine(
+        _ line: String,
+        columnWidth: CGFloat,
+        measure: (String) -> CGFloat
+    ) -> String {
+        let full = ellipsis + line
+        if measure(full) <= columnWidth { return full }
+        let words = line.split(separator: " ", omittingEmptySubsequences: true).map(String.init)
+        if words.count > 1 {
+            for drop in 1 ..< words.count {
+                let candidate = ellipsis + words[drop...].joined(separator: " ")
+                if measure(candidate) <= columnWidth { return candidate }
+            }
+        }
+        let characters = Array(line)
+        if characters.count > 1 {
+            for drop in 1 ..< characters.count {
+                let candidate = ellipsis + String(characters[drop...])
+                if measure(candidate) <= columnWidth { return candidate }
+            }
+        }
+        return ellipsis
+    }
+
+    static func preferredHeight(lineCount: Int, lineHeight: CGFloat, lineSpacing: CGFloat) -> CGFloat {
+        let count = min(maxVisibleLines, max(0, lineCount))
+        let block = textBlockHeight(lineCount: count, lineHeight: lineHeight, lineSpacing: lineSpacing)
+        return 92 + max(48, block)
+    }
+
+    static func textBlockHeight(lineCount: Int, lineHeight: CGFloat, lineSpacing: CGFloat) -> CGFloat {
+        guard lineCount > 0 else { return 0 }
+        return CGFloat(lineCount) * lineHeight + CGFloat(lineCount - 1) * lineSpacing
+    }
+
+    private static func wrapParagraph(
+        _ paragraph: String,
+        columnWidth: CGFloat,
+        measure: (String) -> CGFloat
+    ) -> [String] {
+        let words = paragraph.split(separator: " ", omittingEmptySubsequences: true).map(String.init)
+        var lines: [String] = []
+        var current = ""
+        for word in words {
+            let candidate = current.isEmpty ? word : current + " " + word
+            if measure(candidate) <= columnWidth {
+                current = candidate
+                continue
+            }
+            if !current.isEmpty {
+                lines.append(current)
+                current = ""
+            }
+            if measure(word) <= columnWidth {
+                current = word
+                continue
+            }
+            var chunk = ""
+            for character in word {
+                let next = chunk + String(character)
+                if !chunk.isEmpty, measure(next) > columnWidth {
+                    lines.append(chunk)
+                    chunk = String(character)
+                } else {
+                    chunk = next
+                }
+            }
+            current = chunk
+        }
+        if !current.isEmpty { lines.append(current) }
+        return lines
+    }
+}
+
 @MainActor
 final class RecordingHudController {
+    static let transcriptFont = NSFont.systemFont(ofSize: 14)
+    static let transcriptLineHeight: CGFloat = 17
+    static let transcriptLineSpacing: CGFloat = 2
+
     let panel: NSPanel
     private(set) var isPresented = false
     private let showPanel: (NSPanel) -> Void
@@ -167,6 +278,14 @@ final class RecordingHudController {
     private let timerLabel = NSTextField(labelWithString: "0:00")
     private let engineLabel = NSTextField(labelWithString: "")
     private let waveform = RecordingWaveformView()
+    private let transcriptLabel = NSTextField(labelWithString: "")
+    private let middleContainer = NSView()
+    private var compactMiddleConstraints: [NSLayoutConstraint] = []
+    private var previewMiddleConstraints: [NSLayoutConstraint] = []
+    private var middleHeightConstraint: NSLayoutConstraint?
+    private var isPreviewLayout = false
+    private var cachedPreviewLines: (text: String, columnWidth: CGFloat, lines: LiveTranscriptLines)?
+    private var lastPreviewLineCount: Int?
 
     init(
         show: @escaping (NSPanel) -> Void = { $0.orderFrontRegardless() },
@@ -195,18 +314,54 @@ final class RecordingHudController {
     }
 
     func render(_ projection: DictationProjection) {
-        guard let recording = projection.recording else {
+        guard let presentation = projection.hudPresentation else {
             hide()
             return
         }
-        let elapsed = recording.elapsedSeconds.isFinite ? max(0, min(recording.elapsedSeconds, 359999)) : 0
+        let elapsed = presentation.elapsedSeconds.isFinite
+            ? max(0, min(presentation.elapsedSeconds, 359999)) : 0
         let seconds = Int(elapsed)
         timerLabel.stringValue = String(format: "%d:%02d", seconds / 60, seconds % 60)
-        engineLabel.stringValue = recording.engineLabel
-        engineLabel.toolTip = recording.engineLabel
-        waveform.levels = projection.levels
+        engineLabel.stringValue = presentation.engineLabel
+        engineLabel.toolTip = presentation.engineLabel
+        waveform.levels = presentation.levels
+        let screen = NSScreen.main ?? NSScreen.screens.first
+        if let previewText = presentation.previewText {
+            let visibleWidth = screen?.visibleFrame.width ?? 430
+            let columnWidth = max(0, min(430, visibleWidth) - 32) * 0.75
+            let lines: LiveTranscriptLines
+            if let cached = cachedPreviewLines, cached.text == previewText,
+               cached.columnWidth == columnWidth {
+                lines = cached.lines
+            } else {
+                let font = Self.transcriptFont
+                lines = LiveTranscriptLayout.visibleLines(
+                    text: previewText,
+                    columnWidth: columnWidth
+                ) { text in
+                    (text as NSString).size(withAttributes: [.font: font]).width
+                }
+                cachedPreviewLines = (previewText, columnWidth, lines)
+            }
+            let text = lines.lines.joined(separator: "\n")
+            if transcriptLabel.stringValue != text {
+                transcriptLabel.stringValue = text
+                transcriptLabel.setAccessibilityValue(text)
+            }
+            if lastPreviewLineCount != lines.lines.count {
+                lastPreviewLineCount = lines.lines.count
+                applyPreviewLayout(lineCount: lines.lines.count)
+            }
+            positionPanel(previewLineCount: lines.lines.count)
+        } else {
+            cachedPreviewLines = nil
+            lastPreviewLineCount = nil
+            transcriptLabel.stringValue = ""
+            transcriptLabel.setAccessibilityValue("")
+            applyCompactLayout()
+            positionPanel(previewLineCount: 0)
+        }
         if !isPresented {
-            positionPanel()
             isPresented = true
             showPanel(panel)
         }
@@ -214,6 +369,8 @@ final class RecordingHudController {
 
     func hide() {
         waveform.levels = []
+        cachedPreviewLines = nil
+        lastPreviewLineCount = nil
         guard isPresented else { return }
         isPresented = false
         hidePanel(panel)
@@ -270,6 +427,18 @@ final class RecordingHudController {
         hint.setAccessibilityLabel(hint.stringValue)
         waveform.identifier = NSUserInterfaceItemIdentifier("recording-waveform")
         waveform.setAccessibilityLabel("Live microphone levels")
+        transcriptLabel.font = Self.transcriptFont
+        transcriptLabel.textColor = RecordingHudPalette.color(RecordingHudPalette.primaryText)
+        transcriptLabel.lineBreakMode = .byWordWrapping
+        transcriptLabel.maximumNumberOfLines = LiveTranscriptLayout.maxVisibleLines
+        transcriptLabel.isEditable = false
+        transcriptLabel.isSelectable = false
+        transcriptLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        transcriptLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        transcriptLabel.isHidden = true
+        transcriptLabel.identifier = NSUserInterfaceItemIdentifier("recording-transcript-preview")
+        transcriptLabel.setAccessibilityLabel("Live transcript preview")
+        transcriptLabel.setAccessibilityValue("")
         let chip = NSView()
         chip.wantsLayer = true
         chip.layer?.cornerRadius = 9
@@ -287,7 +456,31 @@ final class RecordingHudController {
         ])
         let header = row([listening, NSView(), timerLabel])
         let footer = row([chip, hint])
-        let column = NSStackView(views: [header, waveform, footer])
+        middleContainer.translatesAutoresizingMaskIntoConstraints = false
+        waveform.translatesAutoresizingMaskIntoConstraints = false
+        transcriptLabel.translatesAutoresizingMaskIntoConstraints = false
+        middleContainer.addSubview(waveform)
+        middleContainer.addSubview(transcriptLabel)
+        let middleHeight = middleContainer.heightAnchor.constraint(equalToConstant: 48)
+        middleHeightConstraint = middleHeight
+        compactMiddleConstraints = [
+            waveform.leadingAnchor.constraint(equalTo: middleContainer.leadingAnchor),
+            waveform.trailingAnchor.constraint(equalTo: middleContainer.trailingAnchor),
+            waveform.topAnchor.constraint(equalTo: middleContainer.topAnchor),
+            waveform.bottomAnchor.constraint(equalTo: middleContainer.bottomAnchor),
+        ]
+        previewMiddleConstraints = [
+            waveform.leadingAnchor.constraint(equalTo: middleContainer.leadingAnchor),
+            waveform.centerYAnchor.constraint(equalTo: middleContainer.centerYAnchor),
+            waveform.heightAnchor.constraint(equalToConstant: 48),
+            waveform.widthAnchor.constraint(equalTo: middleContainer.widthAnchor, multiplier: 0.25),
+            transcriptLabel.leadingAnchor.constraint(equalTo: waveform.trailingAnchor),
+            transcriptLabel.trailingAnchor.constraint(equalTo: middleContainer.trailingAnchor),
+            transcriptLabel.topAnchor.constraint(equalTo: middleContainer.topAnchor),
+            transcriptLabel.bottomAnchor.constraint(equalTo: middleContainer.bottomAnchor),
+        ]
+        NSLayoutConstraint.activate(compactMiddleConstraints + [middleHeight])
+        let column = NSStackView(views: [header, middleContainer, footer])
         column.orientation = .vertical
         column.alignment = .width
         column.spacing = 10
@@ -298,8 +491,31 @@ final class RecordingHudController {
             column.trailingAnchor.constraint(equalTo: background.trailingAnchor, constant: -16),
             column.topAnchor.constraint(equalTo: background.topAnchor, constant: 14),
             column.bottomAnchor.constraint(equalTo: background.bottomAnchor, constant: -14),
-            waveform.heightAnchor.constraint(equalToConstant: 48),
+            middleContainer.widthAnchor.constraint(equalTo: column.widthAnchor),
         ])
+    }
+
+    private func applyCompactLayout() {
+        transcriptLabel.isHidden = true
+        middleHeightConstraint?.constant = 48
+        guard isPreviewLayout else { return }
+        NSLayoutConstraint.deactivate(previewMiddleConstraints)
+        NSLayoutConstraint.activate(compactMiddleConstraints)
+        isPreviewLayout = false
+    }
+
+    private func applyPreviewLayout(lineCount: Int) {
+        let block = LiveTranscriptLayout.textBlockHeight(
+            lineCount: min(LiveTranscriptLayout.maxVisibleLines, max(0, lineCount)),
+            lineHeight: Self.transcriptLineHeight,
+            lineSpacing: Self.transcriptLineSpacing
+        )
+        middleHeightConstraint?.constant = max(48, block)
+        transcriptLabel.isHidden = false
+        guard !isPreviewLayout else { return }
+        NSLayoutConstraint.deactivate(compactMiddleConstraints)
+        NSLayoutConstraint.activate(previewMiddleConstraints)
+        isPreviewLayout = true
     }
 
     private func row(_ views: [NSView]) -> NSStackView {
@@ -311,12 +527,22 @@ final class RecordingHudController {
     }
 
     static func hudFrame(in visibleFrame: NSRect) -> NSRect {
-        let size = NSSize(width: min(430, visibleFrame.width), height: min(140, visibleFrame.height))
+        hudFrame(in: visibleFrame, previewLineCount: 0)
+    }
+
+    static func hudFrame(in visibleFrame: NSRect, previewLineCount: Int) -> NSRect {
+        let width = min(430, visibleFrame.width)
+        let preferred = LiveTranscriptLayout.preferredHeight(
+            lineCount: previewLineCount,
+            lineHeight: transcriptLineHeight,
+            lineSpacing: transcriptLineSpacing
+        )
+        let height = min(preferred, visibleFrame.height)
         return NSRect(
-            x: visibleFrame.midX - size.width / 2,
-            y: min(visibleFrame.maxY - size.height, visibleFrame.minY + 28),
-            width: size.width,
-            height: size.height
+            x: visibleFrame.midX - width / 2,
+            y: min(visibleFrame.maxY - height, visibleFrame.minY + 28),
+            width: width,
+            height: height
         )
     }
 
@@ -324,9 +550,13 @@ final class RecordingHudController {
         panel.setFrame(Self.hudFrame(in: visibleFrame), display: false)
     }
 
-    private func positionPanel() {
+    func positionPanel(in visibleFrame: NSRect, previewLineCount: Int) {
+        panel.setFrame(Self.hudFrame(in: visibleFrame, previewLineCount: previewLineCount), display: false)
+    }
+
+    private func positionPanel(previewLineCount: Int) {
         guard let screen = NSScreen.main ?? NSScreen.screens.first else { return }
-        positionPanel(in: screen.visibleFrame)
+        positionPanel(in: screen.visibleFrame, previewLineCount: previewLineCount)
     }
 }
 

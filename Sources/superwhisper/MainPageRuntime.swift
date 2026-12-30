@@ -136,16 +136,17 @@ final class MainPageRuntime {
 
     func send(_ event: AppEvent) {
         guard !isShutdown else { return }
-        let previousRecording = state.dictation.recording?.sessionID
+        let previousPresentation = state.dictation.hudPresentation == nil ? nil : state.dictation.latest?.sessionID
         let effects = store.send(event)
         render()
-        if EchoLogger.isDebugEnabled, previousRecording != state.dictation.recording?.sessionID {
+        let currentPresentation = state.dictation.hudPresentation == nil ? nil : state.dictation.latest?.sessionID
+        if EchoLogger.isDebugEnabled, previousPresentation != currentPresentation {
             // Trace the accepted projection. Actual panel visibility needs a separate observation.
-            if let recording = state.dictation.recording {
-                EchoLogger.debug("recording_hud show session=\(recording.sessionID)")
-            } else if let previousRecording {
+            if let currentPresentation {
+                EchoLogger.debug("recording_hud show session=\(currentPresentation)")
+            } else if let previousPresentation {
                 let phase = state.dictation.latest.map { String(describing: $0.phase) } ?? "retired"
-                EchoLogger.debug("recording_hud hide session=\(previousRecording) phase=\(phase)")
+                EchoLogger.debug("recording_hud hide session=\(previousPresentation) phase=\(phase)")
             }
         }
         apply(effects)
@@ -523,8 +524,8 @@ final class MainPageRuntime {
         let retiring = controller
         controller = nil
         controllerConfig = nil
-        if let recording = state.dictation.recording {
-            EchoLogger.debug("recording_hud hide session=\(recording.sessionID) phase=shutdown")
+        if state.dictation.hudPresentation != nil, let latest = state.dictation.latest {
+            EchoLogger.debug("recording_hud hide session=\(latest.sessionID) phase=shutdown")
         }
         _ = store.send(.connectionTestCancelled)
         _ = store.send(.dictationControllerChanged(nil))

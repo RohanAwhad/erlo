@@ -350,6 +350,14 @@ struct OpenAITranscriber: Sendable {
         self.dataLoader = dataLoader
     }
 
+    static func mimeType(for audioURL: URL) -> String {
+        switch audioURL.pathExtension.lowercased() {
+        case "wav": return "audio/wav"
+        case "mp3": return "audio/mpeg"
+        default: return "audio/m4a"
+        }
+    }
+
     func transcribe(audioURL: URL) async -> Result<String, TranscriptionError> {
         guard let fileData = try? Data(contentsOf: audioURL) else {
             EchoLogger.log("transcription_failed stage=file_read file=\(audioURL.lastPathComponent)")
@@ -367,7 +375,7 @@ struct OpenAITranscriber: Sendable {
             model: config.model,
             fileName: audioURL.lastPathComponent,
             fileData: fileData,
-            mimeType: "audio/m4a"
+            mimeType: Self.mimeType(for: audioURL)
         )
 
         let responseResult: (Data, URLResponse)

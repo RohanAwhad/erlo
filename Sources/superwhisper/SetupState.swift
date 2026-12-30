@@ -170,23 +170,45 @@ struct SetupReadiness: Equatable, Sendable {
     }
 }
 
+struct DictationHudPresentation: Equatable, Sendable {
+    let phase: DictationPhase
+    let elapsedSeconds: TimeInterval
+    let engineLabel: String
+    let levels: [Float]
+    let previewText: String?
+}
+
 struct DictationProjection {
     private(set) var controllerGeneration: UUID?
     private(set) var latest: DictationUpdate?
     private(set) var levels: [Float] = []
     private(set) var outcome: DictationOutcome?
+    private(set) var preview: LiveTranscriptPreview?
 
     var isBusy: Bool { latest?.phase == .recording || latest?.phase == .transcribing }
     var recording: DictationUpdate? { latest?.phase == .recording ? latest : nil }
+
+    var hudPresentation: DictationHudPresentation? {
+        guard let latest, latest.phase == .recording || latest.phase == .transcribing else { return nil }
+        return DictationHudPresentation(
+            phase: latest.phase,
+            elapsedSeconds: latest.elapsedSeconds,
+            engineLabel: latest.engineLabel,
+            levels: levels,
+            previewText: preview?.text
+        )
+    }
 
     mutating func replaceController(_ generation: UUID?) {
         controllerGeneration = generation
         latest = nil
         levels = []
+        preview = nil
     }
 
     mutating func accept(_ update: DictationUpdate) {
         guard update.controllerGeneration == controllerGeneration else { return }
+        var isNewSession = false
         if let latest {
             guard update.sequence > latest.sequence else { return }
             if update.sessionID == latest.sessionID {
@@ -194,14 +216,23 @@ struct DictationProjection {
                       !(latest.phase == .idle && update.phase != .idle) else { return }
             } else {
                 // Sequence is controller-global: a new session may overtake the prior idle callback.
-                levels = []
+                isNewSession = true
             }
         }
         latest = update
+        if isNewSession {
+            levels = []
+            preview = nil
+        }
         if let value = update.normalizedLevel, update.phase == .recording {
             levels = RecordingMeter.history(appending: value, to: levels)
         }
-        if update.phase != .recording { levels = [] }
+        if update.phase == .idle {
+            levels = []
+            preview = nil
+        } else if let updatePreview = update.preview {
+            preview = updatePreview
+        }
         if let value = update.outcome { outcome = value }
     }
 }
