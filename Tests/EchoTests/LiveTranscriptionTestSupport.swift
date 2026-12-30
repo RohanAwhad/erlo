@@ -441,11 +441,13 @@ final class LiveHarness: @unchecked Sendable {
 
     func makeController(
         engineLabel: String = "Fixture engine",
+        liveTranscriptionEnabled: Bool = true,
         onUpdate: (@Sendable (DictationUpdate) -> Void)? = nil
     ) -> DictationController {
         DictationController(
             dependencies: dependencies(),
             engineLabel: engineLabel,
+            liveTranscriptionEnabled: liveTranscriptionEnabled,
             onUpdate: { [self] update in
                 locked { _updates.append(update) }
                 onUpdate?(update)

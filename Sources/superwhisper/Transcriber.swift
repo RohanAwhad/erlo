@@ -33,6 +33,8 @@ struct AppConfig: Equatable, Sendable {
     let geminiProject: String
     let geminiLocation: String
     let geminiModel: String
+    /// Opt-in live preview. Default off: one transcription request at release, no 3s preview calls.
+    let liveTranscriptionEnabled: Bool
 
     static let defaultModel = "gpt-4o-mini-transcribe"
     static let defaultEndpoint = "https://api.openai.com/v1/audio/transcriptions"
@@ -54,7 +56,8 @@ struct AppConfig: Equatable, Sendable {
         geminiProject: String? = nil,
         geminiLocation: String? = nil,
         geminiModel: String? = nil,
-        malformedEndpointOverride: String? = nil
+        malformedEndpointOverride: String? = nil,
+        liveTranscriptionEnabled: Bool = false
     ) {
         self.provider = provider
         self.apiKey = apiKey
@@ -64,6 +67,7 @@ struct AppConfig: Equatable, Sendable {
         self.geminiProject = geminiProject ?? Self.defaultGeminiProject
         self.geminiLocation = geminiLocation ?? Self.defaultGeminiLocation
         self.geminiModel = geminiModel ?? Self.defaultGeminiModel
+        self.liveTranscriptionEnabled = liveTranscriptionEnabled
     }
 
     init(persisted: PersistedConfig) {
@@ -76,7 +80,8 @@ struct AppConfig: Equatable, Sendable {
             geminiProject: persisted.geminiProject,
             geminiLocation: persisted.geminiLocation,
             geminiModel: persisted.geminiModel,
-            malformedEndpointOverride: endpoint == nil ? persisted.endpoint : nil
+            malformedEndpointOverride: endpoint == nil ? persisted.endpoint : nil,
+            liveTranscriptionEnabled: persisted.liveTranscriptionEnabled ?? false
         )
     }
 
@@ -206,6 +211,16 @@ struct AppConfig: Equatable, Sendable {
         readPersisted(from: url).map(\.launchAtLogin)
     }
 
+    static func save(liveTranscriptionEnabled: Bool, to url: URL) -> Result<Void, ConfigPersistenceFailure> {
+        withConfigLock(at: url) {
+            readPersisted(from: url).flatMap { persisted in
+                var updated = persisted
+                updated.liveTranscriptionEnabled = liveTranscriptionEnabled
+                return write(updated, to: url) ? .success(()) : .failure(.writeFailed)
+            }
+        }
+    }
+
     static func save(launchAtLogin: Bool, to url: URL) -> Result<Void, ConfigPersistenceFailure> {
         withConfigLock(at: url) {
             readPersisted(from: url).flatMap { persisted in
@@ -269,6 +284,7 @@ struct PersistedConfig: Codable {
     var geminiLocation: String?
     var geminiModel: String?
     var launchAtLogin: Bool?
+    var liveTranscriptionEnabled: Bool?
 
     init(
         provider: String? = nil,
@@ -278,7 +294,8 @@ struct PersistedConfig: Codable {
         geminiProject: String? = nil,
         geminiLocation: String? = nil,
         geminiModel: String? = nil,
-        launchAtLogin: Bool? = nil
+        launchAtLogin: Bool? = nil,
+        liveTranscriptionEnabled: Bool? = nil
     ) {
         self.provider = provider
         self.apiKey = apiKey
@@ -288,6 +305,7 @@ struct PersistedConfig: Codable {
         self.geminiLocation = geminiLocation
         self.geminiModel = geminiModel
         self.launchAtLogin = launchAtLogin
+        self.liveTranscriptionEnabled = liveTranscriptionEnabled
     }
 
     enum CodingKeys: String, CodingKey {
@@ -299,6 +317,7 @@ struct PersistedConfig: Codable {
         case geminiLocation = "gemini_location"
         case geminiModel = "gemini_model"
         case launchAtLogin = "launch_at_login"
+        case liveTranscriptionEnabled = "live_transcription_enabled"
     }
 }
 

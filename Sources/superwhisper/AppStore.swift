@@ -146,6 +146,9 @@ enum AppReducer {
         case let .savedSettingsObserved(config, context):
             if let old = state.setup.saved, let config {
                 if !old.hasSameConnectionSettings(as: config) { state.needsControllerReconfiguration = true }
+                if old.liveTranscriptionEnabled != config.liveTranscriptionEnabled {
+                    state.needsControllerReconfiguration = true
+                }
             } else if (state.setup.saved == nil) != (config == nil) {
                 state.needsControllerReconfiguration = true
             }

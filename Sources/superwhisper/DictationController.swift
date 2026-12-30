@@ -948,6 +948,7 @@ actor DictationController {
     private let onUpdate: (@Sendable (DictationUpdate) -> Void)?
     private let providerLabel: String
     private let engineLabel: String
+    private let liveTranscriptionEnabled: Bool
     nonisolated let controllerGeneration: UUID
 
     private var state = DictationState()
@@ -986,6 +987,7 @@ actor DictationController {
         providerLabel: String = "",
         controllerGeneration: UUID = UUID(),
         engineLabel: String? = nil,
+        liveTranscriptionEnabled: Bool = true,
         onUpdate: (@Sendable (DictationUpdate) -> Void)? = nil,
         onStatus: @escaping @Sendable (String) -> Void
     ) {
@@ -993,6 +995,7 @@ actor DictationController {
         self.providerLabel = providerLabel
         self.controllerGeneration = controllerGeneration
         self.engineLabel = engineLabel ?? providerLabel
+        self.liveTranscriptionEnabled = liveTranscriptionEnabled
         self.onUpdate = onUpdate
         self.onStatus = onStatus
     }
@@ -1002,6 +1005,7 @@ actor DictationController {
         providerLabel: String = "",
         controllerGeneration: UUID = UUID(),
         engineLabel: String? = nil,
+        liveTranscriptionEnabled: Bool = true,
         onUpdate: (@Sendable (DictationUpdate) -> Void)? = nil,
         onStatus: @escaping @Sendable (String) -> Void
     ) {
@@ -1009,6 +1013,7 @@ actor DictationController {
         self.providerLabel = providerLabel
         self.controllerGeneration = controllerGeneration
         self.engineLabel = engineLabel ?? providerLabel
+        self.liveTranscriptionEnabled = liveTranscriptionEnabled
         self.onUpdate = onUpdate
         self.onStatus = onStatus
     }
@@ -1291,6 +1296,7 @@ actor DictationController {
     }
 
     private func startPreviewLoop(sessionID: UUID) {
+        guard liveTranscriptionEnabled else { return }
         previewTask?.cancel()
         let ticks = dependencies.previewTicks()
         previewTask = Task { [weak self] in

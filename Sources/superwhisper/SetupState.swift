@@ -24,7 +24,8 @@ struct SetupDraft: Equatable, Sendable {
                          model: saved.model, endpoint: saved.endpoint, geminiProject: project,
                          geminiLocation: normalize && location.isEmpty ? AppConfig.defaultGeminiLocation : location,
                          geminiModel: normalize && model.isEmpty ? AppConfig.defaultGeminiModel : model,
-                         malformedEndpointOverride: saved.malformedEndpointOverride)
+                         malformedEndpointOverride: saved.malformedEndpointOverride,
+                         liveTranscriptionEnabled: saved.liveTranscriptionEnabled)
     }
 }
 

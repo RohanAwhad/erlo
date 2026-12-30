@@ -145,6 +145,30 @@ final class LiveTranscriptionPreviewTests: OfflineTestCase {
         await controller.shutdown()
     }
 
+    func testDisabledLiveTranscriptionMakesOnlyTheFinalCall() async throws {
+        let harness = try LiveHarness()
+        defer { harness.cleanup() }
+        harness.transcribeQueue = [.success("final only")]
+        let controller = harness.makeController(liveTranscriptionEnabled: false)
+
+        await controller.handleKeyDown()
+        harness.yieldTick()
+        try? await Task.sleep(for: .milliseconds(20))
+        XCTAssertTrue(harness.transcribedURLs.isEmpty, "no preview request before release")
+        XCTAssertTrue(harness.snapshotURLs.isEmpty, "no snapshot is made when live transcription is off")
+
+        harness.monotonic = 2
+        await controller.handleKeyUp()
+        await liveWaitUntil({ harness.updates.last?.phase == .idle }, "idle after final")
+        XCTAssertEqual(harness.transcribedURLs, [harness.audioURL], "only the final recording is sent")
+        XCTAssertTrue(harness.snapshotURLs.isEmpty)
+        XCTAssertTrue(harness.previewUpdates.isEmpty)
+        XCTAssertEqual(harness.outputTexts, ["final only"])
+        let entries = await harness.historyStore.load().entries
+        XCTAssertEqual(entries.map(\.text), ["final only"])
+        await controller.shutdown()
+    }
+
     func testPreviewFailuresAndEmptyResultsAreIgnoredAndNextTickIsTheRetry() async throws {
         let harness = try LiveHarness()
         defer { harness.cleanup() }

@@ -58,6 +58,7 @@ struct MainPageDependencies {
     let readSaved: () -> AppConfig?
     let saveDraft: (SetupDraft) -> Result<AppConfig, ConfigPersistenceFailure>
     let saveProvider: (TranscriptionProvider) -> Result<AppConfig, ConfigPersistenceFailure>
+    var saveLiveTranscriptionEnabled: (Bool) -> Result<Void, ConfigPersistenceFailure> = { _ in .success(()) }
     let authContext: () async -> UUID?
     let validateConnection: @Sendable (ConnectionRequest) async -> Result<ConnectionReceipt, ConnectionFailure>
     let loadConnectionReceipt: (AppConfig) -> ConnectionReceipt?
@@ -153,6 +154,13 @@ final class MainPageRuntime {
     }
 
     func edit(_ draft: SetupDraft) { send(.setupDraftEdited(draft)) }
+
+    func setLiveTranscriptionEnabled(_ enabled: Bool) {
+        guard !isShutdown else { return }
+        observationRevision &+= 1
+        guard case .success = dependencies.saveLiveTranscriptionEnabled(enabled) else { return }
+        Task { await self.observeSavedSettings() }
+    }
 
     func saveSettings() {
         guard !isShutdown else { return }
@@ -572,6 +580,9 @@ extension MainPageDependencies {
                     return .success(saved)
                 }
             },
+            saveLiveTranscriptionEnabled: { enabled in
+                AppConfig.save(liveTranscriptionEnabled: enabled, to: configURL)
+            },
             authContext: { await auth.credentialContext() },
             validateConnection: ProviderConnection.liveValidator(auth: auth),
             loadConnectionReceipt: { config in
@@ -593,7 +604,8 @@ extension MainPageDependencies {
                 DictationController(transcribe: TranscriberFactory.makeTranscribe(config: config),
                     historyStore: historyStore,
                     providerLabel: config.provider.displayName, controllerGeneration: generation,
-                    engineLabel: config.engineLabel, onUpdate: update,
+                    engineLabel: config.engineLabel,
+                    liveTranscriptionEnabled: config.liveTranscriptionEnabled, onUpdate: update,
                     onStatus: { EchoLogger.log("dictation_status \($0)") })
             },
             loadLoginPreference: {

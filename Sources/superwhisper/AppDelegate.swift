@@ -50,6 +50,7 @@ final class EchoAppDelegate: NSObject, NSApplicationDelegate {
         super.init()
         windowController.onDraftEdited = { [weak runtime] in runtime?.edit($0) }
         windowController.onSaveSettings = { [weak runtime] in runtime?.saveSettings() }
+        windowController.onLiveTranscriptionChanged = { [weak runtime] in runtime?.setLiveTranscriptionEnabled($0) }
         windowController.onSelectProvider = { [weak runtime] in runtime?.selectProvider($0) }
         windowController.onTestConnection = { [weak runtime] in runtime?.requestConnectionTest() }
         windowController.onRequestMicrophone = { [weak runtime] in runtime?.send(.microphonePermissionRequestTapped) }

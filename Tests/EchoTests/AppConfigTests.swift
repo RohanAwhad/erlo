@@ -179,6 +179,33 @@ final class AppConfigTests: XCTestCase {
         XCTAssertEqual(reloaded?.geminiProject, "concurrent-project", "the Gemini write must survive the concurrent key write")
     }
 
+
+    func testLiveTranscriptionDefaultsOffPersistsAndPreservesOtherFields() {
+        XCTAssertFalse(AppConfig().liveTranscriptionEnabled, "live preview defaults off")
+
+        let json = #"{"transcription_provider":"gemini","gemini_project":"their-project","openai_api_key":"keep-me","launch_at_login":true}"#
+        try! json.write(to: configURL, atomically: true, encoding: .utf8)
+        XCTAssertFalse(AppConfig.loadForDisplay(from: configURL)?.liveTranscriptionEnabled ?? true,
+                       "a config without the new key defaults off")
+
+        if case .failure(let error) = AppConfig.save(liveTranscriptionEnabled: true, to: configURL) {
+            XCTFail("live setting save failed: \(error)")
+        }
+        let enabled = AppConfig.loadForDisplay(from: configURL)
+        XCTAssertEqual(enabled?.liveTranscriptionEnabled, true)
+        XCTAssertEqual(enabled?.geminiProject, "their-project")
+        XCTAssertEqual(enabled?.apiKey, "keep-me")
+
+        // A later field-specific save must keep the preview choice.
+        XCTAssertTrue(AppConfig.save(apiKey: "new-key", to: configURL))
+        XCTAssertEqual(AppConfig.loadForDisplay(from: configURL)?.liveTranscriptionEnabled, true)
+
+        if case .failure(let error) = AppConfig.save(liveTranscriptionEnabled: false, to: configURL) {
+            XCTFail("live setting save failed: \(error)")
+        }
+        XCTAssertEqual(AppConfig.loadForDisplay(from: configURL)?.liveTranscriptionEnabled, false)
+    }
+
     func testReadinessPerProvider() {
         XCTAssertFalse(AppConfig(provider: .openai, apiKey: "").isReady)
         XCTAssertTrue(AppConfig(provider: .openai, apiKey: "k").isReady)

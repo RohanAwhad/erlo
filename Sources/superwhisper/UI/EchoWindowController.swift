@@ -4,6 +4,7 @@ import AppKit
 final class EchoWindowController: NSWindowController, NSWindowDelegate, NSTextFieldDelegate {
     var onDraftEdited: ((SetupDraft) -> Void)?
     var onSaveSettings: (() -> Void)?
+    var onLiveTranscriptionChanged: ((Bool) -> Void)?
     var onSelectProvider: ((TranscriptionProvider) -> Void)?
     var onTestConnection: (() -> Void)?
     var onRequestMicrophone: (() -> Void)?
@@ -38,6 +39,7 @@ final class EchoWindowController: NSWindowController, NSWindowDelegate, NSTextFi
     private let hotkeyDetail = NSTextField(wrappingLabelWithString: "")
     private let loginStatus = NSTextField(labelWithString: "Checking…")
     private let loginDetail = NSTextField(wrappingLabelWithString: "")
+    private let liveTranscriptionDetail = NSTextField(wrappingLabelWithString: "")
     private let readyHint = NSTextField(wrappingLabelWithString: "Complete the setup checks above, then hold right Option to dictate.")
     private let runtimeLabel = NSTextField(wrappingLabelWithString: "Status: starting…")
     private let diagnosticsLabel = NSTextField(wrappingLabelWithString: "Diagnostics: not run yet")
@@ -64,6 +66,13 @@ final class EchoWindowController: NSWindowController, NSWindowDelegate, NSTextFi
     private lazy var loginSwitch: NSButton = {
         let control = NSButton(checkboxWithTitle: "Start Echo at login", target: self, action: #selector(loginPressed))
         identify(control, "login-enabled", "Desired start at login preference")
+        control.allowsMixedState = false
+        return control
+    }()
+    private lazy var liveTranscriptionSwitch: NSButton = {
+        let control = NSButton(checkboxWithTitle: "Show live transcription while recording",
+                               target: self, action: #selector(liveTranscriptionPressed))
+        identify(control, "live-transcription-enabled", "Live transcription preview")
         control.allowsMixedState = false
         return control
     }()
@@ -219,6 +228,11 @@ final class EchoWindowController: NSWindowController, NSWindowDelegate, NSTextFi
             hotkeyDetail.stringValue = "Hotkey active · backend: \(state.hotkeyBackendDescription). Setup checks and runtime fallback availability are separate."
         }
         renderLogin(state.login)
+        let liveEnabled = state.setup.saved?.liveTranscriptionEnabled ?? false
+        liveTranscriptionSwitch.state = liveEnabled ? .on : .off
+        liveTranscriptionDetail.stringValue = liveEnabled
+            ? "On: Echo re-transcribes the whole recording every 3 seconds while you speak (more API calls), then replaces it with the final transcript on release."
+            : "Off (default): Echo sends the audio once, after you release right Option. No preview requests are made while recording."
         advancedButton.state = state.advancedIsExpanded ? .on : .off
         advancedContent.isHidden = !state.advancedIsExpanded
         runtimeLabel.stringValue = state.dictationStatus ?? state.runtimeText
@@ -291,6 +305,9 @@ final class EchoWindowController: NSWindowController, NSWindowDelegate, NSTextFi
     @objc private func privacyPressed() { onOpenPrivacySettings?() }
     @objc private func retryLoginPressed() { onRetryLogin?() }
     @objc private func loginPressed() { onLoginEnabled?(loginSwitch.state == .on) }
+    @objc private func liveTranscriptionPressed() {
+        onLiveTranscriptionChanged?(liveTranscriptionSwitch.state == .on)
+    }
     @objc private func advancedPressed() { onAdvancedChanged?(advancedButton.state == .on) }
     @objc private func tabPressed() { onMainTabChanged?(tabSelector.selectedSegment == 1 ? .history : .setup) }
     @objc private func providerPressed() {
@@ -395,6 +412,10 @@ final class EchoWindowController: NSWindowController, NSWindowDelegate, NSTextFi
         let login = card("Launch at login", "login-card", [
             horizontal([loginSwitch, spacer(), loginStatus, retryLoginButton]), loginDetail,
         ])
+        identify(liveTranscriptionDetail, "live-transcription-detail", "Live transcription behavior")
+        let liveTranscription = card("Live transcription", "live-transcription-card", [
+            liveTranscriptionSwitch, liveTranscriptionDetail,
+        ])
         identify(readyHint, "ready-hint", "Right Option dictation instruction")
         readyHint.alignment = .center
         readyHint.isSelectable = false
@@ -406,7 +427,7 @@ final class EchoWindowController: NSWindowController, NSWindowDelegate, NSTextFi
         advancedContent.isHidden = true
         saveDetail.isHidden = true
         let column = vertical([
-            title, subtitle, banner, engine, microphone, keyboard, login,
+            title, subtitle, banner, engine, microphone, keyboard, login, liveTranscription,
             readyHint, runtimeLabel, advancedButton, advancedContent,
         ], spacing: 18)
         identify(column, "setup-column", "Grouped setup")
