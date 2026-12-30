@@ -151,7 +151,7 @@ IDs are stable for this intent. "Must" statements are normative only when they c
 | ID | Requirement | Trace |
 |---|---|---|
 | R-001 | **Preview source.** While recording, Echo must produce previews only by re-transcribing the whole growing recording, as-is, through the configured existing OpenAI or Gemini transcription seam. It must not add a provider, endpoint, permission, credential, streaming service, prompt/context strategy, audio window or sample extraction. | INT-023, DEC-080 |
-| R-002 | **Cadence and single flight.** The first preview tick must be scheduled 3.0 s after recording starts. After each preview attempt returns (accepted, empty, failed or timed out), the next tick must be scheduled 3.0 s later. At most one preview request may be in flight; no tick may be queued behind an in-flight preview. A preview must never start when not recording. | DEC-080, INT-023; SD-001 |
+| R-002 | **Cadence and single flight.** The first preview tick must be scheduled 3.0 s after recording starts. After each preview attempt returns (accepted, empty, failed or timed out), the next tick must be scheduled 3.0 s later; a timed-out attempt's consumer is cancelled (SD-006) so it is no longer a live request. At most one live preview request may be in flight; no tick may be queued behind an in-flight preview. A preview must never start when not recording. | DEC-080, INT-023; SD-001 |
 | R-003 | **Preview is non-authoritative.** Preview text may affect only the HUD and the per-session History draft. It must never be inserted, never alter the final text and never be reconciled or merged into it. The release-time, whole-file, one-shot transcription (repeated only by R-011) remains authoritative and the sole source of inserted text. | INT-023, DEC-080, DEC-081, DEC-084 |
 | R-004 | **Deferred work stays deferred.** Echo must not implement a 30-second rolling window, overlapping-slice stitching, token anchoring or any transcript reconciler in this intent. | DEC-081 |
 | R-005 | **HUD before the first preview.** Until the first accepted non-empty preview arrives, the recording HUD must remain today's compact 430pt-wide HUD (full-width header, full-width waveform, footer) with unchanged style and strings. | DEC-082, INT-023 |
@@ -177,6 +177,9 @@ IDs are stable for this intent. "Must" statements are normative only when they c
 - `AudioRecorder` writes a 16 kHz mono `.m4a` through `AVAudioRecorder`; it returns its URL only at `stop()`.
   `DictationDependencies.transcribe` is the single provider-agnostic `(URL) async -> Result<String, TranscriptionError>`
   closure; both providers read the whole file into request data and use `URLSession.shared` (default 60 s).
+  **As implemented after review R1 the capture pipeline is `AVAudioEngine` + an input tap + a growing 16 kHz mono
+  float PCM file, encoded to the same 16 kHz mono AAC high `.m4a` at `stop()`; an `AVAudioEngineConfigurationChange`
+  restarts the tap/converter, and a capture failure makes `stop()` return nil (missing audio).**
 - `DictationProjection` stores `controllerGeneration`, `latest`, `levels`, `outcome`; `recording` is only
   `latest.phase == .recording`; levels are cleared whenever the phase is not recording. `AppStore` folds only an
   accepted `.output(_, history)` into `HistoryProjection.record`.
@@ -208,7 +211,8 @@ IDs are stable for this intent. "Must" statements are normative only when they c
 
 The nonactivating click-through panel and its level/collection behavior; palette (`RecordingHudPalette`), `.darkAqua`
 pin and near-opaque tint; the six existing identifiers/labels/fonts/strings/tooltip; header/footer content; compact
-geometry 430×140, frame clamp and bottom placement; provider selection/config/auth; `AudioRecorder` format/quality;
+geometry 430×140, frame clamp and bottom placement; provider selection/config/auth; the finalized `AudioRecorder`
+`.m4a` format/quality (16 kHz mono AAC high; the capture internals changed to `AVAudioEngine` per the revision ledger);
 minimum hold 0.15 s and combo cancellation; hotkey timing; 50 ms meter sampling; output-insertion order (history save
 attempt before insertion, insertion still attempted if the save fails); clipboard-free audit; History v1 document,
 cap, FIFO order, unreadable protection, Clear, per-tile Copy; existing test suite except the two explicit contract
@@ -536,7 +540,7 @@ human decision.
 | SD-003 | **Preview non-success handling.** Empty/whitespace, failed and timed-out previews are ignored: no HUD/History change, no immediate retry, no user-visible status/error. The next tick is the only retry. Preview draft store failure is logged typed and never hides/stops the preview. Affects R-012, F-004/F-015, T-004/T-015. |
 | SD-004 | **Ordering guards / final-wins.** Preview acceptance requires current controllerGeneration, session, `.recording` and attempt token at the result; release/cancel/shutdown invalidate the token. Projection rejects stale sequence/generation and folds a `historyDraft` only on an accepted update. After the final transcript commits, no preview/draft write may change the entry or HUD text. A preview accepted before release survives through `.transcribing`; a late result is dropped/compensated so it leaves no draft behind. Store writes are serialized and state is re-checked after every await. Affects R-013, R-003, F-014, T-005/T-006/T-007/T-016. |
 | SD-005 | **Draft identity/persistence.** One draft id per session, allocated at the first accepted preview; same id and first-preview `recordedAt` are kept across later previews and the final replacement; the entry stays in place and is never visibly marked. Drafts are ordinary v1 entries (no schema field). If the session never had an accepted preview, the final uses today's new-entry append. Affects R-008, F-002/F-003/F-005, T-007/T-008/T-010/T-011/T-017/T-018. |
-| SD-006 | **Per-attempt timeout = 15 s.** Applies to every preview attempt and each final attempt; on expiry the attempt is aborted/cancelled and treated as a transient timeout (never as success), with no result committed. A timed-out consumer's snapshot/audio file is removed only after that consumer returns; no next attempt waits on it before the timeout bound. Affects R-011, R-014, F-004/F-007, T-024/T-026. |
+| SD-006 | **Per-attempt timeout = 15 s.** Applies to every preview attempt and each final attempt; on expiry the consumer task is cancelled (`Task.cancel()`) and the outcome is a transient timeout (never a success), with no result committed. The cancelled consumer's snapshot/audio file is removed only after that consumer returns. A retry after the timeout starts at the timeout bound without awaiting the cancelled consumer; the next preview tick is scheduled 3.0 s after the timeout. Shutdown cancels an attempt it still owns and awaits the cleanup of every timed-out (caller-released) consumer before it returns; the runtime audio-task drain waits for the release task's consumer when cancellation is ignored. Affects R-011, R-014, F-004/F-007, T-024/T-026. |
 | SD-007 | **Transient classification.** Transient: `.transportUnavailable`, timeout, `.api` with 408/429/500–599. Non-transient: `.api` with any other status (validation/auth such as 400/401/403/404/422), `.audioUnreadable`, `.malformedResponse`, and empty/whitespace success. Classification uses typed `TranscriptionError` values only. Affects R-011, F-007/F-008/F-009, T-020/T-021. |
 | SD-008 | **Jitter and injectable delay.** Delay = 0.8 + 0.4 × U where U is a uniform unit fraction from an injected source; the closed range [0.8, 1.2] is asserted at both bounds. The wait is injectable/cancellable so tests need no wall clock; cancellation or shutdown during the gap prevents attempt 2 immediately. Affects R-011, T-022/T-023. |
 | SD-009 | **History Clear during recording (resolves ASM-017).** The store has a transient clear epoch incremented on every successful Clear; the controller captures it at recording start. Every preview draft upsert carries that session epoch and returns `.retired` when it differs from the store's current epoch, independent of whether a draft id exists. So a successful Clear removes any draft and suppresses all later preview upserts for that session, including Clear before the first preview or racing the first upsert; previews remain HUD-only. A later successful final appends a fresh ordinary entry after Clear (new id, post-Clear recordedAt, passing the existing clear guard) and is not epoch-gated. Clear before recording starts gives the new session the newer epoch and behaves normally. Clear during transcribing/retry has the same effect. Failed Clear changes no draft/history/epoch. Affects R-008, F-012, T-013/T-014/T-019/T-038. |
@@ -668,9 +672,9 @@ A filtered command passes only with exit 0, a non-zero executed count and zero f
 a name typo or a skipped suite is not a pass. `swift test` must execute all baseline methods plus the 38 new methods
 (≥ 435 total) with zero failures/skips. Do not run live commands as part of these commands.
 
-### 11.4 Existing tests: preservation and the two allowed contract updates
+### 11.4 Existing tests: preservation and the allowed contract updates
 
-The 397 baseline methods must still pass and must not be deleted, skipped, weakened or re-pointed, except these two
+The 397 baseline methods must still pass and must not be deleted, skipped, weakened or re-pointed, except these
 assertions whose contract INT-023 explicitly changes:
 
 1. `EchoTests.MainPageViewTests.testHUDUsesNativeNonactivatingPanelAndInjectedPresentationOnly` currently asserts the
@@ -680,6 +684,10 @@ assertions whose contract INT-023 explicitly changes:
    identifiers and four controls. Extend (not weaken) it for the one additive preview label: seven identifiers
    (`recording-transcript-preview` once), five `NSTextField` controls; all six original identifier/string/font/
    accessibility assertions remain; compact geometry stays 430×140; add preview-state geometry expectations.
+3. `EchoTests.MainPageIntegrationTests` asserts the HUD is not presented during `.transcribing` after a release. Update
+   only that expectation to assert the HUD **stays presented** through `.transcribing` (R-007); every other assertion
+   is unchanged. This third test update was approved by the build-loop reviewers
+   (`logs/hai-build-loop/INT-023/m1-review-r1.md`, `final-review-r1.md`) and by code-review R1.
 
 All other existing tests (including `PasteboardInvariantTests`, `DictationFeedbackTests`, `DictationControllerBehaviorTests`,
 `MainPageIntegrationTests`, `WindowLifecycleTests`, `MainPageStateTests`) must pass unchanged. If one fails because of
@@ -758,3 +766,4 @@ release/install/commit/push action unless separately authorised.
 |---|---|
 | draft 1 | Initial writer draft from `.hai/state.yaml` INT-023, DEC-080…DEC-085, INS-010 and ASM-015…ASM-017; baseline code inspection at `94694ac`; no independent review yet. |
 | draft 2 | Independent review r1 returned FAIL with exactly two SPEC_BLOCKERs. SR1-01: added T-037 (whole-file/no 30 s window/no reconciler/no second transcribe seam; R-004) to §11.2 and cited it in G3/G4; counts now 38 new methods, ≥435 total, T-001…T-038. SR1-02: added a transient store clear epoch captured at recording start, passed on every preview upsert (`.retired` on mismatch) across §5.3/§5.4/§7/SD-009/F-012/UC-017, and T-038 for Clear before the first preview and during the first upsert. Deferred WARN/NIT findings were not changed. |
+| R1 | Code-review R1 fixes. Final history replace is gated by a store-checked session-liveness token revoked synchronously by `shutdown()`; cancel/shutdown await an in-flight first-preview upsert's compensation before publishing; timed-out or cancelled attempts have their consumer task cancelled; shutdown awaits in-flight/cancelled consumer audio cleanup; `AVAudioEngineConfigurationChange` rebuilds the converter and restarts the tap; failed draft removal no longer emits `.removed`; `HistoryProjection.upsert` keeps id/recordedAt; HUD preview wrapping is cached. Records the approved capture-pipeline boundary change (`AVAudioRecorder` → `AVAudioEngine` + PCM + AAC encode), the accepted route-change handling, and the third authorized existing-test update. |

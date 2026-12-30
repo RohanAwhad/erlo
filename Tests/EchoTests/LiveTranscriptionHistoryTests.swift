@@ -119,7 +119,6 @@ final class LiveTranscriptionHistoryTests: OfflineTestCase {
     }
 
     func testCancelShortHoldAndShutdownWhileRecordingLeaveNoEntry() async throws {
-        // Cancel after previews removes the draft and returns History to its prior entries.
         do {
             let harness = try LiveHarness()
             defer { harness.cleanup() }
@@ -142,7 +141,6 @@ final class LiveTranscriptionHistoryTests: OfflineTestCase {
             await controller.shutdown()
         }
 
-        // Short hold and missing audio never add an entry.
         do {
             let harness = try LiveHarness()
             defer { harness.cleanup() }
@@ -171,7 +169,6 @@ final class LiveTranscriptionHistoryTests: OfflineTestCase {
             await controller.shutdown()
         }
 
-        // Failed start adds nothing.
         do {
             let harness = try LiveHarness()
             defer { harness.cleanup() }
@@ -185,7 +182,6 @@ final class LiveTranscriptionHistoryTests: OfflineTestCase {
             await controller.shutdown()
         }
 
-        // Shutdown while recording (after a preview) removes the draft too.
         do {
             let harness = try LiveHarness()
             defer { harness.cleanup() }
@@ -308,7 +304,6 @@ final class LiveTranscriptionHistoryTests: OfflineTestCase {
     }
 
     func testPreviewHistoryFailureNeverOverwritesUnreadableStoreAndDisplayContinues() async throws {
-        // Unreadable store: preview still publishes, the file is never overwritten, failure is typed/logged.
         do {
             let harness = try LiveHarness()
             defer { harness.cleanup() }
@@ -345,7 +340,6 @@ final class LiveTranscriptionHistoryTests: OfflineTestCase {
             await controller.shutdown()
         }
 
-        // Write-failure store: preview continues and the store gains no entry.
         do {
             let harness = try LiveHarness()
             defer { harness.cleanup() }
@@ -566,7 +560,6 @@ final class LiveTranscriptionHistoryTests: OfflineTestCase {
     }
 
     func testClearBeforeFirstPreviewAndDuringFirstUpsertSuppressesTheSessionDraft() async throws {
-        // (a) Clear in the first 3 s, before any draft exists: every preview upsert is .retired.
         do {
             let harness = try LiveHarness()
             defer { harness.cleanup() }
@@ -618,7 +611,6 @@ final class LiveTranscriptionHistoryTests: OfflineTestCase {
             XCTAssertEqual(state.history.entries.map(\.text), ["final text"],
                            "a later successful final still appears after Clear")
 
-            // (d) A new recording started after Clear captures the new epoch and creates a draft normally.
             harness.writeAudio(Data("fresh session".utf8))
             harness.transcribeQueue = [.success("fresh draft"), .success("fresh final")]
             await controller.handleKeyDown()
@@ -638,7 +630,6 @@ final class LiveTranscriptionHistoryTests: OfflineTestCase {
             await controller.shutdown()
         }
 
-        // (b) Clear completing while the first preview upsert is in flight: Clear wins.
         do {
             let harness = try LiveHarness()
             defer { harness.cleanup() }
@@ -692,7 +683,6 @@ final class LiveTranscriptionHistoryTests: OfflineTestCase {
             await controller.shutdown()
         }
 
-        // (c) A failed Clear leaves the epoch, draft and history untouched.
         do {
             let harness = try LiveHarness()
             defer { harness.cleanup() }
@@ -840,4 +830,76 @@ final class LiveTranscriptionHistoryTests: OfflineTestCase {
         await controller.shutdown()
     }
 
+
+    func testShutdownWaitsForInFlightFirstPreviewCompensation() async throws {
+        let harness = try LiveHarness()
+        defer { harness.cleanup() }
+        harness.transcribeQueue = [.success("draft text")]
+        let gate = harness.armUpsertGate()
+        let controller = harness.makeController()
+
+        await controller.handleKeyDown()
+        harness.yieldTick()
+        await harness.waitForTranscriptions(1)
+        var wroteDraft = false
+        for _ in 0 ..< 400 {
+            if await harness.historyStore.load().entries.map(\.text) == ["draft text"] {
+                wroteDraft = true
+                break
+            }
+            try? await Task.sleep(for: .milliseconds(5))
+        }
+        XCTAssertTrue(wroteDraft, "the delayed upsert wrote before shutdown")
+        XCTAssertTrue(harness.previewUpdates.isEmpty)
+
+        let shutdown = Task { await controller.shutdown() }
+        await liveWaitUntil({ harness.removedFiles.contains(harness.audioURL) }, "shutdown entered")
+        XCTAssertFalse(harness.updates.contains { $0.outcome == .cancelled },
+                       "shutdown does not publish cancelled before the compensation completes")
+        gate.open()
+        await shutdown.value
+        XCTAssertEqual(harness.updates.last?.outcome, .cancelled)
+        let entries = await harness.historyStore.load().entries
+        XCTAssertTrue(entries.isEmpty, "shutdown awaited the in-flight first-preview compensation")
+        XCTAssertTrue(harness.removals.contains(try XCTUnwrap(harness.upserts.first?.id)))
+    }
+
+    func testFailedDraftRemovalKeepsEntryAndDoesNotPublishRemoved() async throws {
+        let harness = try LiveHarness()
+        defer { harness.cleanup() }
+        harness.transcribeQueue = [.success("preview text")]
+        let controller = harness.makeController()
+        await controller.handleKeyDown()
+        harness.yieldTick()
+        await liveWaitUntil({ harness.previewUpdates.contains { $0.preview?.revision == 1 } }, "revision 1")
+        let before = await harness.historyStore.load().entries
+        XCTAssertEqual(before.map(\.text), ["preview text"])
+
+        harness.failRemove = .writeFailed
+        harness.monotonic = 2
+        await controller.cancelRecording()
+        let last = try XCTUnwrap(harness.updates.last)
+        XCTAssertEqual(last.outcome, .cancelled)
+        XCTAssertNil(last.historyDraft, "a failed removal must not publish .removed")
+        let entries = await harness.historyStore.load().entries
+        XCTAssertEqual(entries, before, "the still-persisted draft remains in the projection")
+        harness.failRemove = nil
+        await controller.shutdown()
+    }
+
+    func testProjectionUpsertKeepsEntryIdentityAndRecordedAt() {
+        let draft = TranscriptionHistoryEntry(
+            recordedAt: Date(timeIntervalSince1970: 100), text: "draft"
+        )
+        let replacement = TranscriptionHistoryEntry(
+            id: draft.id, recordedAt: Date(timeIntervalSince1970: 500), text: "final"
+        )
+        var projection = HistoryProjection()
+        projection.applyDraftChange(.upserted(draft))
+        projection.record(.saved(replacement))
+        XCTAssertEqual(projection.entries.count, 1)
+        XCTAssertEqual(projection.entries.first?.text, "final")
+        XCTAssertEqual(projection.entries.first?.recordedAt, draft.recordedAt)
+        XCTAssertEqual(projection.entries.first?.id, draft.id)
+    }
 }

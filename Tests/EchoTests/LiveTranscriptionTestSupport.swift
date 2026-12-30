@@ -146,8 +146,12 @@ final class LiveHarness: @unchecked Sendable {
     private var _preUpsertGate: Deferred?
     private var _epochGate: Deferred?
     private var _removeGate: Deferred?
+    private var _finalGate: Deferred?
     private var _failUpsert: HistoryStoreFailure?
+    private var _failRemove: HistoryStoreFailure?
     private var _attemptTimeout: TimeInterval = 5
+    private var _transcribeCancelsOnTaskCancellation = false
+    private var _cancelledTranscriptionURLs: [URL] = []
 
     init() throws {
         directory = try TestPaths.makeDirectory()
@@ -222,6 +226,16 @@ final class LiveHarness: @unchecked Sendable {
         set { locked { _failUpsert = newValue } }
     }
 
+    var failRemove: HistoryStoreFailure? {
+        get { locked { _failRemove } }
+        set { locked { _failRemove = newValue } }
+    }
+
+    var transcribeCancelsOnTaskCancellation: Bool {
+        get { locked { _transcribeCancelsOnTaskCancellation } }
+        set { locked { _transcribeCancelsOnTaskCancellation = newValue } }
+    }
+
     var attemptTimeout: TimeInterval {
         get { locked { _attemptTimeout } }
         set { locked { _attemptTimeout = newValue } }
@@ -242,6 +256,7 @@ final class LiveHarness: @unchecked Sendable {
     var pendingTranscriptionCount: Int { locked { _pendingTranscriptions.count } }
     var pendingRetrySleepCount: Int { locked { _pendingRetrySleeps.count } }
     var retrySleepCancelled: Bool { locked { _retrySleepCancelled } }
+    var cancelledTranscriptionURLs: [URL] { locked { _cancelledTranscriptionURLs } }
 
     var previewUpdates: [DictationUpdate] { updates.filter { $0.preview != nil } }
 
@@ -258,6 +273,7 @@ final class LiveHarness: @unchecked Sendable {
             _finalCalls = []
             _retryDelays = []
             _retrySleepCancelled = false
+            _cancelledTranscriptionURLs = []
         }
     }
 
@@ -286,6 +302,12 @@ final class LiveHarness: @unchecked Sendable {
     func armRemoveGate() -> Deferred {
         let gate = Deferred()
         locked { _removeGate = gate }
+        return gate
+    }
+
+    func armFinalGate() -> Deferred {
+        let gate = Deferred()
+        locked { _finalGate = gate }
         return gate
     }
 
@@ -396,9 +418,20 @@ final class LiveHarness: @unchecked Sendable {
             previewDraftRemove: { [self] id in
                 await performRemove(id)
             },
-            finalTranscript: { [self] draftID, text, date in
+            finalTranscript: { [self] draftID, text, date, liveness in
                 locked { _finalCalls.append(FinalCall(draftID: draftID, text: text, recordedAt: date)) }
-                return await store.append(text: text, recordedAt: date, replacingDraftID: draftID)
+                let gate = locked { () -> Deferred? in
+                    let gate = _finalGate
+                    _finalGate = nil
+                    return gate
+                }
+                if let gate { await gate.wait() }
+                return await store.append(
+                    text: text,
+                    recordedAt: date,
+                    replacingDraftID: draftID,
+                    isSessionLive: { liveness.isLive }
+                )
             },
             retryJitter: { [self] in locked { _retryFraction } },
             retrySleep: { [self] delay in await performRetrySleep(delay) },
@@ -451,8 +484,29 @@ final class LiveHarness: @unchecked Sendable {
         if let immediate { return immediate }
         let suspends = locked { _transcribeSuspends }
         if !suspends { return .success("") }
-        return await withCheckedContinuation { (continuation: CheckedContinuation<Result<String, TranscriptionError>, Never>) in
-            locked { _pendingTranscriptions.append((url, continuation)) }
+        let cancels = locked { _transcribeCancelsOnTaskCancellation }
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { (continuation: CheckedContinuation<Result<String, TranscriptionError>, Never>) in
+                let resumeCancelled = locked { () -> Bool in
+                    if Task.isCancelled, cancels {
+                        _cancelledTranscriptionURLs.append(url)
+                        return true
+                    }
+                    _pendingTranscriptions.append((url, continuation))
+                    return false
+                }
+                if resumeCancelled {
+                    continuation.resume(returning: .failure(.transportUnavailable))
+                }
+            }
+        } onCancel: {
+            guard cancels else { return }
+            let continuation: CheckedContinuation<Result<String, TranscriptionError>, Never>? = locked {
+                guard let index = _pendingTranscriptions.firstIndex(where: { $0.0 == url }) else { return nil }
+                _cancelledTranscriptionURLs.append(url)
+                return _pendingTranscriptions.remove(at: index).1
+            }
+            continuation?.resume(returning: .failure(.transportUnavailable))
         }
     }
 
@@ -490,8 +544,16 @@ final class LiveHarness: @unchecked Sendable {
     }
 
     private func performRemove(_ id: UUID) async -> Result<Void, HistoryStoreFailure> {
-        locked { _removals.append(id) }
-        let result = await historyStore.removePreviewDraft(id: id)
+        let fail = locked { () -> HistoryStoreFailure? in
+            _removals.append(id)
+            return _failRemove
+        }
+        let result: Result<Void, HistoryStoreFailure>
+        if let fail {
+            result = .failure(fail)
+        } else {
+            result = await historyStore.removePreviewDraft(id: id)
+        }
         let gate = locked { () -> Deferred? in
             let gate = _removeGate
             _removeGate = nil

@@ -170,7 +170,6 @@ struct SetupReadiness: Equatable, Sendable {
     }
 }
 
-/// Read-only HUD input: the HUD is presentable while recording or transcribing.
 struct DictationHudPresentation: Equatable, Sendable {
     let phase: DictationPhase
     let elapsedSeconds: TimeInterval

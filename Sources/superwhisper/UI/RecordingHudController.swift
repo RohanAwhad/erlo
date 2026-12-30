@@ -167,8 +167,6 @@ enum LiveTranscriptLayout {
     static let maxVisibleLines = 3
     static let ellipsis = "…"
 
-    /// Greedy word wrap over each paragraph, then the last at most three wrapped
-    /// lines. A single leading ellipsis appears only when earlier text is hidden.
     static func visibleLines(
         text: String,
         columnWidth: CGFloat,
@@ -192,10 +190,7 @@ enum LiveTranscriptLayout {
         )
     }
 
-    /// Adding the ellipsis can push the first visible line past the column width; an
-    /// NSTextField would then re-wrap it and clip the final line. Drop leading words
-    /// (or characters for a force-broken word) only from that first line until the
-    /// ellipsized line fits, leaving the trailing wrapped lines intact.
+    // NSTextField re-wraps an overlong first line and clips the last; drop leading words until it fits.
     private static func ellipsizedFirstLine(
         _ line: String,
         columnWidth: CGFloat,
@@ -289,6 +284,8 @@ final class RecordingHudController {
     private var previewMiddleConstraints: [NSLayoutConstraint] = []
     private var middleHeightConstraint: NSLayoutConstraint?
     private var isPreviewLayout = false
+    private var cachedPreviewLines: (text: String, columnWidth: CGFloat, lines: LiveTranscriptLines)?
+    private var lastPreviewLineCount: Int?
 
     init(
         show: @escaping (NSPanel) -> Void = { $0.orderFrontRegardless() },
@@ -331,19 +328,34 @@ final class RecordingHudController {
         let screen = NSScreen.main ?? NSScreen.screens.first
         if let previewText = presentation.previewText {
             let visibleWidth = screen?.visibleFrame.width ?? 430
-            let contentWidth = max(0, min(430, visibleWidth) - 32)
-            let font = Self.transcriptFont
-            let lines = LiveTranscriptLayout.visibleLines(
-                text: previewText,
-                columnWidth: contentWidth * 0.75
-            ) { text in
-                (text as NSString).size(withAttributes: [.font: font]).width
+            let columnWidth = max(0, min(430, visibleWidth) - 32) * 0.75
+            let lines: LiveTranscriptLines
+            if let cached = cachedPreviewLines, cached.text == previewText,
+               cached.columnWidth == columnWidth {
+                lines = cached.lines
+            } else {
+                let font = Self.transcriptFont
+                lines = LiveTranscriptLayout.visibleLines(
+                    text: previewText,
+                    columnWidth: columnWidth
+                ) { text in
+                    (text as NSString).size(withAttributes: [.font: font]).width
+                }
+                cachedPreviewLines = (previewText, columnWidth, lines)
             }
-            transcriptLabel.stringValue = lines.lines.joined(separator: "\n")
-            transcriptLabel.setAccessibilityValue(transcriptLabel.stringValue)
-            applyPreviewLayout(lineCount: lines.lines.count)
-            positionPanel(previewLineCount: lines.lines.count)
+            let text = lines.lines.joined(separator: "\n")
+            if transcriptLabel.stringValue != text {
+                transcriptLabel.stringValue = text
+                transcriptLabel.setAccessibilityValue(text)
+            }
+            if lastPreviewLineCount != lines.lines.count {
+                lastPreviewLineCount = lines.lines.count
+                applyPreviewLayout(lineCount: lines.lines.count)
+                positionPanel(previewLineCount: lines.lines.count)
+            }
         } else {
+            cachedPreviewLines = nil
+            lastPreviewLineCount = nil
             transcriptLabel.stringValue = ""
             transcriptLabel.setAccessibilityValue("")
             applyCompactLayout()

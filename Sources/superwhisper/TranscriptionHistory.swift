@@ -76,7 +76,6 @@ struct HistoryProjection: Equatable, Sendable {
         statusText = nil
     }
 
-    /// Upserts by id: a terminal save with an existing id replaces its text in place.
     mutating func record(_ outcome: HistoryRecordOutcome) {
         switch outcome {
         case let .saved(entry):
@@ -88,7 +87,6 @@ struct HistoryProjection: Equatable, Sendable {
         }
     }
 
-    /// Folds a preview-created draft change. It never changes `statusText`.
     mutating func applyDraftChange(_ change: HistoryDraftChange) {
         switch change {
         case let .upserted(entry):
@@ -133,7 +131,11 @@ struct HistoryProjection: Equatable, Sendable {
     private mutating func upsert(_ entry: TranscriptionHistoryEntry) {
         if let index = entries.firstIndex(where: { $0.id == entry.id }) {
             guard entries[index].text != entry.text else { return }
-            entries[index] = entry
+            entries[index] = TranscriptionHistoryEntry(
+                id: entries[index].id,
+                recordedAt: entries[index].recordedAt,
+                text: entry.text
+            )
             return
         }
         insertNewestFirst(entry)
@@ -244,7 +246,8 @@ actor TranscriptionHistoryStore {
     func append(
         text: String,
         recordedAt: Date,
-        replacingDraftID: UUID?
+        replacingDraftID: UUID?,
+        isSessionLive: (@Sendable () -> Bool)? = nil
     ) -> Result<TranscriptionHistoryEntry, HistoryStoreFailure> {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         // Defensive only: the M2 seam offers only non-empty trimmed transcripts and a
@@ -257,6 +260,10 @@ actor TranscriptionHistoryStore {
         }
         guard recordedAt.timeIntervalSinceReferenceDate.isFinite else {
             EchoLogger.log("history_append_rejected reason=non_finite_timestamp")
+            return .failure(.writeFailed)
+        }
+        guard isSessionLive?() ?? true else {
+            EchoLogger.log("history_save_suppressed reason=session_retired")
             return .failure(.writeFailed)
         }
         let current = loadForMutation()

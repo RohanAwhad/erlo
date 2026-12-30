@@ -29,7 +29,6 @@ final class LiveTranscriptionRetryTests: OfflineTestCase {
             XCTAssertFalse(TranscriptionError.isTransient(error), "\(error) must not be transient")
         }
 
-        // A transient first failure yields exactly two attempts and can succeed on attempt 2.
         do {
             let harness = try LiveHarness()
             defer { harness.cleanup() }
@@ -45,7 +44,6 @@ final class LiveTranscriptionRetryTests: OfflineTestCase {
             await controller.shutdown()
         }
 
-        // A transient second failure stops at two attempts.
         do {
             let harness = try LiveHarness()
             defer { harness.cleanup() }
@@ -62,7 +60,6 @@ final class LiveTranscriptionRetryTests: OfflineTestCase {
             await controller.shutdown()
         }
 
-        // A first-attempt success does not retry.
         do {
             let harness = try LiveHarness()
             defer { harness.cleanup() }
@@ -140,7 +137,6 @@ final class LiveTranscriptionRetryTests: OfflineTestCase {
             await controller.shutdown()
         }
 
-        // No delay on first-attempt success or a non-transient failure.
         do {
             let harness = try LiveHarness()
             defer { harness.cleanup() }
@@ -167,7 +163,6 @@ final class LiveTranscriptionRetryTests: OfflineTestCase {
             await controller.shutdown()
         }
 
-        // Preview failures never use the final retry sleep seam.
         do {
             let harness = try LiveHarness()
             defer { harness.cleanup() }
@@ -185,7 +180,6 @@ final class LiveTranscriptionRetryTests: OfflineTestCase {
     }
 
     func testCancelAndShutdownDuringRetryGapStopImmediately() async throws {
-        // Task cancellation while waiting in the jitter gap starts no second attempt.
         do {
             let harness = try LiveHarness()
             defer { harness.cleanup() }
@@ -205,7 +199,6 @@ final class LiveTranscriptionRetryTests: OfflineTestCase {
             await controller.shutdown()
         }
 
-        // Shutdown while waiting marks retired, suppresses insertion and starts no second attempt.
         do {
             let harness = try LiveHarness()
             defer { harness.cleanup() }
@@ -246,7 +239,6 @@ final class LiveTranscriptionRetryTests: OfflineTestCase {
         )
         XCTAssertEqual(defaults.attemptTimeout, 15.0, "every attempt defaults to the 15 s cap")
 
-        // A timed-out first final attempt is transient and retried once after the gap.
         do {
             let harness = try LiveHarness()
             defer { harness.cleanup() }
@@ -271,7 +263,6 @@ final class LiveTranscriptionRetryTests: OfflineTestCase {
             await controller.shutdown()
         }
 
-        // Two timeouts are terminal; there is never a third attempt.
         do {
             let harness = try LiveHarness()
             defer { harness.cleanup() }
@@ -293,7 +284,6 @@ final class LiveTranscriptionRetryTests: OfflineTestCase {
             await controller.shutdown()
         }
 
-        // A preview timeout is ignored with no retry; the next tick is the only retry.
         do {
             let harness = try LiveHarness()
             defer { harness.cleanup() }
@@ -358,7 +348,6 @@ final class LiveTranscriptionRetryTests: OfflineTestCase {
     }
 
     func testAudioCleanupWaitsForTimedOutConsumerReturn() async throws {
-        // A timed-out preview snapshot stays until its consumer returns, then is removed.
         do {
             let harness = try LiveHarness()
             defer { harness.cleanup() }
@@ -382,7 +371,6 @@ final class LiveTranscriptionRetryTests: OfflineTestCase {
             await controller.shutdown()
         }
 
-        // Final attempt 1 times out; the retry proceeds but the final audio waits for both consumers.
         do {
             let harness = try LiveHarness()
             defer { harness.cleanup() }
@@ -418,5 +406,79 @@ final class LiveTranscriptionRetryTests: OfflineTestCase {
             XCTAssertEqual(entries.map(\.text), ["final after retry"])
             await controller.shutdown()
         }
+    }
+
+    func testTimedOutAttemptIsCancelledAndShutdownWaitsForItsCleanup() async throws {
+        do {
+            let harness = try LiveHarness()
+            defer { harness.cleanup() }
+            harness.useTickSleep = true
+            harness.attemptTimeout = 0.05
+            harness.transcribeSuspends = true
+            harness.transcribeCancelsOnTaskCancellation = true
+            let controller = harness.makeController()
+            await controller.handleKeyDown()
+            await liveWaitUntil({ harness.tickSleep.pendingCount == 1 }, "first tick sleep")
+            harness.tickSleep.releaseNext()
+            await harness.waitForPendingTranscriptions(1)
+            await liveWaitUntil({ harness.cancelledTranscriptionURLs.count == 1 }, "preview consumer cancelled")
+            let snapshot = try XCTUnwrap(harness.snapshotURLs.first)
+            await liveWaitUntil({ harness.removedFiles.contains(snapshot) },
+                                "the cancelled preview snapshot is removed after its consumer returns")
+            XCTAssertTrue(harness.previewUpdates.isEmpty)
+            await liveWaitUntil({ harness.tickSleep.pendingCount == 1 }, "next tick after preview timeout")
+            await controller.shutdown()
+            let entries = await harness.historyStore.load().entries
+            XCTAssertTrue(entries.isEmpty)
+        }
+
+        do {
+            let harness = try LiveHarness()
+            defer { harness.cleanup() }
+            harness.attemptTimeout = 0.05
+            harness.transcribeSuspends = true
+            harness.transcribeCancelsOnTaskCancellation = true
+            let controller = harness.makeController()
+            await controller.handleKeyDown()
+            harness.monotonic = 2
+            await controller.handleKeyUp()
+            await liveWaitUntil({ harness.updates.last?.phase == .idle }, "idle after two timeouts")
+            XCTAssertEqual(harness.cancelledTranscriptionURLs.count, 2,
+                           "each timed-out attempt cancels its consumer before the retry or terminal outcome")
+            XCTAssertEqual(harness.finalCalls.count, 0)
+            XCTAssertEqual(harness.outputTexts, [])
+
+            await controller.shutdown()
+            XCTAssertTrue(harness.removedFiles.contains(harness.audioURL),
+                          "shutdown awaited the timed-out consumer's audio cleanup before returning")
+        }
+    }
+
+    func testShutdownDuringFinalHistoryAppendCannotReplaceKeptPreview() async throws {
+        let harness = try LiveHarness()
+        defer { harness.cleanup() }
+        harness.transcribeQueue = [.success("preview text")]
+        let controller = harness.makeController()
+        await controller.handleKeyDown()
+        harness.yieldTick()
+        await liveWaitUntil({ harness.previewUpdates.contains { $0.preview?.revision == 1 } }, "revision 1")
+        let draftEntries = await harness.historyStore.load().entries
+        XCTAssertEqual(draftEntries.map(\.text), ["preview text"])
+
+        harness.transcribeQueue = [.success("final text")]
+        let gate = harness.armFinalGate()
+        harness.monotonic = 2
+        let release = Task { await controller.handleKeyUp() }
+        await liveWaitUntil({ harness.finalCalls.count == 1 }, "final history append suspended")
+        await controller.shutdown()
+        gate.open()
+        await release.value
+
+        let entries = await harness.historyStore.load().entries
+        XCTAssertEqual(entries.map(\.text), ["preview text"],
+                       "a retired final append cannot replace the kept preview on disk")
+        XCTAssertEqual(entries.first?.id, draftEntries.first?.id)
+        XCTAssertTrue(harness.outputTexts.isEmpty)
+        XCTAssertEqual(harness.updates.last?.outcome, .cancelled)
     }
 }

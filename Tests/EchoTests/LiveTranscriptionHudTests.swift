@@ -409,7 +409,6 @@ final class LiveTranscriptionHudTests: OfflineTestCase {
             XCTAssertFalse(hud.isPresented)
             XCTAssertEqual(hidden, 1)
 
-            // replaceController clears the preview.
             projection.replaceController(generation)
             projection.accept(DictationUpdate(controllerGeneration: generation, sessionID: session, sequence: 4,
                 phase: .recording, elapsedSeconds: 1, normalizedLevel: 0.5,
@@ -426,7 +425,6 @@ final class LiveTranscriptionHudTests: OfflineTestCase {
             hud.render(projection)
             XCTAssertFalse(hud.isPresented)
 
-            // A new session clears the preview when its first update carries none.
             let nextGeneration = UUID()
             projection.replaceController(nextGeneration)
             projection.accept(DictationUpdate(controllerGeneration: nextGeneration, sessionID: session, sequence: 1,

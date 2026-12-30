@@ -162,7 +162,6 @@ final class LiveTranscriptionPreviewTests: OfflineTestCase {
 
         await controller.handleKeyDown()
 
-        // 1. Transient-looking preview failure: ignored, no retry until the next tick.
         await liveWaitUntil({ harness.tickSleep.pendingCount == 1 })
         harness.tickSleep.releaseNext()
         await harness.waitForTranscriptions(1)
@@ -171,20 +170,17 @@ final class LiveTranscriptionPreviewTests: OfflineTestCase {
         let entriesAfterFailure = await harness.historyStore.load().entries
         XCTAssertTrue(entriesAfterFailure.isEmpty)
 
-        // 2. Whitespace-only preview: also ignored.
         harness.tickSleep.releaseNext()
         await harness.waitForTranscriptions(2)
         await liveWaitUntil({ harness.tickSleep.pendingCount == 1 }, "next tick after empty preview")
         XCTAssertTrue(harness.previewUpdates.isEmpty)
         XCTAssertEqual(harness.transcribedURLs.count, 2, "a failed preview is not retried immediately")
 
-        // 3. A later tick succeeds.
         harness.tickSleep.releaseNext()
         await liveWaitUntil({ harness.previewUpdates.contains { $0.preview?.revision == 1 } }, "revision 1")
         XCTAssertEqual(harness.previewUpdates.last?.preview?.text, "recovered")
         await liveWaitUntil({ harness.tickSleep.pendingCount == 1 })
 
-        // 4. Preview timeout: ignored, the consumer may return later with no effect.
         harness.transcribeSuspends = true
         harness.tickSleep.releaseNext()
         await harness.waitForPendingTranscriptions(1)
@@ -195,14 +191,12 @@ final class LiveTranscriptionPreviewTests: OfflineTestCase {
         XCTAssertEqual(harness.previewUpdates.last?.preview?.revision, 1, "the timed-out result is dropped")
         XCTAssertEqual(harness.enumeratedPreviewTexts(), ["recovered"])
 
-        // 5. The next tick can still succeed.
         harness.transcribeSuspends = false
         harness.tickSleep.releaseNext()
         await liveWaitUntil({ harness.previewUpdates.contains { $0.preview?.revision == 2 } }, "revision 2")
         XCTAssertEqual(harness.previewUpdates.last?.preview?.text, "after timeout")
         await liveWaitUntil({ harness.tickSleep.pendingCount == 1 })
 
-        // 6. A preview draft persistence failure never stops the HUD preview.
         let beforeFailure = await harness.historyStore.load().entries
         harness.failUpsert = .writeFailed
         harness.tickSleep.releaseNext()
@@ -222,7 +216,6 @@ final class LiveTranscriptionPreviewTests: OfflineTestCase {
     }
 
     func testPreviewLoopStopsAtReleaseCancelShutdownAndLateResultsAreDropped() async throws {
-        // Release with an in-flight preview: the late result cannot alter HUD, History or final.
         do {
             let harness = try LiveHarness()
             defer { harness.cleanup() }
@@ -254,7 +247,6 @@ final class LiveTranscriptionPreviewTests: OfflineTestCase {
             await controller.shutdown()
         }
 
-        // Cancel with an in-flight preview; then a new session must not accept the old result.
         do {
             let harness = try LiveHarness()
             defer { harness.cleanup() }
@@ -286,11 +278,11 @@ final class LiveTranscriptionPreviewTests: OfflineTestCase {
             await controller.shutdown()
         }
 
-        // Shutdown with an in-flight preview: drop it and leave no entry.
         do {
             let harness = try LiveHarness()
             defer { harness.cleanup() }
             harness.transcribeSuspends = true
+            harness.transcribeCancelsOnTaskCancellation = true
             let controller = harness.makeController()
             await controller.handleKeyDown()
             harness.yieldTick()
@@ -327,9 +319,13 @@ final class LiveTranscriptionPreviewTests: OfflineTestCase {
         XCTAssertTrue(harness.previewUpdates.isEmpty, "the preview is not published before its draft await returns")
 
         harness.monotonic = 2
-        await controller.cancelRecording()
-        XCTAssertEqual(harness.updates.last?.outcome, .cancelled)
+        let cancel = Task { await controller.cancelRecording() }
+        await liveWaitUntil({ harness.removedFiles.contains(harness.audioURL) }, "cancel entered")
+        XCTAssertNotEqual(harness.updates.last?.outcome, .cancelled,
+                          "cancel does not publish before the in-flight draft compensation completes")
         gate.open()
+        await cancel.value
+        XCTAssertEqual(harness.updates.last?.outcome, .cancelled)
 
         var compensated = false
         for _ in 0 ..< 400 {
@@ -392,7 +388,6 @@ final class LiveTranscriptionPreviewTests: OfflineTestCase {
     }
 
     func testFinalFailureOrEmptyKeepsPreviewEntryAndNeverInserts() async throws {
-        // Failure after the one allowed retry: preview entry stays, nothing inserted, HUD hides.
         do {
             let harness = try LiveHarness()
             defer { harness.cleanup() }
@@ -420,7 +415,6 @@ final class LiveTranscriptionPreviewTests: OfflineTestCase {
             await controller.shutdown()
         }
 
-        // Whitespace-only final: no retry, no insertion, preview entry stays.
         do {
             let harness = try LiveHarness()
             defer { harness.cleanup() }

@@ -3,9 +3,6 @@ import AppKit
 import AVFoundation
 import Foundation
 
-/// Converts audio tap buffers into the 16 kHz mono float PCM used by preview snapshots
-/// and the final m4a. Each input buffer is sliced to the packet count requested by
-/// AVAudioConverter so streaming sample-rate conversion consumes every frame.
 private final class AudioTapCursor: @unchecked Sendable {
     let buffer: AVAudioPCMBuffer
     var offset: AVAudioFrameCount = 0
@@ -25,6 +22,8 @@ final class AudioTapConverter: @unchecked Sendable {
         self.outputFormat = outputFormat
     }
 
+    /// Each input buffer is sliced to the packet count requested by AVAudioConverter so
+    /// streaming sample-rate conversion consumes every frame.
     func convert(_ input: AVAudioPCMBuffer) -> AVAudioPCMBuffer? {
         let ratio = outputFormat.sampleRate / input.format.sampleRate
         let capacity = AVAudioFrameCount((Double(input.frameLength) * ratio).rounded(.up)) + 64
@@ -69,10 +68,10 @@ final class AudioTapConverter: @unchecked Sendable {
     }
 }
 
-/// Captures the microphone through AVAudioEngine into a growing raw 16 kHz mono float
-/// PCM file (the whole-buffer preview source), then encodes that whole buffer to the
-/// same 16 kHz mono AAC m4a the finalized transcription consumes.
 final class AudioRecorder: @unchecked Sendable {
+    private static let captureFormat: AVAudioFormat? = AVAudioFormat(
+        commonFormat: .pcmFormatFloat32, sampleRate: 16_000, channels: 1, interleaved: false)
+
     private let lock = NSLock()
     private var engine: AVAudioEngine?
     private var pcmURL: URL?
@@ -80,6 +79,8 @@ final class AudioRecorder: @unchecked Sendable {
     private var outputURL: URL?
     private var tapConverter: AudioTapConverter?
     private var lastLevel: Float?
+    private var configurationObserver: NSObjectProtocol?
+    private var captureFailed = false
 
     var currentRecordingURL: URL? {
         lock.lock()
@@ -95,8 +96,7 @@ final class AudioRecorder: @unchecked Sendable {
         let rawURL = temporaryRecordingURL(extension: "pcm")
         guard FileManager.default.createFile(atPath: rawURL.path, contents: nil),
               let handle = try? FileHandle(forWritingTo: rawURL),
-              let targetFormat = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16_000,
-                                               channels: 1, interleaved: false) else {
+              let targetFormat = Self.captureFormat else {
             try? FileManager.default.removeItem(at: rawURL)
             return false
         }
@@ -115,6 +115,7 @@ final class AudioRecorder: @unchecked Sendable {
         self.outputURL = finalURL
         self.tapConverter = tapConverter
         self.lastLevel = nil
+        self.captureFailed = false
         lock.unlock()
 
         engine.inputNode.installTap(onBus: 0, bufferSize: 4_096, format: inputFormat) { [weak self] buffer, _ in
@@ -138,8 +139,61 @@ final class AudioRecorder: @unchecked Sendable {
             try? FileManager.default.removeItem(at: finalURL)
             return false
         }
+        let observer = NotificationCenter.default.addObserver(
+            forName: .AVAudioEngineConfigurationChange,
+            object: engine,
+            queue: nil
+        ) { [weak self] _ in
+            self?.restartAfterConfigurationChange()
+        }
+        lock.lock()
+        self.configurationObserver = observer
+        lock.unlock()
         EchoLogger.debug("audio_capture engine=AVAudioEngine sample_rate=\(inputFormat.sampleRate) channels=\(inputFormat.channelCount) default_input_type=\(AVCaptureDevice.default(for: .audio)?.deviceType.rawValue ?? "unknown")")
         return true
+    }
+
+    /// The engine stops and the input format can change when the route or sample rate changes.
+    /// Requery the input format, rebuild the converter and restart capture on the same buffer.
+    private func restartAfterConfigurationChange() {
+        lock.lock()
+        guard let engine, !captureFailed, let targetFormat = Self.captureFormat else {
+            lock.unlock()
+            return
+        }
+        lock.unlock()
+        EchoLogger.log("audio_capture_configuration_change")
+
+        engine.stop()
+        engine.inputNode.removeTap(onBus: 0)
+        let inputFormat = engine.inputNode.outputFormat(forBus: 0)
+        guard inputFormat.sampleRate > 0, inputFormat.channelCount > 0,
+              let converter = AudioTapConverter(from: inputFormat, to: targetFormat) else {
+            lock.lock()
+            captureFailed = true
+            lock.unlock()
+            EchoLogger.log("audio_capture_restart_failed reason=input_format")
+            return
+        }
+        lock.lock()
+        guard self.engine === engine, !captureFailed else {
+            lock.unlock()
+            return
+        }
+        tapConverter = converter
+        lock.unlock()
+        engine.inputNode.installTap(onBus: 0, bufferSize: 4_096, format: inputFormat) { [weak self] buffer, _ in
+            self?.consume(buffer)
+        }
+        engine.prepare()
+        do {
+            try engine.start()
+        } catch {
+            lock.lock()
+            captureFailed = true
+            lock.unlock()
+            EchoLogger.log("audio_capture_restart_failed reason=start")
+        }
     }
 
     func stop() -> URL? {
@@ -148,13 +202,18 @@ final class AudioRecorder: @unchecked Sendable {
         let handle = self.pcmHandle
         let rawURL = self.pcmURL
         let finalURL = self.outputURL
+        let observer = self.configurationObserver
+        let failed = self.captureFailed
         self.engine = nil
         self.pcmURL = nil
         self.pcmHandle = nil
         self.outputURL = nil
         self.tapConverter = nil
+        self.configurationObserver = nil
+        self.captureFailed = false
         lock.unlock()
 
+        if let observer { NotificationCenter.default.removeObserver(observer) }
         if let engine {
             let wasRunning = engine.isRunning
             engine.inputNode.removeTap(onBus: 0)
@@ -163,6 +222,12 @@ final class AudioRecorder: @unchecked Sendable {
         }
         if let handle { try? handle.close() }
         guard let rawURL, let finalURL else { return nil }
+        if failed {
+            try? FileManager.default.removeItem(at: rawURL)
+            try? FileManager.default.removeItem(at: finalURL)
+            EchoLogger.log("audio_capture_failed reason=capture_incomplete")
+            return nil
+        }
         let encoded = Self.writeFinalM4A(fromPCM: rawURL, to: finalURL)
         try? FileManager.default.removeItem(at: rawURL)
         guard encoded else {
@@ -192,15 +257,21 @@ final class AudioRecorder: @unchecked Sendable {
         var rms: Float = 0
         vDSP_rmsqv(samples, 1, &rms, vDSP_Length(frames))
         let level = max(-160, min(0, 20 * log10(max(rms, 0.000_000_1))))
+        var writeFailed = false
         lock.lock()
         if let handle = pcmHandle {
-            try? handle.write(contentsOf: data)
-            lastLevel = level
+            do {
+                try handle.write(contentsOf: data)
+                lastLevel = level
+            } catch {
+                captureFailed = true
+                writeFailed = true
+            }
         }
         lock.unlock()
+        if writeFailed { EchoLogger.log("audio_capture_write_failed") }
     }
 
-    /// Encodes the whole buffered 16 kHz mono float PCM into the finalized AAC m4a.
     static func writeFinalM4A(fromPCM rawURL: URL, to finalURL: URL) -> Bool {
         guard let data = try? Data(contentsOf: rawURL) else { return false }
         return writeM4A(pcmFloatData: data, to: finalURL)
@@ -239,7 +310,6 @@ final class AudioRecorder: @unchecked Sendable {
         }
     }
 
-    /// Inspect finalized mono audio in bounded chunks. File size alone includes container overhead.
     static func captureSummary(_ url: URL) -> String {
         guard let file = try? AVAudioFile(forReading: url),
               let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: 4096),
@@ -485,7 +555,8 @@ struct DictationDependencies: Sendable {
     let currentClearEpochSnapshot: (@Sendable () -> UInt64)?
     let previewDraftUpsert: @Sendable (UUID, String, Date, UInt64) async -> HistoryDraftResult
     let previewDraftRemove: @Sendable (UUID) async -> Result<Void, HistoryStoreFailure>
-    let finalTranscript: @Sendable (UUID?, String, Date) async -> Result<TranscriptionHistoryEntry, HistoryStoreFailure>
+    let finalTranscript: @Sendable (UUID?, String, Date, HistorySessionLiveness) async
+        -> Result<TranscriptionHistoryEntry, HistoryStoreFailure>
     let retryJitter: (@Sendable () -> Double)?
     let retrySleep: (@Sendable (TimeInterval) async -> Void)?
     let attemptTimeout: TimeInterval
@@ -512,7 +583,8 @@ struct DictationDependencies: Sendable {
             .failed(.writeFailed)
         },
         previewDraftRemove: @escaping @Sendable (UUID) async -> Result<Void, HistoryStoreFailure> = { _ in .success(()) },
-        finalTranscript: (@Sendable (UUID?, String, Date) async -> Result<TranscriptionHistoryEntry, HistoryStoreFailure>)? = nil,
+        finalTranscript: (@Sendable (UUID?, String, Date, HistorySessionLiveness) async
+            -> Result<TranscriptionHistoryEntry, HistoryStoreFailure>)? = nil,
         retryJitter: (@Sendable () -> Double)? = nil,
         retrySleep: (@Sendable (TimeInterval) async -> Void)? = nil,
         attemptTimeout: TimeInterval = DictationDependencies.defaultAttemptTimeout
@@ -542,8 +614,12 @@ struct DictationDependencies: Sendable {
         self.currentClearEpochSnapshot = currentClearEpochSnapshot
         self.previewDraftUpsert = previewDraftUpsert
         self.previewDraftRemove = previewDraftRemove
-        self.finalTranscript = finalTranscript ?? { _, text, date in
-            await recordTranscript(text, date)
+        self.finalTranscript = finalTranscript ?? { draftID, text, date, _ in
+            guard draftID == nil else {
+                EchoLogger.log("history_save_rejected reason=default_seam_cannot_replace_draft")
+                return .failure(.writeFailed)
+            }
+            return await recordTranscript(text, date)
         }
         self.retryJitter = retryJitter
         self.retrySleep = retrySleep
@@ -610,9 +686,6 @@ struct DictationDependencies: Sendable {
         }
     }
 
-    /// The single production save closure. It trims and refuses empty text before the store is
-    /// called (the fixed failure enum has no empty-text case; the controller never offers empty
-    /// text), then appends with the injected clock date.
     static func recordSeam(historyStore: TranscriptionHistoryStore)
         -> @Sendable (String, Date) async -> Result<TranscriptionHistoryEntry, HistoryStoreFailure> {
         { text, date in
@@ -625,7 +698,6 @@ struct DictationDependencies: Sendable {
         }
     }
 
-    /// Production factory: the history store is required (there is no store-less overload).
     static func live(
         transcribe: @escaping @Sendable (URL) async -> Result<String, TranscriptionError>,
         historyStore: TranscriptionHistoryStore
@@ -695,8 +767,13 @@ struct DictationDependencies: Sendable {
             previewDraftRemove: { id in
                 await historyStore.removePreviewDraft(id: id)
             },
-            finalTranscript: { draftID, text, recordedAt in
-                await historyStore.append(text: text, recordedAt: recordedAt, replacingDraftID: draftID)
+            finalTranscript: { draftID, text, recordedAt, liveness in
+                await historyStore.append(
+                    text: text,
+                    recordedAt: recordedAt,
+                    replacingDraftID: draftID,
+                    isSessionLive: { liveness.isLive }
+                )
             },
             retryJitter: {
                 Double.random(in: 0..<1)
@@ -776,6 +853,26 @@ private final class RetryWaitGate: @unchecked Sendable {
     }
 }
 
+/// Session-liveness token for the pending final history write. `shutdown()` revokes it
+/// synchronously; the store checks it under its own isolation before mutating, so a
+/// retired session cannot replace the last accepted preview draft.
+final class HistorySessionLiveness: @unchecked Sendable {
+    private let lock = NSLock()
+    private var live = true
+
+    var isLive: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return live
+    }
+
+    func revoke() {
+        lock.lock()
+        live = false
+        lock.unlock()
+    }
+}
+
 private final class FinalAudioCleanup: @unchecked Sendable {
     private let lock = NSLock()
     private let url: URL
@@ -847,6 +944,12 @@ actor DictationController {
     private var finalizedEntries: [UUID: TranscriptionHistoryEntry] = [:]
     private var currentAttemptGate: TranscriptionAttemptGate?
     private var retryWaitGate: RetryWaitGate?
+    private let historySession = HistorySessionLiveness()
+    private var previewAcceptanceTask: Task<Void, Never>?
+    private var previewAcceptanceID: UUID?
+    private var currentAttemptTask: Task<Void, Never>?
+    private var inFlightAttempts: [UUID: Task<Void, Never>] = [:]
+    private var orphanedAttemptIDs: Set<UUID> = []
     private var isCancelling = false
     private var traceID: String { sessionID?.uuidString ?? "none" }
 
@@ -1076,6 +1179,8 @@ actor DictationController {
             dependencies.removeFile(audioURL)
         }
         recordingStartClock = nil
+        await finishPreviewAcceptance()
+        guard !isRetired, sessionID == session else { return }
         var draftChange: HistoryDraftChange?
         if let session { draftChange = await discardPreviewDraft(session: session) }
         isCancelling = false
@@ -1091,6 +1196,7 @@ actor DictationController {
         let phaseAtShutdown = state.phase
         let session = sessionID
         isRetired = true
+        historySession.revoke()
         cancelSampler()
         var draftChange: HistoryDraftChange?
         switch phaseAtShutdown {
@@ -1101,19 +1207,24 @@ actor DictationController {
             if let audioURL = dependencies.stopRecording() {
                 dependencies.removeFile(audioURL)
             }
+            await finishPreviewAcceptance()
             if let session, previewDraftID != nil {
                 draftChange = await discardPreviewDraft(session: session)
             }
         case .transcribing:
-            // Do not abort an in-flight consumer: it still owns the audio file until it
-            // returns. The retired flag suppresses any later record, insertion or retry.
+            // The retired flag suppresses any later record, insertion or retry. An attempt
+            // still owned by the release task is cancelled here; its gate is left to the
+            // consumer so the runtime's audio-task drain still waits when it ignores cancel.
             previewAttemptToken = nil
             previewTask?.cancel()
             previewTask = nil
             retryWaitGate?.finish()
+            currentAttemptTask?.cancel()
+            await finishPreviewAcceptance()
         case .idle:
             break
         }
+        await waitForOrphanedAttempts()
         recordingStartClock = nil
         state.phase = .idle
         if wasBusy {
@@ -1196,7 +1307,17 @@ actor DictationController {
                     EchoLogger.debug("preview_ignored session=\(sessionID.uuidString) reason=empty_text")
                     return
                 }
-                await acceptPreview(text, token: token, sessionID: sessionID)
+                let acceptanceID = UUID()
+                let acceptance = Task {
+                    await self.acceptPreview(text, token: token, sessionID: sessionID)
+                }
+                previewAcceptanceID = acceptanceID
+                previewAcceptanceTask = acceptance
+                await acceptance.value
+                if previewAcceptanceID == acceptanceID {
+                    previewAcceptanceID = nil
+                    previewAcceptanceTask = nil
+                }
             }
         }
     }
@@ -1287,6 +1408,8 @@ actor DictationController {
         let result = await dependencies.previewDraftRemove(id)
         if case let .failure(failure) = result {
             EchoLogger.log("preview_draft_remove_failed session=\(session.uuidString) draft=\(id.uuidString) failure=\(failure)")
+            guard self.sessionID == session else { return nil }
+            return nil
         }
         guard self.sessionID == session else { return nil }
         previewDraftID = nil
@@ -1302,11 +1425,15 @@ actor DictationController {
         let gate = TranscriptionAttemptGate()
         currentAttemptGate = gate
         let transcribe = dependencies.transcribe
+        let attemptID = UUID()
         let attempt = Task {
             let result = await transcribe(url)
             await afterConsumerReturns()
             gate.finish(.completed(result))
+            self.removeAttempt(attemptID)
         }
+        inFlightAttempts[attemptID] = attempt
+        currentAttemptTask = attempt
         let timeoutTask = Task {
             do {
                 try await Task.sleep(for: .seconds(timeout))
@@ -1315,18 +1442,48 @@ actor DictationController {
             }
             gate.finish(.timedOut)
         }
-        // A cancelled caller still owns the in-flight consumer: it keeps waiting until
-        // the consumer returns or the attempt timeout fires, so audio cleanup follows
-        // the consumer. Retry-gap waits have their own cancellation hook.
         let outcome = await withCheckedContinuation { (continuation: CheckedContinuation<TimedTranscriptionOutcome, Never>) in
             gate.install(continuation)
         }
         timeoutTask.cancel()
+        switch outcome {
+        case .timedOut, .cancelled:
+            orphanedAttemptIDs.insert(attemptID)
+            attempt.cancel()
+        case .completed:
+            break
+        }
         if currentAttemptGate === gate {
             currentAttemptGate = nil
         }
-        _ = attempt
+        if currentAttemptTask == attempt {
+            currentAttemptTask = nil
+        }
         return outcome
+    }
+
+    private func removeAttempt(_ id: UUID) {
+        inFlightAttempts[id] = nil
+        orphanedAttemptIDs.remove(id)
+    }
+
+    /// A timed-out attempt released its caller before its consumer returned. Shutdown
+    /// awaits those consumers' cleanup so Quit cannot exit with their audio still in temp.
+    private func waitForOrphanedAttempts() async {
+        while let id = orphanedAttemptIDs.first {
+            if let attempt = inFlightAttempts[id] {
+                await attempt.value
+            } else {
+                orphanedAttemptIDs.remove(id)
+            }
+        }
+    }
+
+    private func finishPreviewAcceptance() async {
+        guard let acceptance = previewAcceptanceTask else { return }
+        previewAcceptanceID = nil
+        previewAcceptanceTask = nil
+        await acceptance.value
     }
 
     private func waitForRetryGap(_ delay: TimeInterval) async {
@@ -1380,7 +1537,7 @@ actor DictationController {
     }
 
     private func recordFinalHistory(_ text: String, session: UUID?) async -> HistoryRecordOutcome? {
-        let result = await dependencies.finalTranscript(previewDraftID, text, dependencies.now())
+        let result = await dependencies.finalTranscript(previewDraftID, text, dependencies.now(), historySession)
         guard !isRetired, !Task.isCancelled, sessionID == session else { return nil }
         switch result {
         case let .success(entry):
