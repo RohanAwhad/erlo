@@ -499,7 +499,7 @@ final class LiveTranscriptionHudTests: OfflineTestCase {
     }
 
     @MainActor
-    func testTrimmedWaveformKeepsCompactBarPitchAndShowsNewestQuarter() async throws {
+    func testTrimmedWaveformUsesHalfPitchAndShowsNewestHalf() async throws {
         let hud = RecordingHudController(show: { _ in }, hide: { _ in })
         let generation = UUID(), session = UUID()
         var projection = DictationProjection()
@@ -522,17 +522,12 @@ final class LiveTranscriptionHudTests: OfflineTestCase {
         let compactStep = RecordingWaveformView.barStep(forBoundsWidth: 430 - 32, isShowingTrailingQuarter: false)
         let trimmedStep = RecordingWaveformView.barStep(
             forBoundsWidth: (430 - 32) * 0.25, isShowingTrailingQuarter: true)
-        XCTAssertEqual(trimmedStep, compactStep, accuracy: 0.01,
-                       "the preview column is a viewport at the compact bar pitch, not a scaled waveform")
-        XCTAssertEqual(trimmedStep, (430 - 32) / 40, accuracy: 0.01)
-
-        let reducedMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        if !reducedMotion {
-            XCTAssertLessThan(waveform.trailingScrollOffset, 1, "the slide starts at the oldest quarter")
-            try await Task.sleep(for: .seconds(1))
-        }
-        XCTAssertEqual(waveform.trailingScrollOffset, RecordingWaveformView.trailingScrollTarget(), accuracy: 0.01,
-                       "after the slide the viewport shows the newest quarter (last 10 of 40 bars)")
+        XCTAssertEqual(trimmedStep, compactStep / 2, accuracy: 0.01,
+                       "the preview column is a viewport at half the compact bar pitch, not a scaled waveform")
+        XCTAssertEqual(trimmedStep, (430 - 32) / 80, accuracy: 0.01)
+        XCTAssertEqual(waveform.trailingScrollOffset, RecordingWaveformView.trailingScrollTarget(), accuracy: 0.01)
+        XCTAssertEqual(waveform.trailingScrollOffset, 20, accuracy: 0.01,
+                       "the viewport shows the newest half (last 20 of 40 bars) at half pitch")
 
         hud.hide()
         XCTAssertFalse(waveform.isShowingTrailingQuarter)

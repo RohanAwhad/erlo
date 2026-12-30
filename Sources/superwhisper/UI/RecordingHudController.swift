@@ -290,6 +290,8 @@ final class RecordingHudController {
     private var lastPreviewLineCount: Int?
     private var shownPreviewText: String?
     private var previewRevealTask: Task<Void, Never>?
+    private var previewWipeView: NSView?
+    private var previewWipeTask: Task<Void, Never>?
 
     init(
         show: @escaping (NSPanel) -> Void = { $0.orderFrontRegardless() },
@@ -331,6 +333,7 @@ final class RecordingHudController {
         waveform.levels = presentation.levels
         let screen = NSScreen.main ?? NSScreen.screens.first
         if let previewText = presentation.previewText {
+            if lastPreviewLineCount == nil { beginPreviewWipeIfNeeded() }
             waveform.showTrailingQuarter()
             let visibleWidth = screen?.visibleFrame.width ?? 430
             let columnWidth = max(0, min(430, visibleWidth) - 32) * 0.75 - Self.transcriptGap
@@ -379,6 +382,7 @@ final class RecordingHudController {
     }
 
     func hide() {
+        clearPreviewWipe()
         waveform.clearTrailingQuarter()
         waveform.levels = []
         cachedPreviewLines = nil
@@ -569,6 +573,52 @@ final class RecordingHudController {
         return attributed
     }
 
+    /// Wipe the old compact HUD away from the right edge to reveal the split preview layout.
+    /// The old surface is a fixed image in a left-anchored clipping view; the clip narrows
+    /// from full width to zero, so the waveform is trimmed rather than scaled.
+    private func beginPreviewWipeIfNeeded() {
+        guard isPresented, previewWipeView == nil,
+              !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
+              let host = panel.contentView, host.bounds.width > 1, host.bounds.height > 1 else { return }
+        let bounds = host.bounds
+        guard let rep = host.bitmapImageRepForCachingDisplay(in: bounds) else { return }
+        host.cacheDisplay(in: bounds, to: rep)
+        guard let image = rep.cgImage else { return }
+        let clip = NSView(frame: bounds)
+        clip.wantsLayer = true
+        clip.layer?.masksToBounds = true
+        let snapshot = NSView(frame: bounds)
+        snapshot.wantsLayer = true
+        snapshot.layer?.contents = image
+        snapshot.layer?.contentsGravity = .resize
+        clip.addSubview(snapshot)
+        host.addSubview(clip)
+        previewWipeView = clip
+        let fullWidth = bounds.width
+        previewWipeTask = Task { @MainActor [weak self] in
+            let steps = 16
+            for step in 1 ... steps {
+                do { try await Task.sleep(for: .milliseconds(15)) } catch { return }
+                guard !Task.isCancelled, let self, self.previewWipeView === clip else { return }
+                let progress = Double(step) / Double(steps)
+                let eased = progress * progress * (3 - 2 * progress)
+                clip.frame = NSRect(x: bounds.minX, y: bounds.minY,
+                                    width: fullWidth * (1 - eased), height: bounds.height)
+            }
+            guard let self, self.previewWipeView === clip else { return }
+            clip.removeFromSuperview()
+            self.previewWipeView = nil
+            self.previewWipeTask = nil
+        }
+    }
+
+    private func clearPreviewWipe() {
+        previewWipeTask?.cancel()
+        previewWipeTask = nil
+        previewWipeView?.removeFromSuperview()
+        previewWipeView = nil
+    }
+
     private func applyCompactLayout() {
         transcriptLabel.isHidden = true
         middleHeightConstraint?.constant = 48
@@ -642,7 +692,9 @@ private final class RecordingPanel: NSPanel {
 
 @MainActor
 final class RecordingWaveformView: NSView {
-    static let trailingBarFraction = 0.25
+    /// Fraction of the 40 sampled bars shown by the compact-width preview column.
+    /// 0.5 gives ~20 bars at half the compact bar pitch (about the density of the design reference).
+    static let trailingBarFraction = 0.5
 
     var levels: [Float] = [] {
         didSet { needsDisplay = true }
@@ -655,7 +707,7 @@ final class RecordingWaveformView: NSView {
     override var acceptsFirstResponder: Bool { false }
 
     /// The preview column is a viewport of the same waveform, not a scaled copy: keep the
-    /// compact bar pitch (bar width + gap) and show only the newest (rightmost) quarter.
+    /// compact bar pitch (bar width + gap) and show only the newest (rightmost) half.
     static func barStep(forBoundsWidth width: CGFloat, isShowingTrailingQuarter: Bool) -> CGFloat {
         let total = CGFloat(RecordingMeter.historyLimit)
         let visibleFraction = isShowingTrailingQuarter ? trailingBarFraction : 1
@@ -673,31 +725,11 @@ final class RecordingWaveformView: NSView {
     func showTrailingQuarter() {
         guard !isShowingTrailingQuarter else { return }
         isShowingTrailingQuarter = true
-        trailingScrollOffset = 0
+        trailingScrollOffset = Self.trailingScrollTarget()
         needsDisplay = true
-        let target = Self.trailingScrollTarget()
-        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, target > 0 else {
-            trailingScrollOffset = target
-            return
-        }
-        trailingScrollTask?.cancel()
-        trailingScrollTask = Task { @MainActor [weak self] in
-            let steps = 14
-            for step in 1 ... steps {
-                do { try await Task.sleep(for: .milliseconds(16)) } catch { return }
-                guard !Task.isCancelled, let self else { return }
-                let progress = Double(step) / Double(steps)
-                let eased = 1 - pow(1 - progress, 3)
-                self.trailingScrollOffset = CGFloat(eased) * target
-                self.needsDisplay = true
-            }
-            self?.trailingScrollTask = nil
-        }
     }
 
     func clearTrailingQuarter() {
-        trailingScrollTask?.cancel()
-        trailingScrollTask = nil
         guard isShowingTrailingQuarter || trailingScrollOffset != 0 else { return }
         isShowingTrailingQuarter = false
         trailingScrollOffset = 0
