@@ -211,8 +211,12 @@ final class LiveTranscriptionHudTests: OfflineTestCase {
             XCTAssertEqual(hud.panel.frame.width, 430, "preview keeps the 430 pt width")
             XCTAssertEqual(waveform.frame.width, (430 - 32) * 0.25, accuracy: 1.5,
                            "waveform is constrained to 25% of the content width")
-            XCTAssertEqual(transcript.alignmentRect(forFrame: transcript.frame).width, (430 - 32) * 0.75,
-                           accuracy: 1.5, "the transcript label takes the remaining 75%")
+            XCTAssertEqual(transcript.alignmentRect(forFrame: transcript.frame).width,
+                           (430 - 32) * 0.75 - RecordingHudController.transcriptGap,
+                           accuracy: 1.5, "the transcript label takes the remaining 75% minus the gap")
+            XCTAssertEqual(transcript.alignmentRect(forFrame: transcript.frame).minX - waveform.frame.maxX,
+                           RecordingHudController.transcriptGap, accuracy: 1.5,
+                           "waveform and transcript are separated by a readable gap")
             XCTAssertEqual(waveform.frame.minX, 0, accuracy: 1.5)
             XCTAssertEqual(try XCTUnwrap(column.arrangedSubviews.first).frame.width, column.bounds.width, accuracy: 1.5,
                            "the header stays full width")
@@ -487,11 +491,72 @@ final class LiveTranscriptionHudTests: OfflineTestCase {
             let waveform: RecordingWaveformView = try XCTUnwrap(
                 hudView("recording-waveform", in: hud.panel.contentView) as? RecordingWaveformView)
             XCTAssertEqual(waveform.frame.width, (430 - 32) * 0.25, accuracy: 1.5)
-            XCTAssertEqual(transcript.alignmentRect(forFrame: transcript.frame).width, (430 - 32) * 0.75,
+            XCTAssertEqual(transcript.alignmentRect(forFrame: transcript.frame).width, (430 - 32) * 0.75 - RecordingHudController.transcriptGap,
                            accuracy: 1.5)
             XCTAssertEqual(RecordingHudController.hudFrame(in: NSRect(x: 0, y: 0, width: 1440, height: 875)),
                            NSRect(x: 505, y: 28, width: 430, height: 140))
         }
+    }
+
+    @MainActor
+    func testPreviewRevealAnimatesNewCharactersAndSettlesOpaque() async throws {
+        let hud = RecordingHudController(show: { _ in }, hide: { _ in })
+        let generation = UUID(), session = UUID()
+        var projection = DictationProjection()
+        projection.replaceController(generation)
+        let first = "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty"
+        projection.accept(DictationUpdate(controllerGeneration: generation, sessionID: session, sequence: 1,
+            phase: .recording, elapsedSeconds: 1, normalizedLevel: 0.5,
+            engineLabel: "Fixture engine", outcome: nil,
+            preview: LiveTranscriptPreview(text: first, revision: 1)))
+        hud.render(projection)
+        let transcript: NSTextField = try XCTUnwrap(
+            hudView("recording-transcript-preview", in: hud.panel.contentView) as? NSTextField)
+        let fullText = previewLines(first).joined(separator: "\n")
+        XCTAssertEqual(transcript.stringValue, fullText, "the full string is present immediately for layout/accessibility")
+        let reducedMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        if !reducedMotion {
+            let initialColor = transcript.attributedStringValue.attribute(
+                .foregroundColor, at: transcript.attributedStringValue.length - 1, effectiveRange: nil) as? NSColor
+            XCTAssertEqual(initialColor?.alphaComponent ?? 1, 0, accuracy: 0.02,
+                           "newly arrived text starts transparent and is revealed over time")
+        }
+        try await Task.sleep(for: .seconds(1))
+        let finishedColor = transcript.attributedStringValue.attribute(
+            .foregroundColor, at: transcript.attributedStringValue.length - 1, effectiveRange: nil) as? NSColor
+        XCTAssertEqual(finishedColor?.alphaComponent ?? 0, 1, accuracy: 0.02)
+        XCTAssertEqual(transcript.stringValue, fullText)
+
+        let second = first + " twentyone"
+        projection.accept(DictationUpdate(controllerGeneration: generation, sessionID: session, sequence: 2,
+            phase: .recording, elapsedSeconds: 2, normalizedLevel: 0.5,
+            engineLabel: "Fixture engine", outcome: nil,
+            preview: LiveTranscriptPreview(text: second, revision: 2)))
+        hud.render(projection)
+        let secondText = previewLines(second).joined(separator: "\n")
+        XCTAssertEqual(transcript.stringValue, secondText)
+        if !reducedMotion {
+            let newLines = secondText.components(separatedBy: "\n")
+            let lastLineStart = newLines.dropLast().reduce(0) { $0 + ($1 as NSString).length + 1 }
+            if lastLineStart < transcript.attributedStringValue.length {
+                let front = transcript.attributedStringValue.attribute(
+                    .foregroundColor, at: 0, effectiveRange: nil) as? NSColor
+                let firstOfLastLine = transcript.attributedStringValue.attribute(
+                    .foregroundColor, at: lastLineStart, effectiveRange: nil) as? NSColor
+                XCTAssertEqual(front?.alphaComponent ?? 0, 1, accuracy: 0.02,
+                               "earlier lines stay fully opaque")
+                XCTAssertLessThan(firstOfLastLine?.alphaComponent ?? 1, 0.99,
+                                  "the newest line is revealed progressively")
+            }
+            let tail = transcript.attributedStringValue.attribute(
+                .foregroundColor, at: transcript.attributedStringValue.length - 1, effectiveRange: nil) as? NSColor
+            XCTAssertLessThanOrEqual(tail?.alphaComponent ?? 1, 1)
+        }
+        try await Task.sleep(for: .seconds(1))
+        let endColor = transcript.attributedStringValue.attribute(
+            .foregroundColor, at: transcript.attributedStringValue.length - 1, effectiveRange: nil) as? NSColor
+        XCTAssertEqual(endColor?.alphaComponent ?? 0, 1, accuracy: 0.02)
+        hud.hide()
     }
 
     func testLoggingNeverContainsPreviewOrFinalTranscriptText() async throws {
@@ -541,7 +606,7 @@ private func previewLines(_ text: String) -> [String] {
     let contentWidth = max(0, min(430, visibleWidth) - 32)
     return LiveTranscriptLayout.visibleLines(
         text: text,
-        columnWidth: contentWidth * 0.75
+        columnWidth: contentWidth * 0.75 - RecordingHudController.transcriptGap
     ) { candidate in
         (candidate as NSString).size(withAttributes: [.font: RecordingHudController.transcriptFont]).width
     }.lines

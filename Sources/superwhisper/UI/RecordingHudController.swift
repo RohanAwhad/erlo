@@ -270,6 +270,8 @@ final class RecordingHudController {
     static let transcriptFont = NSFont.systemFont(ofSize: 14)
     static let transcriptLineHeight: CGFloat = 17
     static let transcriptLineSpacing: CGFloat = 2
+    /// Horizontal space between the waveform column and the transcript column.
+    static let transcriptGap: CGFloat = 12
 
     let panel: NSPanel
     private(set) var isPresented = false
@@ -286,6 +288,8 @@ final class RecordingHudController {
     private var isPreviewLayout = false
     private var cachedPreviewLines: (text: String, columnWidth: CGFloat, lines: LiveTranscriptLines)?
     private var lastPreviewLineCount: Int?
+    private var shownPreviewText: String?
+    private var previewRevealTask: Task<Void, Never>?
 
     init(
         show: @escaping (NSPanel) -> Void = { $0.orderFrontRegardless() },
@@ -328,7 +332,7 @@ final class RecordingHudController {
         let screen = NSScreen.main ?? NSScreen.screens.first
         if let previewText = presentation.previewText {
             let visibleWidth = screen?.visibleFrame.width ?? 430
-            let columnWidth = max(0, min(430, visibleWidth) - 32) * 0.75
+            let columnWidth = max(0, min(430, visibleWidth) - 32) * 0.75 - Self.transcriptGap
             let lines: LiveTranscriptLines
             if let cached = cachedPreviewLines, cached.text == previewText,
                cached.columnWidth == columnWidth {
@@ -344,9 +348,11 @@ final class RecordingHudController {
                 cachedPreviewLines = (previewText, columnWidth, lines)
             }
             let text = lines.lines.joined(separator: "\n")
-            if transcriptLabel.stringValue != text {
-                transcriptLabel.stringValue = text
+            let previous = shownPreviewText ?? ""
+            if previous != text {
+                shownPreviewText = text
                 transcriptLabel.setAccessibilityValue(text)
+                revealPreviewText(text, previous: previous)
             }
             if lastPreviewLineCount != lines.lines.count {
                 lastPreviewLineCount = lines.lines.count
@@ -356,6 +362,9 @@ final class RecordingHudController {
         } else {
             cachedPreviewLines = nil
             lastPreviewLineCount = nil
+            shownPreviewText = nil
+            previewRevealTask?.cancel()
+            previewRevealTask = nil
             transcriptLabel.stringValue = ""
             transcriptLabel.setAccessibilityValue("")
             applyCompactLayout()
@@ -371,6 +380,9 @@ final class RecordingHudController {
         waveform.levels = []
         cachedPreviewLines = nil
         lastPreviewLineCount = nil
+        shownPreviewText = nil
+        previewRevealTask?.cancel()
+        previewRevealTask = nil
         guard isPresented else { return }
         isPresented = false
         hidePanel(panel)
@@ -474,7 +486,8 @@ final class RecordingHudController {
             waveform.centerYAnchor.constraint(equalTo: middleContainer.centerYAnchor),
             waveform.heightAnchor.constraint(equalToConstant: 48),
             waveform.widthAnchor.constraint(equalTo: middleContainer.widthAnchor, multiplier: 0.25),
-            transcriptLabel.leadingAnchor.constraint(equalTo: waveform.trailingAnchor),
+            transcriptLabel.leadingAnchor.constraint(equalTo: waveform.trailingAnchor,
+                                                     constant: Self.transcriptGap),
             transcriptLabel.trailingAnchor.constraint(equalTo: middleContainer.trailingAnchor),
             transcriptLabel.topAnchor.constraint(equalTo: middleContainer.topAnchor),
             transcriptLabel.bottomAnchor.constraint(equalTo: middleContainer.bottomAnchor),
@@ -493,6 +506,64 @@ final class RecordingHudController {
             column.bottomAnchor.constraint(equalTo: background.bottomAnchor, constant: -14),
             middleContainer.widthAnchor.constraint(equalTo: column.widthAnchor),
         ])
+    }
+
+    /// Reveal newly visible transcript characters with a short typewriter-style fade. The label's
+    /// string value is the full card text from the first frame (layout and accessibility stay exact);
+    /// only the foreground alpha of the not-yet-revealed suffix is animated.
+    private func revealPreviewText(_ text: String, previous: String) {
+        previewRevealTask?.cancel()
+        previewRevealTask = nil
+        let length = (text as NSString).length
+        guard length > 0 else { return }
+        let reducedMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        // Type the newest line only: earlier lines are already stable context, while the fresh
+        // words land at the end of the tail. Compare the previous last line so an unchanged prefix
+        // of that line does not flash again when the provider appends to it.
+        let textNS = text as NSString
+        let lastNewline = textNS.range(of: "\n", options: .backwards)
+        let lineStart = lastNewline.location == NSNotFound ? 0 : lastNewline.location + lastNewline.length
+        let lastLine = textNS.substring(from: lineStart)
+        let previousLastLine = (previous as NSString).components(separatedBy: "\n").last ?? ""
+        let shared = (previousLastLine as NSString).commonPrefix(with: lastLine)
+        let start = min(lineStart + (shared as NSString).length, length)
+        let hiddenCount = length - start
+        guard !reducedMotion, hiddenCount > 0 else {
+            transcriptLabel.attributedStringValue = previewAttributedText(text, visibleUpTo: length)
+            return
+        }
+        let duration = min(0.60, max(0.24, Double(hiddenCount) / 170.0))
+        let steps = max(1, Int((duration * 30).rounded()))
+        transcriptLabel.attributedStringValue = previewAttributedText(text, visibleUpTo: start)
+        previewRevealTask = Task { @MainActor [weak self] in
+            for step in 1 ... steps {
+                do { try await Task.sleep(for: .milliseconds(33)) } catch { return }
+                guard !Task.isCancelled, let self, self.shownPreviewText == text else { return }
+                let end = start + Int((Double(hiddenCount) * Double(step) / Double(steps)).rounded(.up))
+                self.transcriptLabel.attributedStringValue = self.previewAttributedText(
+                    text, visibleUpTo: min(end, length))
+            }
+            guard !Task.isCancelled, let self, self.shownPreviewText == text else { return }
+            self.transcriptLabel.attributedStringValue = self.previewAttributedText(text, visibleUpTo: length)
+            self.previewRevealTask = nil
+        }
+    }
+
+    private func previewAttributedText(_ text: String, visibleUpTo visible: Int) -> NSAttributedString {
+        let attributed = NSMutableAttributedString(string: text, attributes: [
+            .font: Self.transcriptFont,
+            .foregroundColor: RecordingHudPalette.color(RecordingHudPalette.primaryText),
+        ])
+        let length = attributed.length
+        let end = max(0, min(visible, length))
+        if end < length {
+            attributed.addAttribute(
+                .foregroundColor,
+                value: RecordingHudPalette.color(RecordingHudPalette.primaryText, alpha: 0),
+                range: NSRange(location: end, length: length - end)
+            )
+        }
+        return attributed
     }
 
     private func applyCompactLayout() {

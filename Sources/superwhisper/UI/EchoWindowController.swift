@@ -130,7 +130,10 @@ final class EchoWindowController: NSWindowController, NSWindowDelegate, NSTextFi
         tabSelector.selectedSegment = showingSetup ? 0 : 1
         setupScroll.isHidden = !showingSetup
         historyPage.isHidden = showingSetup
-        historyPage.render(state.history)
+        // The History page is expensive (one tile per entry) and is hidden while the Setup tab is
+        // selected. Rendering it on every 20 Hz dictation update blocks the main thread for seconds
+        // once the first draft entry arrives; the tab-switch event renders it on demand instead.
+        if !showingSetup { historyPage.render(state.history) }
         let setup = state.setup
         let draft = setup.draft
         providerControl.selectedSegment = TranscriptionProvider.allCases.firstIndex(of: draft.provider) ?? 0

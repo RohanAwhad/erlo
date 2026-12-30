@@ -683,8 +683,11 @@ final class RecordingHudPaletteTests: OfflineTestCase {
                            RecordingHudController.hudFrame(in: previewFrame, previewLineCount: 3).height)
             XCTAssertGreaterThan(hud.panel.frame.height, 140)
             XCTAssertEqual(waveform.frame.width, (430 - 32) * 0.25, accuracy: 1.5)
-            XCTAssertEqual(transcript.alignmentRect(forFrame: transcript.frame).width, (430 - 32) * 0.75,
-                           accuracy: 1.5)
+            XCTAssertEqual(transcript.alignmentRect(forFrame: transcript.frame).width,
+                           (430 - 32) * 0.75 - RecordingHudController.transcriptGap, accuracy: 1.5)
+            XCTAssertEqual(transcript.alignmentRect(forFrame: transcript.frame).minX - waveform.frame.maxX,
+                           RecordingHudController.transcriptGap, accuracy: 1.5,
+                           "there is a visible gap between the waveform and the transcript")
         }
     }
 }
