@@ -277,8 +277,10 @@ final class RecordingHudController {
     private(set) var isPresented = false
     private let showPanel: (NSPanel) -> Void
     private let hidePanel: (NSPanel) -> Void
+    private let listeningLabel = NSTextField(labelWithString: "● Listening…")
     private let timerLabel = NSTextField(labelWithString: "0:00")
     private let engineLabel = NSTextField(labelWithString: "")
+    private let hintLabel = NSTextField(labelWithString: "Release right Option to transcribe")
     private let waveform = RecordingWaveformView()
     private let transcriptLabel = NSTextField(labelWithString: "")
     private let middleContainer = NSView()
@@ -292,6 +294,8 @@ final class RecordingHudController {
     private var previewRevealTask: Task<Void, Never>?
     private var previewWipeView: NSView?
     private var previewWipeTask: Task<Void, Never>?
+    private var isShowingTranscribingState = false
+    private var transcribingPulseTask: Task<Void, Never>?
 
     init(
         show: @escaping (NSPanel) -> Void = { $0.orderFrontRegardless() },
@@ -331,6 +335,7 @@ final class RecordingHudController {
         engineLabel.stringValue = presentation.engineLabel
         engineLabel.toolTip = presentation.engineLabel
         waveform.levels = presentation.levels
+        applyTranscribingAppearance(isTranscribing: presentation.phase == .transcribing)
         let screen = NSScreen.main ?? NSScreen.screens.first
         if let previewText = presentation.previewText {
             if lastPreviewLineCount == nil { beginPreviewWipeIfNeeded() }
@@ -382,6 +387,7 @@ final class RecordingHudController {
     }
 
     func hide() {
+        applyTranscribingAppearance(isTranscribing: false)
         clearPreviewWipe()
         waveform.clearTrailingQuarter()
         waveform.levels = []
@@ -393,6 +399,55 @@ final class RecordingHudController {
         guard isPresented else { return }
         isPresented = false
         hidePanel(panel)
+    }
+
+    /// The release-to-final round trip is network time we cannot remove. Show a visibly
+    /// active state at once instead of a frozen "Listening…" header and static waveform.
+    private func applyTranscribingAppearance(isTranscribing: Bool) {
+        guard isTranscribing != isShowingTranscribingState else { return }
+        isShowingTranscribingState = isTranscribing
+        transcribingPulseTask?.cancel()
+        transcribingPulseTask = nil
+        if isTranscribing {
+            hintLabel.stringValue = "Finishing your transcript…"
+            hintLabel.setAccessibilityLabel(hintLabel.stringValue)
+            listeningLabel.setAccessibilityLabel("Recording: transcribing")
+            waveform.setTranscribingAnimation(true)
+            startTranscribingPulse()
+        } else {
+            setListeningTitle("● Listening…")
+            listeningLabel.setAccessibilityLabel("Recording: listening")
+            hintLabel.stringValue = "Release right Option to transcribe"
+            hintLabel.setAccessibilityLabel(hintLabel.stringValue)
+            waveform.setTranscribingAnimation(false)
+        }
+    }
+
+    private func startTranscribingPulse() {
+        setListeningTitle("● Transcribing…")
+        transcribingPulseTask = Task { @MainActor [weak self] in
+            var tick = 0
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: .milliseconds(280)) } catch { return }
+                guard let self else { return }
+                tick = tick % 3 + 1
+                self.setListeningTitle("● Transcribing" + String(repeating: ".", count: tick))
+            }
+        }
+    }
+
+    private func setListeningTitle(_ text: String) {
+        let title = NSMutableAttributedString(
+            string: text,
+            attributes: [
+                .font: NSFont.systemFont(ofSize: 18, weight: .semibold),
+                .foregroundColor: RecordingHudPalette.color(RecordingHudPalette.primaryText),
+            ]
+        )
+        title.addAttribute(.foregroundColor,
+                           value: RecordingHudPalette.color(RecordingHudPalette.emberDot),
+                           range: NSRange(location: 0, length: 1))
+        listeningLabel.attributedStringValue = title
     }
 
     private func setupUI() {
@@ -417,7 +472,7 @@ final class RecordingHudController {
             tint.bottomAnchor.constraint(equalTo: background.bottomAnchor),
         ])
 
-        let listening = NSTextField(labelWithString: "● Listening…")
+        let listening = listeningLabel
         listening.font = .systemFont(ofSize: 18, weight: .semibold)
         let title = NSMutableAttributedString(
             string: listening.stringValue,
@@ -439,7 +494,7 @@ final class RecordingHudController {
         engineLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         engineLabel.identifier = NSUserInterfaceItemIdentifier("recording-engine")
         engineLabel.setAccessibilityLabel("Pinned recording engine and model")
-        let hint = NSTextField(labelWithString: "Release right Option to transcribe")
+        let hint = hintLabel
         hint.font = .systemFont(ofSize: 10)
         hint.textColor = RecordingHudPalette.color(RecordingHudPalette.secondaryText)
         hint.identifier = NSUserInterfaceItemIdentifier("recording-release-hint")
@@ -702,9 +757,31 @@ final class RecordingWaveformView: NSView {
     private(set) var isShowingTrailingQuarter = false
     /// Index (in bar positions) of the leftmost visible bar while the preview column is active.
     private(set) var trailingScrollOffset: CGFloat = 0
-    private var trailingScrollTask: Task<Void, Never>?
+    private(set) var isTranscribingAnimated = false
+    private var transcribingPhase: CGFloat = 0
+    private var transcribingAnimationTask: Task<Void, Never>?
 
     override var acceptsFirstResponder: Bool { false }
+
+    /// A gentle moving shimmer while the final request is in flight. It only changes
+    /// drawing alpha; `levels` stays the frozen recording data.
+    func setTranscribingAnimation(_ enabled: Bool) {
+        guard enabled != isTranscribingAnimated else { return }
+        isTranscribingAnimated = enabled
+        transcribingAnimationTask?.cancel()
+        transcribingAnimationTask = nil
+        transcribingPhase = 0
+        needsDisplay = true
+        guard enabled else { return }
+        transcribingAnimationTask = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                guard let self else { return }
+                self.transcribingPhase += 0.35
+                self.needsDisplay = true
+                do { try await Task.sleep(for: .milliseconds(40)) } catch { return }
+            }
+        }
+    }
 
     /// The preview column is a viewport of the same waveform, not a scaled copy: keep the
     /// compact bar pitch (bar width + gap) and show only the newest (rightmost) half.
@@ -749,7 +826,10 @@ final class RecordingWaveformView: NSView {
             let level = sample.isFinite ? CGFloat(min(1, max(0, sample))) : 0
             let height = max(3, level * bounds.height)
             let fraction = CGFloat(index) / CGFloat(max(1, count - 1))
-            let color = RecordingHudPalette.waveformColor(at: fraction)
+            let baseColor = RecordingHudPalette.waveformColor(at: fraction)
+            let color = isTranscribingAnimated
+                ? baseColor.withAlphaComponent(0.35 + 0.65 * (0.55 + 0.45 * sin(transcribingPhase + CGFloat(index) * 0.55)))
+                : baseColor
             color.setFill()
             NSBezierPath(roundedRect: NSRect(
                 x: x,

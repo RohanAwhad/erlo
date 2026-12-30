@@ -535,6 +535,47 @@ final class LiveTranscriptionHudTests: OfflineTestCase {
     }
 
     @MainActor
+    func testTranscribingShowsActiveIndicatorInsteadOfFrozenListeningState() async throws {
+        let hud = RecordingHudController(show: { _ in }, hide: { _ in })
+        let generation = UUID(), session = UUID()
+        var projection = DictationProjection()
+        projection.replaceController(generation)
+        projection.accept(DictationUpdate(controllerGeneration: generation, sessionID: session, sequence: 1,
+            phase: .recording, elapsedSeconds: 1, normalizedLevel: 0.5,
+            engineLabel: "Fixture engine", outcome: nil))
+        hud.render(projection)
+        let listening: NSTextField = try XCTUnwrap(
+            hudView("recording-listening", in: hud.panel.contentView) as? NSTextField)
+        let hint: NSTextField = try XCTUnwrap(
+            hudView("recording-release-hint", in: hud.panel.contentView) as? NSTextField)
+        let waveform: RecordingWaveformView = try XCTUnwrap(
+            hudView("recording-waveform", in: hud.panel.contentView) as? RecordingWaveformView)
+        XCTAssertEqual(listening.stringValue, "● Listening…")
+        XCTAssertFalse(waveform.isTranscribingAnimated)
+
+        projection.accept(DictationUpdate(controllerGeneration: generation, sessionID: session, sequence: 2,
+            phase: .transcribing, elapsedSeconds: 1, normalizedLevel: nil,
+            engineLabel: "Fixture engine", outcome: nil))
+        hud.render(projection)
+        XCTAssertTrue(listening.stringValue.hasPrefix("● Transcribing"))
+        XCTAssertEqual(hint.stringValue, "Finishing your transcript…")
+        XCTAssertEqual(listening.accessibilityLabel(), "Recording: transcribing")
+        XCTAssertTrue(waveform.isTranscribingAnimated)
+        XCTAssertEqual(waveform.levels, [0.5], "the shimmer does not alter the frozen recording levels")
+        let firstText = listening.stringValue
+        try await Task.sleep(for: .milliseconds(350))
+        XCTAssertNotEqual(listening.stringValue, firstText, "the transcribing indicator keeps moving")
+
+        projection.accept(DictationUpdate(controllerGeneration: generation, sessionID: session, sequence: 3,
+            phase: .idle, elapsedSeconds: 1, normalizedLevel: nil,
+            engineLabel: "Fixture engine", outcome: .cancelled))
+        hud.render(projection)
+        XCTAssertFalse(waveform.isTranscribingAnimated)
+        XCTAssertEqual(listening.stringValue, "● Listening…")
+        XCTAssertEqual(hint.stringValue, "Release right Option to transcribe")
+    }
+
+    @MainActor
     func testPreviewRevealAnimatesNewCharactersAndSettlesOpaque() async throws {
         let hud = RecordingHudController(show: { _ in }, hide: { _ in })
         let generation = UUID(), session = UUID()

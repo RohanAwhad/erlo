@@ -21,6 +21,7 @@ Minimal macOS hold-to-talk transcription tool in Swift:
 - **Save**, then **Test** the selected provider. Saving alone never means Connected.
 - A separate, nonactivating recording HUD shows microphone levels, elapsed time, the active engine and a release hint.
 - **Live transcription is opt-in** via the **Live transcription** checkbox at the bottom of the Setup tab (`Show live transcription while recording`). It is off by default: Echo sends the audio once, after you release right Option, so no preview calls consume tokens. When on, every 3 seconds Echo re-transcribes the whole recording so far with the provider you already configured (no new provider or streaming service). Previews are provisional; only the final whole-file transcript is inserted. After the first preview the HUD switches to a borderless 25% waveform / 75% transcript split showing at most the last three lines.
+- On release the HUD immediately changes from **Listening…** to **Transcribing…** with an animated ellipsis and a gentle waveform shimmer while the final request is in flight. That wait is the provider round-trip; the HUD no longer looks frozen during it.
 - Closing the setup window keeps Echo running; click its Dock icon to reopen it. Use **Quit Echo** to stop the app.
 - **Advanced diagnostics** exposes Refresh Status, Run Diagnostics, Run Output Test and Privacy Settings. Diagnostics write to `~/logs/echo_diagnostics.log`; the explicit diagnostic/output tests can use the microphone or insert a test token.
 
