@@ -151,9 +151,10 @@ final class AudioRecorder: @unchecked Sendable {
             forName: .AVAudioEngineConfigurationChange,
             object: engine,
             queue: nil
-        ) { [weak self] _ in
+        ) { [weak self] notification in
+            guard let notifiedEngine = notification.object as? AVAudioEngine else { return }
             self?.configurationQueue.async { [weak self] in
-                self?.restartAfterConfigurationChange()
+                self?.restartAfterConfigurationChange(engine: notifiedEngine)
             }
         }
         lock.lock()
@@ -165,11 +166,12 @@ final class AudioRecorder: @unchecked Sendable {
 
     /// The engine stops and the input format can change when the route or sample rate changes.
     /// Requery the input format, rebuild the converter and restart capture on the same buffer.
-    private func restartAfterConfigurationChange() {
+    private func restartAfterConfigurationChange(engine notifiedEngine: AVAudioEngine) {
         lifecycleLock.lock()
         defer { lifecycleLock.unlock() }
         lock.lock()
-        guard let engine, !captureFailed, let targetFormat = Self.captureFormat else {
+        guard let engine, engine === notifiedEngine, !captureFailed,
+              let targetFormat = Self.captureFormat else {
             lock.unlock()
             return
         }
@@ -549,6 +551,7 @@ enum RecordingMeter {
 struct DictationDependencies: Sendable {
     static let previewTickInterval: TimeInterval = 3.0
     static let defaultAttemptTimeout: TimeInterval = 15.0
+    static let shutdownConsumerWaitTimeout: TimeInterval = 1.0
 
     let startRecording: @Sendable () -> Bool
     let stopRecording: @Sendable () -> URL?
@@ -1236,14 +1239,11 @@ actor DictationController {
                 draftChange = await discardPreviewDraft(session: session)
             }
         case .transcribing:
-            // The retired flag suppresses any later record, insertion or retry. An attempt
-            // still owned by the release task is cancelled here; its gate is left to the
-            // consumer so the runtime's audio-task drain still waits when it ignores cancel.
             previewAttemptToken = nil
             previewTask?.cancel()
             previewTask = nil
             retryWaitGate?.finish()
-            currentAttemptTask?.cancel()
+            cancelCurrentAttempt()
             await finishPreviewAcceptance()
         case .idle:
             break
@@ -1502,15 +1502,16 @@ actor DictationController {
         orphanedAttemptIDs.remove(id)
     }
 
-    /// A timed-out attempt released its caller before its consumer returned. Shutdown
-    /// awaits those consumers' cleanup so Quit cannot exit with their audio still in temp.
     private func waitForOrphanedAttempts() async {
+        let deadline = Date().addingTimeInterval(DictationDependencies.shutdownConsumerWaitTimeout)
         while let id = orphanedAttemptIDs.first {
-            if let attempt = inFlightAttempts[id] {
-                await attempt.value
-            } else {
-                orphanedAttemptIDs.remove(id)
+            while inFlightAttempts[id] != nil, Date() < deadline {
+                try? await Task.sleep(for: .milliseconds(5))
             }
+            if inFlightAttempts[id] != nil {
+                EchoLogger.log("shutdown_consumer_wait_timeout id=\(id.uuidString)")
+            }
+            orphanedAttemptIDs.remove(id)
         }
     }
 

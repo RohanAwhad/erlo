@@ -341,8 +341,8 @@ final class LiveTranscriptionRetryTests: OfflineTestCase {
         XCTAssertTrue(harness.outputTexts.isEmpty, "shutdown suppresses insertion")
         let afterConsumer = harness.updates
         XCTAssertEqual(afterConsumer, afterShutdown, "no later record/terminal update is published")
-        XCTAssertTrue(harness.removedFiles.contains(harness.audioURL),
-                      "audio cleanup happens once the in-flight consumer returns")
+        await liveWaitUntil({ harness.removedFiles.contains(harness.audioURL) },
+                            "audio cleanup happens once the in-flight consumer returns")
         let afterEntries = await harness.historyStore.load().entries
         XCTAssertEqual(afterEntries.map(\.text), ["preview text"])
     }
@@ -480,5 +480,27 @@ final class LiveTranscriptionRetryTests: OfflineTestCase {
         XCTAssertEqual(entries.first?.id, draftEntries.first?.id)
         XCTAssertTrue(harness.outputTexts.isEmpty)
         XCTAssertEqual(harness.updates.last?.outcome, .cancelled)
+    }
+
+    func testShutdownDuringTranscribingCancelsAndAwaitsConsumerCleanup() async throws {
+        let harness = try LiveHarness()
+        defer { harness.cleanup() }
+        harness.attemptTimeout = 5
+        harness.transcribeSuspends = true
+        harness.transcribeCancelsOnTaskCancellation = true
+        let controller = harness.makeController()
+        await controller.handleKeyDown()
+        harness.monotonic = 2
+        let release = Task { await controller.handleKeyUp() }
+        await harness.waitForPendingTranscriptions(1)
+
+        await controller.shutdown()
+        XCTAssertEqual(harness.cancelledTranscriptionURLs, [harness.audioURL])
+        XCTAssertTrue(harness.removedFiles.contains(harness.audioURL),
+                      "shutdown cancelled the in-flight final attempt and awaited its audio cleanup")
+        XCTAssertTrue(harness.outputTexts.isEmpty)
+        XCTAssertEqual(harness.finalCalls.count, 0)
+        XCTAssertEqual(harness.updates.last?.outcome, .cancelled)
+        await release.value
     }
 }
