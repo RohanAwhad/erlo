@@ -587,3 +587,10 @@ Remaining: verify the keyboard-trigger flow on device; observed-refresh the HAI 
 - Layout: `RecordingHudController.transcriptGap = 12` pt between the 25% waveform column and the 75% transcript column; the real-font wrap measurement subtracts the same gap.
 - Flow: newly arrived preview characters (the newest line) fade in over up to 0.60s instead of popping in at full opacity. The label's attributed string holds the full text from the first frame (layout/accessibility are unchanged); earlier lines stay opaque, only the new line reveals, and `accessibilityDisplayShouldReduceMotion` skips the animation. A pending reveal is cancelled on a new preview or hide.
 - Verified: real app right-Option hold (silence) showed the timer ticking 0:00→0:11 with no AX/unresponsive gap during first-preview and later previews (previously froze at 0:04 for ~4s). Offline suite: **451/451, 0 failures, 0 skipped**; new `testPreviewRevealAnimatesNewCharactersAndSettlesOpaque` plus gap assertions. The temporary live History entries from this verification were removed.
+
+### Phase: INT-023 waveform viewport — trim, don't scale
+
+- Human feedback after the flow polish: when the live transcript appears, the waveform was being shrunk to fit the 25% column. The bars should keep the compact bar pitch (bar width + gap + height) and the 25% column should be a clipped viewport on the newest (rightmost) quarter of the 40-bar waveform, shifted left into the old waveform column.
+- `RecordingWaveformView` now computes its step from the compact width (full width / 40) even inside the 25% column, and draws bars offset by `trailingScrollOffset`. On the first preview it starts at the oldest quarter and eases to offset 30 of 40 over ~0.25s, revealing the newest 10 bars. `clearTrailingQuarter()` restores the full waveform when the transcript clears/hides. Reduce Motion skips to the final offset.
+- Added `testTrimmedWaveformKeepsCompactBarPitchAndShowsNewestQuarter` (same bar step in compact and trimmed viewports; offset settles at 30 = last 10 of 40; reset on hide).
+- Offline suite: **452/452, 0 failures, 0 skipped**; `swift build` clean.

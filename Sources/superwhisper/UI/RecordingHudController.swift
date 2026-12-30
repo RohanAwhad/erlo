@@ -331,6 +331,7 @@ final class RecordingHudController {
         waveform.levels = presentation.levels
         let screen = NSScreen.main ?? NSScreen.screens.first
         if let previewText = presentation.previewText {
+            waveform.showTrailingQuarter()
             let visibleWidth = screen?.visibleFrame.width ?? 430
             let columnWidth = max(0, min(430, visibleWidth) - 32) * 0.75 - Self.transcriptGap
             let lines: LiveTranscriptLines
@@ -365,6 +366,7 @@ final class RecordingHudController {
             shownPreviewText = nil
             previewRevealTask?.cancel()
             previewRevealTask = nil
+            waveform.clearTrailingQuarter()
             transcriptLabel.stringValue = ""
             transcriptLabel.setAccessibilityValue("")
             applyCompactLayout()
@@ -377,6 +379,7 @@ final class RecordingHudController {
     }
 
     func hide() {
+        waveform.clearTrailingQuarter()
         waveform.levels = []
         cachedPreviewLines = nil
         lastPreviewLineCount = nil
@@ -639,26 +642,85 @@ private final class RecordingPanel: NSPanel {
 
 @MainActor
 final class RecordingWaveformView: NSView {
+    static let trailingBarFraction = 0.25
+
     var levels: [Float] = [] {
         didSet { needsDisplay = true }
     }
+    private(set) var isShowingTrailingQuarter = false
+    /// Index (in bar positions) of the leftmost visible bar while the preview column is active.
+    private(set) var trailingScrollOffset: CGFloat = 0
+    private var trailingScrollTask: Task<Void, Never>?
 
     override var acceptsFirstResponder: Bool { false }
+
+    /// The preview column is a viewport of the same waveform, not a scaled copy: keep the
+    /// compact bar pitch (bar width + gap) and show only the newest (rightmost) quarter.
+    static func barStep(forBoundsWidth width: CGFloat, isShowingTrailingQuarter: Bool) -> CGFloat {
+        let total = CGFloat(RecordingMeter.historyLimit)
+        let visibleFraction = isShowingTrailingQuarter ? trailingBarFraction : 1
+        return width / CGFloat(visibleFraction) / total
+    }
+
+    static func trailingScrollTarget() -> CGFloat {
+        let total = CGFloat(RecordingMeter.historyLimit)
+        let visible = max(1, (total * CGFloat(trailingBarFraction)).rounded())
+        return total - visible
+    }
+
+    /// Called when the HUD enters the preview layout. The first transition slides the
+    /// viewport from the oldest quarter to the newest quarter at the fixed bar pitch.
+    func showTrailingQuarter() {
+        guard !isShowingTrailingQuarter else { return }
+        isShowingTrailingQuarter = true
+        trailingScrollOffset = 0
+        needsDisplay = true
+        let target = Self.trailingScrollTarget()
+        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, target > 0 else {
+            trailingScrollOffset = target
+            return
+        }
+        trailingScrollTask?.cancel()
+        trailingScrollTask = Task { @MainActor [weak self] in
+            let steps = 14
+            for step in 1 ... steps {
+                do { try await Task.sleep(for: .milliseconds(16)) } catch { return }
+                guard !Task.isCancelled, let self else { return }
+                let progress = Double(step) / Double(steps)
+                let eased = 1 - pow(1 - progress, 3)
+                self.trailingScrollOffset = CGFloat(eased) * target
+                self.needsDisplay = true
+            }
+            self?.trailingScrollTask = nil
+        }
+    }
+
+    func clearTrailingQuarter() {
+        trailingScrollTask?.cancel()
+        trailingScrollTask = nil
+        guard isShowingTrailingQuarter || trailingScrollOffset != 0 else { return }
+        isShowingTrailingQuarter = false
+        trailingScrollOffset = 0
+        needsDisplay = true
+    }
 
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
         let count = RecordingMeter.historyLimit
         let samples = Array(repeating: Float(0), count: max(0, count - levels.count)) + Array(levels.suffix(count))
-        let step = bounds.width / CGFloat(count)
+        let step = Self.barStep(forBoundsWidth: bounds.width, isShowingTrailingQuarter: isShowingTrailingQuarter)
         let width = max(1, step * 0.55)
+        let offset = isShowingTrailingQuarter ? trailingScrollOffset : 0
         for (index, sample) in samples.enumerated() {
+            let x = (CGFloat(index) - offset) * step + (step - width) / 2
+            guard x + width > 0, x < bounds.width else { continue }
             let level = sample.isFinite ? CGFloat(min(1, max(0, sample))) : 0
             let height = max(3, level * bounds.height)
             let fraction = CGFloat(index) / CGFloat(max(1, count - 1))
             let color = RecordingHudPalette.waveformColor(at: fraction)
             color.setFill()
             NSBezierPath(roundedRect: NSRect(
-                x: CGFloat(index) * step + (step - width) / 2,
+                x: x,
                 y: bounds.midY - height / 2,
                 width: width,
                 height: height

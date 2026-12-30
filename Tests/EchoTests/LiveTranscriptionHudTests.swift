@@ -499,6 +499,47 @@ final class LiveTranscriptionHudTests: OfflineTestCase {
     }
 
     @MainActor
+    func testTrimmedWaveformKeepsCompactBarPitchAndShowsNewestQuarter() async throws {
+        let hud = RecordingHudController(show: { _ in }, hide: { _ in })
+        let generation = UUID(), session = UUID()
+        var projection = DictationProjection()
+        projection.replaceController(generation)
+        projection.accept(DictationUpdate(controllerGeneration: generation, sessionID: session, sequence: 1,
+            phase: .recording, elapsedSeconds: 1, normalizedLevel: 0.5,
+            engineLabel: "Fixture engine", outcome: nil))
+        hud.render(projection)
+        let waveform: RecordingWaveformView = try XCTUnwrap(
+            hudView("recording-waveform", in: hud.panel.contentView) as? RecordingWaveformView)
+        XCTAssertFalse(waveform.isShowingTrailingQuarter)
+
+        projection.accept(DictationUpdate(controllerGeneration: generation, sessionID: session, sequence: 2,
+            phase: .recording, elapsedSeconds: 2, normalizedLevel: 0.5,
+            engineLabel: "Fixture engine", outcome: nil,
+            preview: LiveTranscriptPreview(text: "preview text", revision: 1)))
+        hud.render(projection)
+        hud.panel.contentView?.layoutSubtreeIfNeeded()
+        XCTAssertTrue(waveform.isShowingTrailingQuarter)
+        let compactStep = RecordingWaveformView.barStep(forBoundsWidth: 430 - 32, isShowingTrailingQuarter: false)
+        let trimmedStep = RecordingWaveformView.barStep(
+            forBoundsWidth: (430 - 32) * 0.25, isShowingTrailingQuarter: true)
+        XCTAssertEqual(trimmedStep, compactStep, accuracy: 0.01,
+                       "the preview column is a viewport at the compact bar pitch, not a scaled waveform")
+        XCTAssertEqual(trimmedStep, (430 - 32) / 40, accuracy: 0.01)
+
+        let reducedMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        if !reducedMotion {
+            XCTAssertLessThan(waveform.trailingScrollOffset, 1, "the slide starts at the oldest quarter")
+            try await Task.sleep(for: .seconds(1))
+        }
+        XCTAssertEqual(waveform.trailingScrollOffset, RecordingWaveformView.trailingScrollTarget(), accuracy: 0.01,
+                       "after the slide the viewport shows the newest quarter (last 10 of 40 bars)")
+
+        hud.hide()
+        XCTAssertFalse(waveform.isShowingTrailingQuarter)
+        XCTAssertEqual(waveform.trailingScrollOffset, 0)
+    }
+
+    @MainActor
     func testPreviewRevealAnimatesNewCharactersAndSettlesOpaque() async throws {
         let hud = RecordingHudController(show: { _ in }, hide: { _ in })
         let generation = UUID(), session = UUID()
