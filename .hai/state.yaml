@@ -5,8 +5,8 @@ project:
   root: /Users/rawhad/1_Projects/personal_projects/superwhisper
 
 snapshot:
-  source_session: session-a7c2eb6c-0cfc-4c21-a071-ac2ac313db2a
-  captured_through: c9fb6b4b-415f-464b-96f4-fd163aba8c9a
+  source_session: session-f6b1acb5-b64a-4d77-8b43-0eb804b05a68
+  captured_through: seq-6625
   semantics: current_state_at_capture
   superseded_entries: omitted
   historical_source: git
@@ -623,6 +623,20 @@ evidence:
     source_ref: c9fb6b4b-415f-464b-96f4-fd163aba8c9a
     quote: |-
       Okay, you know what? Um let's first uh we will solve this reconciler thing later. First, uh let's checkpoint the entire intent of uh before the reconciler. And instead of using rolling update, we will use um the whole file as is and uh take it will be 3 seconds. Uh So, all of that we will not do uh like windows or something like that for now. Just send the whole file as is. Um Let's checkpoint the whole thing as a single intent using the high checkpoint intent skill. Uh commit and push that and let me know. Also, make sure to create an issue out of it on GitHub. Um Make sure to have that uh image number seven of how the hard display should look like in the checkpoint or in the GitHub issue somewhere.
+  H70:
+    actor: human
+    type: direct_instruction
+    source_ref: d3e0a936-00cc-46cf-8e6e-f285bd17353d
+    quote: |-
+      lets do erlo. spin a new worktree, and then run hai checkpoint intent to checkpoint this as a single intent to replace echo with erlo with the issue in the checkpoint.
+
+  H71:
+    actor: human
+    type: direct_instruction
+    source_ref: 130b3fe0-adc2-4b30-9922-be31e8171522
+    quote: |-
+      I've created that checkpoint. Commit and push it. And then use the high implement intent loop to implement that checkpoint. Once you have done implementing, run the babysitter and code reviewer as two separate subagents in parallel.
+
 
 human_approved:
   intents:
@@ -1215,6 +1229,42 @@ human_approved:
             checkpoint, and create a GitHub issue for it that includes mockup 07.
           evidence: [H69]
 
+
+    - id: INT-024
+      scope: project
+      lifecycle: active
+      statement: >-
+        Rename the product from Echo to Erlo, and complete the rename scope tracked in GitHub
+        issue #3 before the v1.0.0 release.
+      evidence: [H70, H71]
+      decisions:
+        - id: DEC-086
+          statement: >-
+            Use Erlo as the new product name, replacing Echo.
+          evidence: [H70]
+        - id: DEC-087
+          statement: >-
+            Use GitHub issue #3 as the rename scope and acceptance checklist: choose and record
+            a name clear of third-party claims; rename both product and repository consistently
+            across the app, installed .app/executable, release artifacts, Services, setup copy,
+            permission prompts, diagnostics/config paths, README, docs and screenshots; preserve
+            existing users settings, credentials, login preference, permissions and dictation
+            behavior; keep old repository links redirecting; ship no Echo or superwhisper
+            branding; add an explicit license; and complete the rename before v1.0.0.
+          evidence: [H70]
+      instructions:
+        - id: INS-011
+          statement: >-
+            Spin a new worktree and checkpoint this as a single intent to replace Echo with Erlo,
+            including GitHub issue #3.
+          evidence: [H70]
+        - id: INS-012
+          statement: >-
+            Commit and push the checkpoint, then use the hai-implement-intent loop to implement
+            it. After implementation, run the babysitter and code reviewer as two separate
+            subagents in parallel.
+          evidence: [H71]
+
 agent_context:
   research:
     - id: RES-001
@@ -1481,6 +1531,21 @@ agent_context:
         deferred the reconciler and chose whole-file ticks; neither was built.
       basis: deferred_design
       source_ref: seq-453
+
+    - id: RES-030
+      intent_ids: [INT-024]
+      statement: >-
+        Preliminary ERLO trademark/domain screen on 2026-12-30: USPTO returned no exact ERLO
+        word mark (alive or dead); closest live software-related marks included ERLOOM
+        (Reg. 8,336,483, Class 9, voice recognition/NLP software), ERLOVA (Reg. 7,921,464,
+        Class 9, earphones/audio) and ARLO (multiple live Class 9/42 marks). Construcciones
+        Mecanicas Erlo S.A. holds live Spanish ERLO marks in Classes 7 and 37 for drilling
+        machinery and repair. RDAP indicated erlo.com, .app, .dev, .io, .ai, .co, .xyz, .net,
+        .org and .gg are registered; erlo.run, erlo.so, erlo.ink, erlo.sh, tryerlo.com,
+        useerlo.com, erloapp.com and say-erlo.com were available. This is preliminary, not
+        legal clearance or a final domain purchase check.
+      basis: trademark_and_domain_search
+      source_ref: seq-6523
 
   assumptions:
     - id: ASM-001
@@ -1749,6 +1814,19 @@ agent_context:
         GitHub issue #20 (feat: live transcription preview in the recording HUD) tracks INT-023 and
         embeds mockup 07; the checkpoint commit is 31e4a03.
       source_ref: github:RohanAwhad/superwhisper-clone#20
+
+    - id: OBS-017
+      intent_ids: [INT-024]
+      statement: >-
+        GitHub issue #3, "chore: rename product and repository to remove trademark and
+        licensing risk", is OPEN and records the rename scope: current Echo and
+        superwhisper-clone naming; desired new name/repository clear of third-party claims with
+        a conflict check before v1.0.0; consistent naming everywhere a user or contributor sees
+        it; upgrade-safe migration of settings, credentials, login preference, permissions and
+        dictation behavior; old links redirect; no Echo or superwhisper branding in new
+        releases; an explicit license and no implied affiliation; completed before v1.0.0.
+        https://github.com/RohanAwhad/superwhisper-clone/issues/3
+      source_ref: github:RohanAwhad/superwhisper-clone#3
 
   unapproved_actions:
     - id: ACT-001
