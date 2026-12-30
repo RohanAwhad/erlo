@@ -902,4 +902,93 @@ final class LiveTranscriptionHistoryTests: OfflineTestCase {
         XCTAssertEqual(projection.entries.first?.recordedAt, draft.recordedAt)
         XCTAssertEqual(projection.entries.first?.id, draft.id)
     }
+
+    func testFinalWriteHoldsLivenessLockAcrossCheckAndWrite() async throws {
+        let directory = try TestPaths.makeDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = TranscriptionHistoryStore(fileURL: directory.appendingPathComponent("history.json"))
+        let draftID = UUID()
+        let drafted = await store.upsertPreviewDraft(
+            id: draftID, text: "preview text",
+            recordedAt: Date(timeIntervalSince1970: 100), sessionClearEpoch: 0
+        )
+        guard case .saved = drafted else { return XCTFail("draft must save") }
+
+        let liveness = HistorySessionLiveness()
+        await store.setLivenessCheckHook {
+            Thread.detachNewThread { liveness.revoke() }
+            Thread.sleep(forTimeInterval: 0.05)
+        }
+        let result = await store.append(
+            text: "final text",
+            recordedAt: Date(timeIntervalSince1970: 200),
+            replacingDraftID: draftID,
+            sessionLiveness: liveness
+        )
+        await store.setLivenessCheckHook(nil)
+        guard case let .success(entry) = result else { return XCTFail("the in-flight write keeps the lock") }
+        XCTAssertEqual(entry.id, draftID)
+        for _ in 0 ..< 400 {
+            if !liveness.isLive { break }
+            try? await Task.sleep(for: .milliseconds(2))
+        }
+        XCTAssertFalse(liveness.isLive, "revoke completes only after the serialized write")
+        let entries = await store.load().entries
+        XCTAssertEqual(entries.map(\.text), ["final text"])
+
+        let late = await store.append(
+            text: "late final",
+            recordedAt: Date(timeIntervalSince1970: 300),
+            replacingDraftID: draftID,
+            sessionLiveness: liveness
+        )
+        XCTAssertEqual(late, .failure(.writeFailed))
+        let afterLate = await store.load().entries
+        XCTAssertEqual(afterLate.map(\.text), ["final text"])
+    }
+
+    func testPendingAcceptanceFromEarlierSessionIsDrainedBeforeShutdownReturns() async throws {
+        let harness = try LiveHarness()
+        defer { harness.cleanup() }
+        harness.transcribeQueue = [.success("first preview")]
+        let firstGate = harness.armUpsertGate()
+        let controller = harness.makeController()
+        await controller.handleKeyDown()
+        harness.yieldTick()
+        await harness.waitForTranscriptions(1)
+        for _ in 0 ..< 400 {
+            let entries = await harness.historyStore.load().entries
+            if entries.map(\.text) == ["first preview"] { break }
+            try? await Task.sleep(for: .milliseconds(5))
+        }
+        let draftedEntries = await harness.historyStore.load().entries
+        XCTAssertEqual(draftedEntries.map(\.text), ["first preview"])
+        XCTAssertTrue(harness.previewUpdates.isEmpty)
+        let firstDraftID = try XCTUnwrap(harness.upserts.first?.id)
+
+        harness.transcribeQueue = [.success("first final")]
+        harness.monotonic = 2
+        await controller.handleKeyUp()
+        await liveWaitUntil({ harness.updates.last?.phase == .idle }, "idle after first final")
+
+        harness.writeAudio(Data("second session audio".utf8))
+        harness.transcribeQueue = [.success("second preview")]
+        await controller.handleKeyDown()
+        harness.yieldTick()
+        await liveWaitUntil({ harness.upserts.count == 2 }, "second-session preview upsert")
+        XCTAssertEqual(harness.upserts.last?.text, "second preview")
+
+        let removeGate = harness.armRemoveGate()
+        firstGate.open()
+        await liveWaitUntil({ harness.removals.contains(firstDraftID) }, "first-session compensation removal")
+        let shutdown = Task { await controller.shutdown() }
+        try? await Task.sleep(for: .milliseconds(30))
+        removeGate.open()
+        await shutdown.value
+        let entries = await harness.historyStore.load().entries
+        XCTAssertFalse(entries.contains(where: { $0.id == firstDraftID }),
+                       "shutdown drained the earlier session's pending acceptance compensation")
+        XCTAssertEqual(entries.map(\.text), ["first final"],
+                       "the cancelled second-session draft is also removed before shutdown returns")
+    }
 }

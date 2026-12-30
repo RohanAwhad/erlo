@@ -287,7 +287,10 @@ final class LiveTranscriptionPreviewTests: OfflineTestCase {
             await controller.handleKeyDown()
             harness.yieldTick()
             await harness.waitForPendingTranscriptions(1)
+            let cancelledSnapshot = try XCTUnwrap(harness.snapshotURLs.last)
             await controller.shutdown()
+            XCTAssertTrue(harness.removedFiles.contains(cancelledSnapshot),
+                          "shutdown awaited the synchronously cancelled preview's snapshot cleanup")
             harness.completeTranscription(with: .success("late preview after shutdown"))
             try? await Task.sleep(for: .milliseconds(30))
             XCTAssertTrue(harness.previewUpdates.isEmpty)

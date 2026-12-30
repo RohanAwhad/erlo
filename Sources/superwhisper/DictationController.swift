@@ -73,6 +73,8 @@ final class AudioRecorder: @unchecked Sendable {
         commonFormat: .pcmFormatFloat32, sampleRate: 16_000, channels: 1, interleaved: false)
 
     private let lock = NSLock()
+    private let lifecycleLock = NSLock()
+    private let configurationQueue = DispatchQueue(label: "echo.audio-capture.configuration")
     private var engine: AVAudioEngine?
     private var pcmURL: URL?
     private var pcmHandle: FileHandle?
@@ -89,7 +91,13 @@ final class AudioRecorder: @unchecked Sendable {
     }
 
     func start() -> Bool {
-        if let staleURL = stop() {
+        lifecycleLock.lock()
+        defer { lifecycleLock.unlock() }
+        return startLocked()
+    }
+
+    private func startLocked() -> Bool {
+        if let staleURL = stopLocked() {
             try? FileManager.default.removeItem(at: staleURL)
         }
         let finalURL = temporaryRecordingURL(extension: "m4a")
@@ -144,7 +152,9 @@ final class AudioRecorder: @unchecked Sendable {
             object: engine,
             queue: nil
         ) { [weak self] _ in
-            self?.restartAfterConfigurationChange()
+            self?.configurationQueue.async { [weak self] in
+                self?.restartAfterConfigurationChange()
+            }
         }
         lock.lock()
         self.configurationObserver = observer
@@ -156,6 +166,8 @@ final class AudioRecorder: @unchecked Sendable {
     /// The engine stops and the input format can change when the route or sample rate changes.
     /// Requery the input format, rebuild the converter and restart capture on the same buffer.
     private func restartAfterConfigurationChange() {
+        lifecycleLock.lock()
+        defer { lifecycleLock.unlock() }
         lock.lock()
         guard let engine, !captureFailed, let targetFormat = Self.captureFormat else {
             lock.unlock()
@@ -197,6 +209,12 @@ final class AudioRecorder: @unchecked Sendable {
     }
 
     func stop() -> URL? {
+        lifecycleLock.lock()
+        defer { lifecycleLock.unlock() }
+        return stopLocked()
+    }
+
+    private func stopLocked() -> URL? {
         lock.lock()
         let engine = self.engine
         let handle = self.pcmHandle
@@ -772,7 +790,7 @@ struct DictationDependencies: Sendable {
                     text: text,
                     recordedAt: recordedAt,
                     replacingDraftID: draftID,
-                    isSessionLive: { liveness.isLive }
+                    sessionLiveness: liveness
                 )
             },
             retryJitter: {
@@ -871,6 +889,12 @@ final class HistorySessionLiveness: @unchecked Sendable {
         live = false
         lock.unlock()
     }
+
+    func withLock<T>(_ body: (Bool) -> T) -> T {
+        lock.lock()
+        defer { lock.unlock() }
+        return body(live)
+    }
 }
 
 private final class FinalAudioCleanup: @unchecked Sendable {
@@ -945,9 +969,9 @@ actor DictationController {
     private var currentAttemptGate: TranscriptionAttemptGate?
     private var retryWaitGate: RetryWaitGate?
     private let historySession = HistorySessionLiveness()
-    private var previewAcceptanceTask: Task<Void, Never>?
-    private var previewAcceptanceID: UUID?
+    private var previewAcceptanceTasks: [UUID: Task<Void, Never>] = [:]
     private var currentAttemptTask: Task<Void, Never>?
+    private var currentAttemptID: UUID?
     private var inFlightAttempts: [UUID: Task<Void, Never>] = [:]
     private var orphanedAttemptIDs: Set<UUID> = []
     private var isCancelling = false
@@ -1235,8 +1259,7 @@ actor DictationController {
     private func resetPreviewState() {
         previewTask?.cancel()
         previewTask = nil
-        currentAttemptGate?.finish(.cancelled)
-        currentAttemptGate = nil
+        cancelCurrentAttempt()
         retryWaitGate?.finish()
         retryWaitGate = nil
         currentPreview = nil
@@ -1252,7 +1275,19 @@ actor DictationController {
         previewAttemptToken = nil
         previewTask?.cancel()
         previewTask = nil
-        currentAttemptGate?.finish(.cancelled)
+        cancelCurrentAttempt()
+    }
+
+    private func cancelCurrentAttempt() {
+        guard let gate = currentAttemptGate else { return }
+        gate.finish(.cancelled)
+        if let task = currentAttemptTask, let id = currentAttemptID {
+            orphanedAttemptIDs.insert(id)
+            task.cancel()
+        }
+        currentAttemptGate = nil
+        currentAttemptTask = nil
+        currentAttemptID = nil
     }
 
     private func startPreviewLoop(sessionID: UUID) {
@@ -1311,13 +1346,9 @@ actor DictationController {
                 let acceptance = Task {
                     await self.acceptPreview(text, token: token, sessionID: sessionID)
                 }
-                previewAcceptanceID = acceptanceID
-                previewAcceptanceTask = acceptance
+                previewAcceptanceTasks[acceptanceID] = acceptance
                 await acceptance.value
-                if previewAcceptanceID == acceptanceID {
-                    previewAcceptanceID = nil
-                    previewAcceptanceTask = nil
-                }
+                previewAcceptanceTasks[acceptanceID] = nil
             }
         }
     }
@@ -1434,6 +1465,7 @@ actor DictationController {
         }
         inFlightAttempts[attemptID] = attempt
         currentAttemptTask = attempt
+        currentAttemptID = attemptID
         let timeoutTask = Task {
             do {
                 try await Task.sleep(for: .seconds(timeout))
@@ -1448,7 +1480,9 @@ actor DictationController {
         timeoutTask.cancel()
         switch outcome {
         case .timedOut, .cancelled:
-            orphanedAttemptIDs.insert(attemptID)
+            if inFlightAttempts[attemptID] != nil {
+                orphanedAttemptIDs.insert(attemptID)
+            }
             attempt.cancel()
         case .completed:
             break
@@ -1458,6 +1492,7 @@ actor DictationController {
         }
         if currentAttemptTask == attempt {
             currentAttemptTask = nil
+            currentAttemptID = nil
         }
         return outcome
     }
@@ -1480,10 +1515,13 @@ actor DictationController {
     }
 
     private func finishPreviewAcceptance() async {
-        guard let acceptance = previewAcceptanceTask else { return }
-        previewAcceptanceID = nil
-        previewAcceptanceTask = nil
-        await acceptance.value
+        while !previewAcceptanceTasks.isEmpty {
+            let acceptances = Array(previewAcceptanceTasks.values)
+            previewAcceptanceTasks = [:]
+            for acceptance in acceptances {
+                await acceptance.value
+            }
+        }
     }
 
     private func waitForRetryGap(_ delay: TimeInterval) async {

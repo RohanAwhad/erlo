@@ -351,8 +351,8 @@ final class RecordingHudController {
             if lastPreviewLineCount != lines.lines.count {
                 lastPreviewLineCount = lines.lines.count
                 applyPreviewLayout(lineCount: lines.lines.count)
-                positionPanel(previewLineCount: lines.lines.count)
             }
+            positionPanel(previewLineCount: lines.lines.count)
         } else {
             cachedPreviewLines = nil
             lastPreviewLineCount = nil
@@ -369,6 +369,8 @@ final class RecordingHudController {
 
     func hide() {
         waveform.levels = []
+        cachedPreviewLines = nil
+        lastPreviewLineCount = nil
         guard isPresented else { return }
         isPresented = false
         hidePanel(panel)

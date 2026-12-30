@@ -205,6 +205,11 @@ actor TranscriptionHistoryStore {
     private var cachedCondition: HistoryStoreCondition?
     private nonisolated let clearEpochMirror = OSAllocatedUnfairLock<UInt64>(initialState: 0)
     private var retiredIDs: Set<UUID> = []
+    private var livenessCheckHook: (@Sendable () -> Void)?
+
+    func setLivenessCheckHook(_ hook: (@Sendable () -> Void)?) {
+        livenessCheckHook = hook
+    }
     /// Entries produced by a final append/replace. A late preview write or removal
     /// may never overwrite, delete or duplicate one of these.
     private var finalizedEntryIDs: Set<UUID> = []
@@ -247,7 +252,7 @@ actor TranscriptionHistoryStore {
         text: String,
         recordedAt: Date,
         replacingDraftID: UUID?,
-        isSessionLive: (@Sendable () -> Bool)? = nil
+        sessionLiveness: HistorySessionLiveness? = nil
     ) -> Result<TranscriptionHistoryEntry, HistoryStoreFailure> {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         // Defensive only: the M2 seam offers only non-empty trimmed transcripts and a
@@ -262,10 +267,24 @@ actor TranscriptionHistoryStore {
             EchoLogger.log("history_append_rejected reason=non_finite_timestamp")
             return .failure(.writeFailed)
         }
-        guard isSessionLive?() ?? true else {
-            EchoLogger.log("history_save_suppressed reason=session_retired")
-            return .failure(.writeFailed)
+        if let sessionLiveness {
+            return sessionLiveness.withLock { isLive in
+                guard isLive else {
+                    EchoLogger.log("history_save_suppressed reason=session_retired")
+                    return .failure(.writeFailed)
+                }
+                livenessCheckHook?()
+                return appendLive(text: trimmed, recordedAt: recordedAt, replacingDraftID: replacingDraftID)
+            }
         }
+        return appendLive(text: trimmed, recordedAt: recordedAt, replacingDraftID: replacingDraftID)
+    }
+
+    private func appendLive(
+        text trimmed: String,
+        recordedAt: Date,
+        replacingDraftID: UUID?
+    ) -> Result<TranscriptionHistoryEntry, HistoryStoreFailure> {
         let current = loadForMutation()
         guard current.condition == .readable else { return .failure(.unreadableExistingFile) }
         var updated = current.entries

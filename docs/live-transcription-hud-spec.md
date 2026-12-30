@@ -215,7 +215,7 @@ geometry 430×140, frame clamp and bottom placement; provider selection/config/a
 `.m4a` format/quality (16 kHz mono AAC high; the capture internals changed to `AVAudioEngine` per the revision ledger);
 minimum hold 0.15 s and combo cancellation; hotkey timing; 50 ms meter sampling; output-insertion order (history save
 attempt before insertion, insertion still attempted if the save fails); clipboard-free audit; History v1 document,
-cap, FIFO order, unreadable protection, Clear, per-tile Copy; existing test suite except the two explicit contract
+cap, FIFO order, unreadable protection, Clear, per-tile Copy; existing test suite except the allowed contract
 updates in §11.4.
 
 ## 5. Data model, I/O contracts, validation and state ownership
@@ -669,8 +669,8 @@ ECHO_TEST_ROOT="$PWD/logs/hai-build-loop/INT-023/tests-full" swift test
 ```
 
 A filtered command passes only with exit 0, a non-zero executed count and zero failures. An exit 0 with zero tests,
-a name typo or a skipped suite is not a pass. `swift test` must execute all baseline methods plus the 38 new methods
-(≥ 435 total) with zero failures/skips. Do not run live commands as part of these commands.
+a name typo or a skipped suite is not a pass. `swift test` must execute all baseline methods plus the 50 new methods
+(≥ 447 total) with zero failures/skips. Do not run live commands as part of these commands.
 
 ### 11.4 Existing tests: preservation and the allowed contract updates
 
@@ -687,7 +687,7 @@ assertions whose contract INT-023 explicitly changes:
 3. `EchoTests.MainPageIntegrationTests` asserts the HUD is not presented during `.transcribing` after a release. Update
    only that expectation to assert the HUD **stays presented** through `.transcribing` (R-007); every other assertion
    is unchanged. This third test update was approved by the build-loop reviewers
-   (`logs/hai-build-loop/INT-023/m1-review-r1.md`, `final-review-r1.md`) and by code-review R1.
+   (`logs/hai-build-loop/INT-023/m1-review-r1.md`, `final-review-r1.md`). Code-review R1 noted the test-integrity exception but did not authorise the wording; this ledger row records the self-amendment explicitly.
 
 All other existing tests (including `PasteboardInvariantTests`, `DictationFeedbackTests`, `DictationControllerBehaviorTests`,
 `MainPageIntegrationTests`, `WindowLifecycleTests`, `MainPageStateTests`) must pass unchanged. If one fails because of
@@ -731,8 +731,8 @@ All commands run from the worktree root. Every gate is objective; G6 is the only
 **G1 — Build.** `swift build` exits 0; `git diff --check` exits 0.
 
 **G2 — Full offline suite.** `ECHO_TEST_ROOT="$PWD/logs/hai-build-loop/INT-023/tests-full" swift test` exits 0 with
-zero failures and zero skipped tests. `swift test list`/the run includes all baseline methods and at least the 38
-§11.2 methods (`>= 435` executed total), including all four `LiveTranscription*` suites. No test performs a network,
+zero failures and zero skipped tests. `swift test list`/the run includes all baseline methods and at least the 50
+§11.2 methods (`>= 447` executed total), including all four `LiveTranscription*` suites. No test performs a network,
 microphone, provider, TCC, clipboard or window-presentation operation.
 
 **G3 — New deterministic suites.** Each of the four `--filter 'EchoTests.LiveTranscription…Tests'` commands in
@@ -744,7 +744,7 @@ use injected tick/jitter/sleep/timeout/store seams and pass with no live gate.
 tests). Diff contains no 30-second/rolling-window/overlap/reconciler implementation and no new provider/endpoint/
 permission (asserted by T-037, which also audits for a second transcribe seam); the one transcribe seam is reused;
 snapshots are whole-buffer; new logs contain no transcript/preview text; only the six existing HUD identifiers plus
-`recording-transcript-preview` exist; existing tests pass except the two allowed §11.4 expectation updates, which
+`recording-transcript-preview` exist; existing tests pass except the allowed §11.4 expectation updates, which
 are additive and preserve every original assertion.
 
 **G5 — Docs.** `README.md` describes the live transcript preview and final retry/HUD behavior for users;
@@ -767,3 +767,4 @@ release/install/commit/push action unless separately authorised.
 | draft 1 | Initial writer draft from `.hai/state.yaml` INT-023, DEC-080…DEC-085, INS-010 and ASM-015…ASM-017; baseline code inspection at `94694ac`; no independent review yet. |
 | draft 2 | Independent review r1 returned FAIL with exactly two SPEC_BLOCKERs. SR1-01: added T-037 (whole-file/no 30 s window/no reconciler/no second transcribe seam; R-004) to §11.2 and cited it in G3/G4; counts now 38 new methods, ≥435 total, T-001…T-038. SR1-02: added a transient store clear epoch captured at recording start, passed on every preview upsert (`.retired` on mismatch) across §5.3/§5.4/§7/SD-009/F-012/UC-017, and T-038 for Clear before the first preview and during the first upsert. Deferred WARN/NIT findings were not changed. |
 | R1 | Code-review R1 fixes. Final history replace is gated by a store-checked session-liveness token revoked synchronously by `shutdown()`; cancel/shutdown await an in-flight first-preview upsert's compensation before publishing; timed-out or cancelled attempts have their consumer task cancelled; shutdown awaits in-flight/cancelled consumer audio cleanup; `AVAudioEngineConfigurationChange` rebuilds the converter and restarts the tap; failed draft removal no longer emits `.removed`; `HistoryProjection.upsert` keeps id/recordedAt; HUD preview wrapping is cached. Records the approved capture-pipeline boundary change (`AVAudioRecorder` → `AVAudioEngine` + PCM + AAC encode), the accepted route-change handling, and the third authorized existing-test update. |
+| R2 | Code-review R2 fixes. The liveness lock is held across the store's check → mutate → write (`HistorySessionLiveness.withLock`); cancelling a gate registers and cancels its attempt synchronously so shutdown cannot miss it; AudioRecorder start/stop and the queued configuration-change restart share one lifecycle lock; preview acceptances are tracked in a set and drained on cancel/shutdown; HUD preview repositioning runs on every render and the cache clears on hide. Corrects the R1 ledger/§11.4 attribution (the third test update was approved by the build-loop reviewers; R1 only noted it) and refreshes counts to 50 new / 447 total. |

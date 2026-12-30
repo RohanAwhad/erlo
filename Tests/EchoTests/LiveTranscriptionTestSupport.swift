@@ -430,7 +430,7 @@ final class LiveHarness: @unchecked Sendable {
                     text: text,
                     recordedAt: date,
                     replacingDraftID: draftID,
-                    isSessionLive: { liveness.isLive }
+                    sessionLiveness: liveness
                 )
             },
             retryJitter: { [self] in locked { _retryFraction } },
