@@ -11,6 +11,7 @@
 > with the exact commands, credential rules and permission walkthrough.
 
 Repository: <https://github.com/RohanAwhad/erlo>.
+Website: <https://rohanawhad.github.io/erlo/>.
 
 Minimal macOS hold-to-talk transcription tool in Swift:
 
