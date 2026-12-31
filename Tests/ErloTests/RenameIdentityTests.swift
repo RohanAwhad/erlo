@@ -50,6 +50,10 @@ final class RenameIdentityTests: OfflineTestCase {
         XCTAssertTrue(install.contains("launchctl load -w \"$LAUNCH_AGENT_PLIST\""))
         XCTAssertFalse(install.contains("launchctl load \"$LAUNCH_AGENT_PLIST\""))
         XCTAssertTrue(install.contains("launchctl unload -w \"$LAUNCH_AGENT_PLIST\""))
+        // The disabled-services query status is captured before parsing so a failed
+        // launchctl query is an honest abort, not an implicit enabled/true flip.
+        XCTAssertTrue(install.contains("if ! disabled_output=\"$(launchctl print-disabled \"gui/$(id -u)\" 2>/dev/null)\"; then"))
+        XCTAssertFalse(install.contains("override=\"$(launchctl print-disabled"))
         XCTAssertTrue(install.contains("<key>CFBundleIdentifier</key>\n  <string>${APP_BUNDLE_ID}</string>"))
         XCTAssertTrue(install.contains("<key>CFBundleDisplayName</key>\n  <string>${APP_NAME}</string>"))
         XCTAssertTrue(install.contains("<key>CFBundleExecutable</key>\n  <string>${APP_EXECUTABLE_NAME}</string>"))

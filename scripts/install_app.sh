@@ -115,11 +115,19 @@ agent_is_disabled() {
   local plist="$1"
   local disabled="false"
   local override=""
+  local disabled_output=""
   if /usr/bin/plutil -extract Disabled raw -o - "$plist" >/dev/null 2>&1; then
     disabled="$(plist_value "$plist" Disabled)" || return 2
   fi
-  override="$(launchctl print-disabled "gui/$(id -u)" 2>/dev/null \
-    | awk -v label="\"$LEGACY_AGENT_LABEL\"" '$1 == label && $2 == "=>" { print $3 }' || true)"
+  # Capture launchctl's own exit status before parsing; an unreadable query is
+  # an honest failure, never an implicit "enabled" that later flips the state.
+  if ! disabled_output="$(launchctl print-disabled "gui/$(id -u)" 2>/dev/null)"; then
+    return 2
+  fi
+  if ! override="$(printf '%s\n' "$disabled_output" \
+    | awk -v label="\"$LEGACY_AGENT_LABEL\"" '$1 == label && $2 == "=>" { print $3 }')"; then
+    return 2
+  fi
   if [ "$override" = "true" ]; then
     disabled="true"
   fi
