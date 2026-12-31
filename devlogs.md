@@ -646,3 +646,9 @@ Remaining: verify the keyboard-trigger flow on device; observed-refresh the HAI 
 - Bumped live version metadata to 0.8.0/build 11 across the installer, packager defaults, setup examples, README note and identity test expectations. All v0.7.0 behavior is unchanged.
 - Validation: swift build passed; full offline swift test 491/491, 0 failures, 0 skipped. DMG verification passed; mounted app reports version 0.8.0/build 11, com.echo.app, executable Erlo, AppIcon.icns present and strict signature valid (team X4S29CEYYG).
 - Packaged `dist/Erlo-0.8.0.dmg`, 3,343,642 bytes, SHA-256 `fd81ab6be29aaf20885c8be1276481de6fd7650b1d0736008790800e5f7cd9dd`. Evidence: `/Users/rawhad/1_Projects/personal_projects/superwhisper/logs/release-v0.8.0.wdPWZZ/`.
+
+### Phase: v0.8.0 publication and post-upload verification
+
+- Published [v0.8.0](https://github.com/RohanAwhad/erlo/releases/tag/v0.8.0) as stable **Latest**, not draft/prerelease, at 2026-12-31T06:55:29Z. GitHub release id 505019281.
+- Annotated tag `v0.8.0` peels to release commit `68e4bb1e325a0bd163c0384789825f7b35d9e1a4`. Exactly one asset: `Erlo-0.8.0.dmg`, 3,343,642 bytes, SHA-256 `fd81ab6be29aaf20885c8be1276481de6fd7650b1d0736008790800e5f7cd9dd`. REST digest and fresh download match; downloaded bytes are identical to the local DMG.
+- Evidence: `/Users/rawhad/1_Projects/personal_projects/superwhisper/logs/release-v0.8.0.wdPWZZ/`. No older release was edited.
