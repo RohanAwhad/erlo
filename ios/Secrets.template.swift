@@ -1,6 +1,6 @@
-// Copy to Echo/Secrets.swift (gitignored) — or just run
+// Copy to Erlo/Secrets.swift (gitignored) — or just run
 // ios/scripts/make_secrets.sh, which fills it in from $OPENAI_API_KEY or the
-// macOS Echo config. Lives outside Echo/ so XcodeGen does not compile it
+// macOS Erlo config. Lives outside Erlo/ so XcodeGen does not compile it
 // alongside the generated file and collide on the `Secrets` symbol.
 //
 // Baked in at build time rather than configured at runtime: the app and the

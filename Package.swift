@@ -4,24 +4,24 @@
 import PackageDescription
 
 let package = Package(
-    name: "Echo",
+    name: "Erlo",
     platforms: [
         .macOS(.v13),
     ],
     products: [
-        .executable(name: "Echo", targets: ["Echo"]),
+        .executable(name: "Erlo", targets: ["Erlo"]),
     ],
     targets: [
         // Targets are the basic building blocks of a package, defining a module or a test suite.
         // Targets can depend on other targets in this package and products from dependencies.
         .executableTarget(
-            name: "Echo",
-            path: "Sources/superwhisper"
+            name: "Erlo",
+            path: "Sources/erlo"
         ),
         .testTarget(
-            name: "EchoTests",
-            dependencies: ["Echo"],
-            path: "Tests/EchoTests",
+            name: "ErloTests",
+            dependencies: ["Erlo"],
+            path: "Tests/ErloTests",
             resources: [.process("Fixtures")]
         ),
     ]

@@ -1,8 +1,8 @@
-# Install or update Echo (macOS)
+# Install or update Erlo (macOS)
 
-Echo is a hold-to-talk dictation app: hold **right Option**, speak, release, and the
+Erlo is a hold-to-talk dictation app: hold **right Option**, speak, release, and the
 transcript is inserted at the cursor. This page is an **agent runbook** — hand it to
-Claude Code / Codex / any agentic harness on the Mac that should run Echo. Humans can
+Claude Code / Codex / any agentic harness on the Mac that should run Erlo. Humans can
 follow the same commands.
 
 Requirements: macOS 13+ on Apple Silicon (`uname -m` = `arm64`). The DMG contains
@@ -18,7 +18,7 @@ an Apple Development-signed app; the app is **not notarized**.
 uname -m                                   # must be arm64
 sw_vers -productVersion                    # must be >= 13
 command -v gh && gh auth status            # gh installed and logged in
-gh api repos/RohanAwhad/superwhisper-clone >/dev/null   # collaborator access
+gh api repos/RohanAwhad/erlo >/dev/null   # collaborator access
 ```
 
 - `gh` missing → ask before `brew install gh`.
@@ -32,7 +32,7 @@ gh api repos/RohanAwhad/superwhisper-clone >/dev/null   # collaborator access
   `gh` uses the latest **stable** release.
 - Prereleases must be named explicitly — `gh release download <tag>` — because `gh`
   treats a prerelease as *not* latest. Example: `v0.4.0.rc.2`.
-- `gh release list --repo RohanAwhad/superwhisper-clone` shows which tags exist
+- `gh release list --repo RohanAwhad/erlo` shows which tags exist
   (prereleases are marked `Pre-release`).
 
 ### 3. Download the DMG
@@ -41,42 +41,79 @@ Check for the exact expected file first; do not reuse a stale DMG from an older
 version.
 
 ```bash
-ls ~/Downloads/Echo-*.dmg
-gh release download <tag> --repo RohanAwhad/superwhisper-clone \
-  --pattern 'Echo-*.dmg' --dir ~/Downloads --clobber
+ls ~/Downloads/Erlo-*.dmg
+gh release download <tag> --repo RohanAwhad/erlo \
+  --pattern 'Erlo-*.dmg' --dir ~/Downloads --clobber
 ```
 
-The asset is named `Echo-<version>.dmg`.
+The asset is named `Erlo-<version>.dmg`.
 
-### 4. Install
+### 4. Install or upgrade safely
 
-Quit Echo first if it's running, then install:
+Quit Erlo first if it is running.
+
+If this is an upgrade from the previous name, do these steps **in this order** so the old app, its login agent and its data
+remain restorable. The installer script performs this order automatically; this is the manual `/Applications`
+runbook.
+
+<!-- legacy-identifiers:start -->
+1. **Back up a verified previous-name login agent before moving anything.** Also quit any running Echo instance. The canonical agent is
+   `~/Library/LaunchAgents/com.echo.app.plist` (label `com.echo.app`, `ProgramArguments` exactly
+   `["/usr/bin/open", "<absolute path>"]`, `RunAtLoad` true, `KeepAlive` false, optional Boolean `Disabled`).
+   It is an Echo agent only when its target is a verified app with `CFBundleIdentifier com.echo.app`,
+   `CFBundleExecutable Echo` and an existing executable. For that verified agent, unload the old job and
+   byte-copy the original plist to `~/Library/Application Support/Erlo/Legacy/com.echo.app.plist.<timestamp>`.
+   Never delete or overwrite a foreign/unrecognized plist.
+2. **Move a verified `/Applications/Echo.app` aside** to `/Applications/Echo.app.legacy-<timestamp>` (only after
+   the agent backup). Move it only when it verifies as `CFBundleIdentifier com.echo.app`,
+   `CFBundleExecutable Echo` with a present executable; otherwise leave it and warn. Never delete it.
+3. **Install `/Applications/Erlo.app`** from the DMG as below, keeping the same bundle id and signing identity.
+4. **After installing, write the same-path/same-label agent targeting `/Applications/Erlo.app`** when step 1
+   found a previous-name agent. Load it only when that old agent was enabled; a disabled old agent stays
+   disabled. When no previous-name agent existed, write/load a fresh Erlo agent only with
+   `--launch-at-login` and only when the canonical path does not hold an unrecognized foreign file. A verified
+   current-name Erlo agent may be reused; never overwrite an unbacked-up verified legacy plist or a foreign one.
+<!-- legacy-identifiers:end -->
+
+The manual DMG install:
 
 ```bash
-osascript -e 'quit app "Echo"' 2>/dev/null   # approve the automation prompt if shown
-DMG="$HOME/Downloads/Echo-<version>.dmg"
+osascript -e 'quit app "Erlo"' 2>/dev/null   # approve the automation prompt if shown
+DMG="$HOME/Downloads/Erlo-<version>.dmg"
 MP="$(hdiutil attach "$DMG" -nobrowse | tail -1 | awk -F'\t' '{print $NF}')"
-codesign --verify --deep --strict "$MP/Echo.app"     # must pass
-rm -rf /Applications/Echo.app                        # existing install only
-cp -R "$MP/Echo.app" /Applications/
+codesign --verify --deep --strict "$MP/Erlo.app"     # must pass
+# Existing non-legacy Erlo.app only: move the old copy aside rather than deleting it.
+[ -d /Applications/Erlo.app ] && mv /Applications/Erlo.app "/Applications/Erlo.app.old-$(date +%Y%m%d-%H%M%S)"
+cp -R "$MP/Erlo.app" /Applications/
 hdiutil detach "$MP" -quiet
 ```
 
-- Confirm the resolved path is exactly `/Applications/Echo.app` before any `rm -rf`.
-- Keep the same bundle id + signing identity (`com.echo.app`, team `X4S29CEYYG`).
-  Existing Microphone/Accessibility/Input Monitoring grants normally survive, but
-  verify them after updating; never reset TCC automatically.
-- `/Applications` not writable → **ask before using sudo**, then run the same steps
-  with `sudo`.
-- If the user installed from source before, the bundle may be at
-  `~/Applications/Echo.app` instead; update that copy the same way.
+- Confirm the resolved target is exactly `/Applications/Erlo.app` before any move or replacement.
+- Keep the same bundle id and signing identity (team `X4S29CEYYG`). The retained bundle id plus the same
+  certificate is what carries existing Microphone/Accessibility/PostEvent/Input Monitoring grants across the
+  rename: do not reset TCC; verify the grants after updating.
+<!-- legacy-identifiers:start -->
+  The retained bundle id is `com.echo.app` (documented legacy identifier, not current product naming).
+<!-- legacy-identifiers:end -->
+- `/Applications` not writable → **ask before using sudo**, then run the same steps with `sudo`.
+- If the user installed from source before, the bundle may be at `~/Applications/Erlo.app` instead; update that
+  copy the same way (the installer backs up a verified previous-name app bundle).
+
+<!-- legacy-identifiers:start -->
+### 4.1 Rollback after trying Erlo
+
+Quit Erlo, restore the backed-up `Echo.app` (or reinstall the old release) to `/Applications/Echo.app`, restore
+the login-agent backup from `~/Library/Application Support/Erlo/Legacy/com.echo.app.plist.<timestamp>` if needed,
+and launch Echo. Old config, History, receipt and diagnostic log remain at the legacy paths. Changes made only in
+Erlo after migration are not copied back.
+<!-- legacy-identifiers:end -->
 
 ### 5. Clear the Gatekeeper quarantine
 
 The app is signed but not notarized, so clear the flag once:
 
 ```bash
-xattr -dr com.apple.quarantine /Applications/Echo.app
+xattr -dr com.apple.quarantine /Applications/Erlo.app
 ```
 
 If macOS still blocks launch: **System Settings ▸ Privacy & Security ▸ Open Anyway**,
@@ -86,7 +123,7 @@ then relaunch.
 
 Ask the user which provider they want: **OpenAI** (API key) or **Gemini (Vertex)** (ADC).
 
-First check whether first-launch seeding will work — Echo seeds a config from shell
+First check whether first-launch seeding will work — Erlo seeds a config from shell
 profiles when `config.json` is absent. If these are already exported, you can skip
 writing the config:
 
@@ -97,7 +134,7 @@ grep -lE '^(export )?(OPENAI_API_KEY|GOOGLE_CLOUD_PROJECT|GCLOUD_PROJECT|CLOUDSD
   ~/.zshenv ~/.zprofile ~/.zshrc 2>/dev/null
 ```
 
-Config path: `~/Library/Application Support/Echo/config.json` (mode `600`, holds the
+Config path: `~/Library/Application Support/Erlo/config.json` (mode `600`, holds the
 API key). **Merge into an existing file — never clobber it.**
 Valid keys: `transcription_provider`, `openai_api_key`, `openai_transcription_model`,
 `openai_transcription_endpoint`, `gemini_project`, `gemini_location`, `gemini_model`,
@@ -142,7 +179,7 @@ keys above are exactly what the UI saves.
 ### 7. Launch
 
 ```bash
-open /Applications/Echo.app
+open /Applications/Erlo.app
 ```
 
 The setup page opens. It shows a **"N steps left"** banner and cards for **AI engine**,
@@ -157,23 +194,23 @@ macOS prompt or Settings pane; Input Monitoring requests access but does not ope
 Settings itself. Ask the user **once**, in a single message covering all three,
 then wait for one confirmation — do not ask row by row.
 
-> Please click **Grant** on each of these three rows on the Echo setup page:
+> Please click **Grant** on each of these three rows on the Erlo setup page:
 >
 > 1. **Microphone** — **Grant** → **Allow** in the macOS prompt.
-> 2. **Accessibility** — **Grant** → enable **Echo** under Accessibility → return to
->    Echo. This also covers PostEvent cursor insertion; without it, the transcript is
+> 2. **Accessibility** — **Grant** → enable **Erlo** under Accessibility → return to
+>    Erlo. This also covers PostEvent cursor insertion; without it, the transcript is
 >    saved to the History tab instead of being inserted.
 > 3. **Input Monitoring** — **Grant** → follow **Open System Settings** if macOS
 >    offers it, or open **Privacy & Security → Input Monitoring** yourself and enable
->    **Echo**. Required for complete setup. If Echo is absent, use **+** to add the
+>    **Erlo**. Required for complete setup. If Erlo is absent, use **+** to add the
 >    installed app.
 >
 > Tell me when all three rows show **Granted**.
 
 The agent can't click these itself; only the user can. Once they confirm all three
 rows read **Granted**, move on to verification. The rows refresh when the user returns
-to Echo. A stale Input Monitoring grant may need off/on or remove/re-add of the
-installed app; quit and reopen Echo if the row still shows **Needs action**.
+to Erlo. A stale Input Monitoring grant may need off/on or remove/re-add of the
+installed app; quit and reopen Erlo if the row still shows **Needs action**.
 
 Do not click **Run Diagnostics** / **Run Output Test** for the user; those can use the
 microphone or insert a test token and are for them to trigger explicitly.
@@ -182,7 +219,7 @@ microphone or insert a test token and are for them to trigger explicitly.
 
 Print the short getting-started steps for the user:
 
-> **Using Echo**
+> **Using Erlo**
 >
 > 1. Put the cursor where the text should go.
 > 2. Hold the **right Option** key and speak.
@@ -197,18 +234,18 @@ That dictation is the verification. Collect the evidence:
 
 - Version:
   ```bash
-  plutil -extract CFBundleShortVersionString raw /Applications/Echo.app/Contents/Info.plist
+  plutil -extract CFBundleShortVersionString raw /Applications/Erlo.app/Contents/Info.plist
   ```
 - Provider: check `transcription_provider` in the config (or the setup page).
 - Log:
   ```bash
-  tail -20 ~/logs/echo_diagnostics.log
+  tail -20 ~/logs/erlo_diagnostics.log
   ```
   - Success: `text_output ... method=inserted`.
   - `method=insertion_unavailable:post_event_access_missing` → Accessibility/PostEvent
     isn't live yet: the transcript was saved to the History tab instead of typed.
     Re-check System Settings ▸ Accessibility and try the dictation once more.
-- **Start at login**: once setup is complete, Echo defaults to **Start Echo at login**
+- **Start at login**: once setup is complete, Erlo defaults to **Start Erlo at login**
   on (when no preference was saved). Tell the user; they can turn it off with the
   switch on the setup page.
 
@@ -220,7 +257,7 @@ Reply with:
 - Configured provider (OpenAI / Gemini) — never the key itself.
 - Permission state (Microphone / Accessibility / Input Monitoring) and whether the
   setup banner still shows steps left.
-- The `~/logs/echo_diagnostics.log` evidence line from the test dictation.
+- The `~/logs/erlo_diagnostics.log` evidence line from the test dictation.
 - Any deviation, e.g. Not connected on Test, insertion unavailable (transcript saved
   to History instead), setup incomplete.
 
@@ -230,15 +267,15 @@ Reply with:
 
 - Never `sudo` without explicit user approval.
 - Never print, log, or paste an API key; write it straight into the config.
-- Never overwrite a non-Echo filesystem path; resolve paths before deleting.
+- Never overwrite a non-Erlo filesystem path; resolve paths before deleting.
 - Don't reset TCC permissions unless asked (see [UNINSTALL.md](UNINSTALL.md)).
-- Don't touch `~/Library/Application Support/Echo/config.json` before the user picks a
+- Don't touch `~/Library/Application Support/Erlo/config.json` before the user picks a
   provider.
 - If any step fails, stop and report the exact command + error — don't guess.
 
 ## Troubleshooting
 
-- Permission pane doesn't list Echo → relaunch the app, click **Grant** again.
+- Permission pane doesn't list Erlo → relaunch the app, click **Grant** again.
 - Hotkey dead / slow release → check **Input Monitoring** and relaunch; see
   [docs/troubleshooting-permissions.md](docs/troubleshooting-permissions.md).
 - Setup page says **Needs action** or "N steps left" → the row's guidance says exactly

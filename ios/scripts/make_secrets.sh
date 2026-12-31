@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Generates ios/Echo/Secrets.swift (gitignored) so the OpenAI key is compiled in
+# Generates ios/Erlo/Secrets.swift (gitignored) so the OpenAI key is compiled in
 # rather than configured at runtime. Never prints the key.
 #
-# Source order: $OPENAI_API_KEY, then the macOS Echo config.
+# Source order: $OPENAI_API_KEY, then the macOS Erlo config.
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-out="$here/../Echo/Secrets.swift"
-config="$HOME/Library/Application Support/Echo/config.json"
+out="$here/../Erlo/Secrets.swift"
+config="$HOME/Library/Application Support/Erlo/config.json"
 
 key="${OPENAI_API_KEY:-}"
 if [ -z "$key" ] && [ -f "$config" ]; then

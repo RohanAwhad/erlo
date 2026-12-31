@@ -1,7 +1,14 @@
-# macOS Permission Troubleshooting (Echo)
+# macOS Permission Troubleshooting (Erlo)
 
-Echo depends on four separate TCC permissions. They are granted independently,
+Erlo depends on four separate TCC permissions. They are granted independently,
 they fail independently, and **re-signing the app bundle invalidates them**.
+
+<!-- legacy-identifiers:start -->
+Upgrading from Echo keeps existing grants when the retained bundle id `com.echo.app` and the same signing
+identity are kept: Erlo.app replaces the old app in place without resetting TCC. Do not run `tccutil reset` to
+make an upgrade work. Installation/migration is documented in [INSTALL.md](../INSTALL.md) and
+[SETUP.md](SETUP.md#52-upgrade-from-echo-migration-login-agent-and-rollback).
+<!-- legacy-identifiers:end -->
 
 ## The four permissions
 
@@ -32,7 +39,7 @@ and a dictation ends with:
 Status: saved to history — grant Accessibility/PostEvent access to insert at the cursor
 ```
 
-The transcript is kept in Echo's **History** tab; only cursor insertion is blocked.
+The transcript is kept in Erlo's **History** tab; only cursor insertion is blocked.
 No clipboard fallback is involved.
 
 Cause: `AXIsProcessTrusted()` turns true as soon as *any* Accessibility record
@@ -42,29 +49,29 @@ PostEvent record is orphaned, and because TCC treats it as *denied* rather than
 *not determined*, `CGRequestPostEventAccess()` silently does nothing instead of
 re-prompting.
 
-Toggling Echo off and on in the Accessibility pane does **not** fix this.
+Toggling Erlo off and on in the Accessibility pane does **not** fix this.
 
 ## Symptom: Input Monitoring stays on Needs action
 
-Echo never opens System Settings by itself for Input Monitoring. The row states the
+Erlo never opens System Settings by itself for Input Monitoring. The row states the
 remaining action for the observed state:
 
 - **No decision yet (`unknown`)**: click **Grant** so macOS can ask for access. A
-  never-asked Echo gets the **Keystroke Receiving** prompt — choose
+  never-asked Erlo gets the **Keystroke Receiving** prompt — choose
   **Open System Settings** on that prompt. Then open
-  **System Settings → Privacy & Security → Input Monitoring** and turn **Echo** on
-  if it is listed. If Echo is not listed, click **+** and choose Echo from the
+  **System Settings → Privacy & Security → Input Monitoring** and turn **Erlo** on
+  if it is listed. If Erlo is not listed, click **+** and choose Erlo from the
   Applications folder.
-- **Listed with the switch off (`denied`)**: turn **Echo** on in
+- **Listed with the switch off (`denied`)**: turn **Erlo** on in
   **System Settings → Privacy & Security → Input Monitoring**. If that does not take
-  effect, toggle Echo off and on, or remove Echo with **−** and re-add
-  `~/Applications/Echo.app` with **+**.
-- **Row still reads Needs action after a grant**: quit and reopen Echo. Some
+  effect, toggle Erlo off and on, or remove Erlo with **−** and re-add
+  `~/Applications/Erlo.app` with **+**.
+- **Row still reads Needs action after a grant**: quit and reopen Erlo. Some
   permission reads are cached per process, so the app can lag the OS after a grant.
 
 Automatic listing at launch is deferred: launch, activation and **Refresh Status**
 only re-read the state, so no prompt or pane appears until you press **Grant** or add
-Echo in the pane yourself.
+Erlo in the pane yourself.
 
 ## Recovery
 
@@ -72,23 +79,25 @@ Run these in order. Step 4 is the one that is easy to miss.
 
 **1. Clear the orphaned records** (does not touch Microphone):
 
+<!-- legacy-identifiers:start -->
 ```bash
 tccutil reset Accessibility com.echo.app
 tccutil reset PostEvent     com.echo.app
 tccutil reset ListenEvent   com.echo.app
 ```
+<!-- legacy-identifiers:end -->
 
-**2. Quit and relaunch Echo.**
+**2. Quit and relaunch Erlo.**
 
 **3. Use the in-app Grant buttons and approve the prompts.** In System Settings,
-enable **Echo** under **Accessibility**. For Input Monitoring, click **Grant**
+enable **Erlo** under **Accessibility**. For Input Monitoring, click **Grant**
 first so macOS can ask for access, then follow the row's remaining action: turn
-**Echo** on in **System Settings → Privacy & Security → Input Monitoring**, or click
-**+** and choose Echo from the Applications folder when it is not listed. If a
-stale Echo entry is listed, remove it with **−** and re-add
-`~/Applications/Echo.app` with **+**.
+**Erlo** on in **System Settings → Privacy & Security → Input Monitoring**, or click
+**+** and choose Erlo from the Applications folder when it is not listed. If a
+stale Erlo entry is listed, remove it with **−** and re-add
+`~/Applications/Erlo.app` with **+**.
 
-**4. Quit and relaunch Echo again.** `CGPreflight*Access()` results are cached
+**4. Quit and relaunch Erlo again.** `CGPreflight*Access()` results are cached
 per process at launch, so without this relaunch `post-event access` stays
 `false` regardless of what was granted.
 
@@ -106,7 +115,7 @@ INFO listen-event access=true
 falls back to ad-hoc only if there is none:
 
 ```bash
-# auto-detected; override with ECHO_SIGNING_IDENTITY
+# auto-detected; override with ERLO_SIGNING_IDENTITY
 security find-identity -v -p codesigning
 ```
 
@@ -118,16 +127,19 @@ This matters because of how macOS identifies an app for TCC:
 | Certificate | bundle ID + certificate | ✅ stable |
 
 With an ad-hoc signature, any rebuild that changes the binary orphans every
-grant. With a certificate the designated requirement becomes
-`identifier "com.echo.app" and certificate leaf[subject.CN] = ...`, so the
-Microphone / Accessibility / PostEvent / Input Monitoring grants persist across
-rebuilds.
+grant. With a certificate the designated requirement becomes the retained bundle
+id plus the certificate leaf, so the Microphone / Accessibility / PostEvent / Input
+Monitoring grants persist across rebuilds.
+
+<!-- legacy-identifiers:start -->
+`identifier "com.echo.app" and certificate leaf[subject.CN] = ...`
+<!-- legacy-identifiers:end -->
 
 Check which mode is in use:
 
 ```bash
-codesign -dv ~/Applications/Echo.app 2>&1 | grep -E "Signature|TeamIdentifier"
-codesign -dr - ~/Applications/Echo.app 2>&1 | tail -1
+codesign -dv ~/Applications/Erlo.app 2>&1 | grep -E "Signature|TeamIdentifier"
+codesign -dr - ~/Applications/Erlo.app 2>&1 | tail -1
 ```
 
 An ad-hoc build reports `Signature=adhoc` and a designated requirement
@@ -157,17 +169,17 @@ Accessibility pane when that row is the one that is missing.
   says so in the status line. Accessibility (which covers PostEvent) is resolved
   first because PostEvent is required for typing at the cursor.
 - **Input Monitoring**: performs one ListenEvent access request — the
-  **Keystroke Receiving** prompt for a never-asked Echo — then re-reads the state
-  and states the exact remaining action: turn **Echo** on in
+  **Keystroke Receiving** prompt for a never-asked Erlo — then re-reads the state
+  and states the exact remaining action: turn **Erlo** on in
   **System Settings → Privacy & Security → Input Monitoring**, click **+** and
-  choose Echo from the Applications folder when it is not listed, toggle Echo off
-  and on or remove and re-add `~/Applications/Echo.app` when the row is stale, and
-  quit and reopen Echo when the grant is not visible yet.
+  choose Erlo from the Applications folder when it is not listed, toggle Erlo off
+  and on or remove and re-add `~/Applications/Erlo.app` when the row is stale, and
+  quit and reopen Erlo when the grant is not visible yet.
 
-Echo re-checks permissions when you return to it, and **Refresh Status** re-reads
+Erlo re-checks permissions when you return to it, and **Refresh Status** re-reads
 them on demand, so a fresh grant usually appears without a relaunch. Automatic
 listing at launch is deferred: only an explicit Grant request or the pane's **+**
-control adds Echo to the Input Monitoring list.
+control adds Erlo to the Input Monitoring list.
 
 This copy-first behavior exists because macOS gives no feedback when a request is
 ignored for a stale record — no prompt, no error. A prompt-only implementation would

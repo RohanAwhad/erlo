@@ -1,11 +1,11 @@
-# Uninstall Echo (macOS)
+# Uninstall Erlo (macOS)
 
-Removes the Echo app, its login item, permissions, saved API key and diagnostics log.
+Removes the Erlo app, its login item, permissions, saved API key and diagnostics log.
 This page is an **agent runbook** — hand it to Claude Code / Codex / any agentic
-harness on the Mac that should remove Echo.
+harness on the Mac that should remove Erlo.
 
-Echo can be installed in two places: `/Applications/Echo.app` (DMG install, normal for
-friends) or `~/Applications/Echo.app` (built from source with `scripts/install_app.sh`).
+Erlo can be installed in two places: `/Applications/Erlo.app` (DMG install, normal for
+friends) or `~/Applications/Erlo.app` (built from source with `scripts/install_app.sh`).
 It may be in both — handle whichever exists.
 
 ---
@@ -16,31 +16,32 @@ It may be in both — handle whichever exists.
 
 Ask which of these to remove (default: app + login item + permissions; ask about data):
 
-- The app bundle (`/Applications/Echo.app` and/or `~/Applications/Echo.app`).
-- Login item (Echo may start at login by default).
+- The app bundle (`/Applications/Erlo.app` and/or `~/Applications/Erlo.app`).
+- Login item (Erlo may start at login by default).
 - Permission grants (Microphone / Accessibility / Input Monitoring / PostEvent).
-- Config `~/Library/Application Support/Echo/` — **contains the OpenAI API key**.
-- Diagnostics log `~/logs/echo_diagnostics.log`.
+- Config `~/Library/Application Support/Erlo/` — **contains the OpenAI API key**.
+- Diagnostics log `~/logs/erlo_diagnostics.log`.
 - Downloaded DMG(s) in `~/Downloads`.
 
 Do not delete anything until the user confirms.
 
-### 2. Quit Echo
+### 2. Quit Erlo
 
 ```bash
-osascript -e 'quit app "Echo"'   # approve the automation prompt if macOS shows one
+osascript -e 'quit app "Erlo"'   # approve the automation prompt if macOS shows one
 sleep 2
-pgrep -x Echo && pkill -TERM -x Echo
-pgrep -x Echo   # must print nothing before deleting the bundle
+pgrep -x Erlo && pkill -TERM -x Erlo
+pgrep -x Erlo   # must print nothing before deleting the bundle
 ```
 
 ### 3. Remove the login item
 
-Echo registers through `SMAppService.mainApp` (and, only if the legacy
+Erlo registers through `SMAppService.mainApp` (and, only if the legacy
 `--launch-at-login` installer was used, a launch agent).
 
-- Open **System Settings ▸ General ▸ Login Items**, select **Echo**, click **−**.
+- Open **System Settings ▸ General ▸ Login Items**, select **Erlo**, click **−**.
   (Deleting the app usually removes it, but a stale entry can survive a reinstall.)
+<!-- legacy-identifiers:start -->
 - Legacy agent, only if it exists:
   ```bash
   PLIST="$HOME/Library/LaunchAgents/com.echo.app.plist"
@@ -49,29 +50,32 @@ Echo registers through `SMAppService.mainApp` (and, only if the legacy
   ```
 
 Verify: `launchctl print "gui/$(id -u)" 2>/dev/null | grep -i "com.echo.app"` should
-be empty, and Login Items should no longer list Echo.
+be empty, and Login Items should no longer list Erlo.
+<!-- legacy-identifiers:end -->
 
 ### 4. Reset permissions — **before deleting the app**
 
-`tccutil` resolves the bundle id, so run this while Echo is still installed. This is
+`tccutil` resolves the bundle id, so run this while Erlo is still installed. This is
 optional and irreversible for that app; ask first.
 
+<!-- legacy-identifiers:start -->
 ```bash
 tccutil reset Microphone com.echo.app
 tccutil reset Accessibility com.echo.app
 tccutil reset ListenEvent com.echo.app
 ```
+<!-- legacy-identifiers:end -->
 
 PostEvent (cursor insertion) has no separate System Settings pane; removing the app
-and its Accessibility grant covers it. If Echo still appears under any pane in
+and its Accessibility grant covers it. If Erlo still appears under any pane in
 **System Settings ▸ Privacy & Security**, remove it there manually.
 
 ### 5. Delete the app bundle(s)
 
-Resolve and print the exact path first; then remove only Echo bundles:
+Resolve and print the exact path first; then remove only Erlo bundles:
 
 ```bash
-for APP in /Applications/Echo.app "$HOME/Applications/Echo.app"; do
+for APP in /Applications/Erlo.app "$HOME/Applications/Erlo.app"; do
   [ -d "$APP" ] && echo "removing $APP" && rm -rf "$APP"
 done
 ```
@@ -81,39 +85,50 @@ done
 Also detach any leftover mounted volume and remove downloads:
 
 ```bash
-for V in /Volumes/Echo*; do [ -d "$V" ] && hdiutil detach "$V" -quiet; done
-rm -f "$HOME"/Downloads/Echo-*.dmg
+for V in /Volumes/Erlo*; do [ -d "$V" ] && hdiutil detach "$V" -quiet; done
+rm -f "$HOME"/Downloads/Erlo-*.dmg
 ```
 
 ### 6. Delete data (only if the user agreed)
 
 ```bash
-rm -rf "$HOME/Library/Application Support/Echo"    # config + API key
-rm -f  "$HOME/logs/echo_diagnostics.log"           # diagnostics log
+rm -rf "$HOME/Library/Application Support/Erlo"    # config + API key
+rm -f  "$HOME/logs/erlo_diagnostics.log"           # diagnostics log
 ```
 
+<!-- legacy-identifiers:start -->
 Optional leftovers: `~/Library/Saved Application State/com.echo.app.savedState`,
 `~/Library/Caches/com.echo.app`, `~/Library/Preferences/com.echo.app.plist`
-(remove if present; Echo itself doesn't rely on them).
+(remove if present; Erlo itself doesn't rely on them).
+<!-- legacy-identifiers:end -->
 
-If Echo was built from source with `scripts/install_app.sh`, the repo clone is the
+If Erlo was built from source with `scripts/install_app.sh`, the repo clone is the
 user's to keep — mention it, don't delete it.
 
 ### 7. Verify and report
 
+<!-- legacy-identifiers:start -->
 ```bash
-pgrep -x Echo                                  # empty
-ls /Applications/Echo.app "$HOME/Applications/Echo.app" 2>/dev/null   # no such file
+pgrep -x Erlo                                  # empty
+ls /Applications/Erlo.app "$HOME/Applications/Erlo.app" 2>/dev/null   # no such file
 ls ~/Library/LaunchAgents | grep -i echo       # empty
-ls "$HOME/Library/Application Support/Echo" 2>/dev/null || echo "config removed"
-tail ~/logs/echo_diagnostics.log 2>/dev/null || echo "log removed"
+ls "$HOME/Library/Application Support/Erlo" 2>/dev/null || echo "config removed"
+tail ~/logs/erlo_diagnostics.log 2>/dev/null || echo "log removed"
 ```
+<!-- legacy-identifiers:end -->
 
 Report:
 
 - What was removed (app path(s), login item, permissions, config, log, DMG).
 - What was kept and why (e.g. user asked to keep config).
 - Any leftovers: stale Login Items entry, Privacy & Security entries, mounted volume.
+
+<!-- legacy-identifiers:start -->
+If you upgraded from Echo, the old app may remain as a `.legacy-<timestamp>` backup beside the installed app, the
+original login-agent backup under `~/Library/Application Support/Erlo/Legacy/`, and the untouched legacy data
+at `~/Library/Application Support/Echo/` and `~/logs/echo_diagnostics.log`. Remove those only if the user asks;
+they are the rollback copy.
+<!-- legacy-identifiers:end -->
 
 ### Notes
 
