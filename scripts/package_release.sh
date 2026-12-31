@@ -8,8 +8,8 @@ set -euo pipefail
 #   xattr -dr com.apple.quarantine /Applications/Erlo.app
 # The release notes include this and the right-click fallback.
 #
-# Version comes from ERLO_VERSION (default: 0.6.0); the bundle build number
-# comes from ERLO_BUILD (default: 9) and must stay numeric.
+# Version comes from ERLO_VERSION (default: 0.7.0); the bundle build number
+# comes from ERLO_BUILD (default: 10) and must stay numeric.
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 APP_NAME="Erlo"
@@ -17,8 +17,8 @@ APP_NAME="Erlo"
 # Retained bundle identifier shared with earlier installs so macOS keeps TCC grants.
 APP_BUNDLE_ID="com.echo.app"
 # legacy-identifiers:end
-VERSION="${ERLO_VERSION:-0.6.0}"
-BUILD="${ERLO_BUILD:-9}"
+VERSION="${ERLO_VERSION:-0.7.0}"
+BUILD="${ERLO_BUILD:-10}"
 DIST_DIR="$ROOT_DIR/dist"
 APP_DIR="$DIST_DIR/${APP_NAME}.app"
 STAGING_DIR="$DIST_DIR/dmg-staging"

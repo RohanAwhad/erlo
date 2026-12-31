@@ -151,8 +151,8 @@ On first launch with no `config.json`, Erlo seeds one from your shell profiles
 Maintainers: to build the artifact locally:
 
 ```bash
-./scripts/package_release.sh                 # -> dist/Erlo-0.6.0.dmg (+ sha256)
-ERLO_VERSION=0.6.0 ERLO_BUILD=9 ./scripts/package_release.sh
+./scripts/package_release.sh                 # -> dist/Erlo-0.7.0.dmg (+ sha256)
+ERLO_VERSION=0.7.0 ERLO_BUILD=10 ./scripts/package_release.sh
 ```
 
 ---

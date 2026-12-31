@@ -28,8 +28,10 @@ Minimal macOS hold-to-talk transcription tool in Swift:
 - **Advanced diagnostics** exposes Refresh Status, Run Diagnostics, Run Output Test and Privacy Settings. Diagnostics write to `~/logs/erlo_diagnostics.log`; the explicit diagnostic/output tests can use the microphone or insert a test token.
 
 The main page, History and clipboard-free dictation shipped in `v0.5.0`.
-Release `v0.6.0` adds right-Option combo cancellation, the amber-ember recording
+Release `v0.6.0` added right-Option combo cancellation, the amber-ember recording
 HUD and clearer Input Monitoring registration/recovery guidance.
+Release `v0.7.0` renames the product to Erlo, adds the opt-in live transcription
+preview and HUD flow polish, and migrates an existing pre-rename install on first launch.
 
 <!-- legacy-identifiers:start -->
 ## Upgrading from Echo, migration and rollback
