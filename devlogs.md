@@ -630,3 +630,11 @@ Remaining: verify the keyboard-trigger flow on device; observed-refresh the HAI 
 - Validation: swift build passed; full offline swift test 489/489, 0 failures, 0 skipped. The first run after the README wording change had a transient MainPageRuntime test failure; rerunning the focused test and the full suite passed.
 - Packaged `dist/Erlo-0.7.0.dmg` (1,022,706 bytes) with SHA-256 `0422730f0a0951cbeb290bb813a9c17e41fc51cfdd4b1efd9c9c5527b6efae78`; hdiutil verify passed and read-only mount confirmed version 0.7.0/build 10, bundle id com.echo.app, executable Erlo, Apple Development team X4S29CEYYG, and valid strict signature.
 - Local evidence: `/Users/rawhad/1_Projects/personal_projects/superwhisper/logs/release-v0.7.0.y5JLgy/` (swift-test.log, package.log, artifact.sha256, dmg-verify.log, release-notes.md). Manual TCC/next-login/live-provider checks remain unrun.
+
+### Phase: v0.7.0 publication and post-upload verification
+
+- Published [v0.7.0](https://github.com/RohanAwhad/erlo/releases/tag/v0.7.0) as stable **Latest**, not draft/prerelease, at 2026-12-31T05:55:41Z. GitHub release id 504972330.
+- Annotated tag `v0.7.0` peels to release commit `53a7cb128a80635dc98ae1929d1973e36c7c7a43`; remote main is that commit. The tag was pushed before release creation and was not retargeted.
+- Exactly one asset: `Erlo-0.7.0.dmg`, 1,022,706 bytes, with REST digest and fresh download SHA-256 `0422730f0a0951cbeb290bb813a9c17e41fc51cfdd4b1efd9c9c5527b6efae78`; downloaded bytes match the local DMG byte-for-byte.
+- GitHub redirects the previous `RohanAwhad/superwhisper-clone` API path to `RohanAwhad/erlo`; local origin and all live docs use the new URL. No older release was edited.
+- Evidence: `/Users/rawhad/1_Projects/personal_projects/superwhisper/logs/release-v0.7.0.y5JLgy/` (published-release-api.json, latest-release-api.json, published-checksum.txt, release-notes.md).
