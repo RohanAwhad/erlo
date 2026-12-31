@@ -6,7 +6,7 @@ project:
 
 snapshot:
   source_session: session-f6b1acb5-b64a-4d77-8b43-0eb804b05a68
-  captured_through: seq-6625
+  captured_through: seq-6875
   semantics: current_state_at_capture
   superseded_entries: omitted
   historical_source: git
@@ -637,6 +637,20 @@ evidence:
     quote: |-
       I've created that checkpoint. Commit and push it. And then use the high implement intent loop to implement that checkpoint. Once you have done implementing, run the babysitter and code reviewer as two separate subagents in parallel.
 
+  H72:
+    actor: human
+    type: explicit_selection
+    source_ref: session-f6b1acb5-b64a-4d77-8b43-0eb804b05a68#question-tool-erlo-license
+    selections:
+      license: "MIT — Copyright Rohan Awhad"
+
+  H73:
+    actor: human
+    type: explicit_selection
+    source_ref: session-f6b1acb5-b64a-4d77-8b43-0eb804b05a68#question-tool-erlo-name-conflict
+    selections:
+      name_conflict: "Yes — record the preliminary screen"
+
 
 human_approved:
   intents:
@@ -1252,6 +1266,17 @@ human_approved:
             behavior; keep old repository links redirecting; ship no Echo or superwhisper
             branding; add an explicit license; and complete the rename before v1.0.0.
           evidence: [H70]
+        - id: DEC-088
+          statement: >-
+            License the project under the MIT License, with copyright holder Rohan Awhad, and
+            include an explicit LICENSE file.
+          evidence: [H72]
+        - id: DEC-089
+          statement: >-
+            Accept the preliminary ERLO conflict screen in RES-030 as the recorded
+            name-conflict check for issue #3. Record it in docs/name-conflict-check.md,
+            explicitly labeled preliminary and not legal clearance.
+          evidence: [H73]
       instructions:
         - id: INS-011
           statement: >-
