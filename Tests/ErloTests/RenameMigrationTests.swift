@@ -41,6 +41,10 @@ final class RenameMigrationTests: OfflineTestCase {
         (try? FileManager.default.contentsOfDirectory(atPath: directory.path))?.sorted() ?? []
     }
 
+    private func stagingTempEntries(in directory: URL) -> [String] {
+        entries(in: directory).filter { $0.contains("erlo-migration") && $0 != ".erlo-migration.lock" }
+    }
+
     private func seedAllLegacy(_ paths: MigrationPaths) throws {
         try write(paths.legacyURL(for: .config), configuration, mode: 0o600)
         try write(paths.legacyURL(for: .history), history, mode: 0o640)
@@ -98,8 +102,8 @@ final class RenameMigrationTests: OfflineTestCase {
         XCTAssertEqual(try read(paths.legacyLogFile), log)
         XCTAssertFalse(FileManager.default.fileExists(atPath: paths.supportDirectory.appendingPathComponent(".config.json.lock").path),
                        "the config lock is not migrated")
-        XCTAssertFalse(entries(in: paths.supportDirectory).contains { $0.contains("erlo-migration") },
-                       "no staging temp file remains")
+        XCTAssertTrue(stagingTempEntries(in: paths.supportDirectory).isEmpty,
+                      "no staging temp file remains")
     }
 
     // T-003
@@ -140,6 +144,98 @@ final class RenameMigrationTests: OfflineTestCase {
         XCTAssertEqual(entries(in: paths.logFile.deletingLastPathComponent()), logsEntries)
         XCTAssertEqual(try read(paths.destinationURL(for: .config)), destinationBytes)
         XCTAssertEqual(try read(paths.legacyURL(for: .config)), configuration)
+    }
+
+    func testExistingSupportDirectoryPermissionsAreTightened() throws {
+        let (paths, _) = try makePaths()
+        try write(paths.legacyURL(for: .config), configuration, mode: 0o600)
+        try FileManager.default.createDirectory(at: paths.supportDirectory, withIntermediateDirectories: true)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: paths.supportDirectory.path)
+
+        let report = LegacyDataMigration.runIfNeeded(paths: paths)
+
+        XCTAssertFalse(report.hasBlockingFailure)
+        XCTAssertEqual(try mode(paths.supportDirectory), 0o700)
+    }
+
+    func testPeerPublishedDestinationDuringStagingWinsWithoutRollback() throws {
+        let (paths, _) = try makePaths()
+        try seedAllLegacy(paths)
+        let peerConfig = Data("peer published config".utf8)
+        let hooks = LegacyDataMigration.Hooks(afterStaging: {
+            try? peerConfig.write(to: paths.destinationURL(for: .config))
+        })
+
+        let report = LegacyDataMigration.runIfNeeded(paths: paths, hooks: hooks)
+
+        XCTAssertFalse(report.hasBlockingFailure)
+        XCTAssertEqual(report.outcome(for: .config), .destinationExists(file: "config.json"))
+        XCTAssertEqual(report.outcome(for: .history),
+                       .copied(file: "transcription-history.json", byteCount: history.count))
+        XCTAssertEqual(report.outcome(for: .receipt),
+                       .copied(file: "connection-receipt.json", byteCount: receipt.count))
+        XCTAssertEqual(report.logOutcome, .copied(file: "erlo_diagnostics.log", byteCount: log.count))
+        XCTAssertEqual(try read(paths.destinationURL(for: .config)), peerConfig)
+        XCTAssertTrue(stagingTempEntries(in: paths.supportDirectory).isEmpty)
+    }
+
+    func testConcurrentMigrationWaitsOnLockAndDoesNotRollBackPeerPublication() throws {
+        let (paths, _) = try makePaths()
+        try seedAllLegacy(paths)
+        let staged = DispatchSemaphore(value: 0)
+        let release = DispatchSemaphore(value: 0)
+        let secondAtLock = DispatchSemaphore(value: 0)
+        let firstDone = DispatchSemaphore(value: 0)
+        let secondDone = DispatchSemaphore(value: 0)
+        let box = MigrationReportBox()
+
+        DispatchQueue.global(qos: .userInitiated).async {
+            let report = LegacyDataMigration.runIfNeeded(paths: paths, hooks: .init(afterStaging: {
+                staged.signal()
+                _ = release.wait(timeout: .now() + 10)
+            }))
+            box.set(report, at: 0)
+            firstDone.signal()
+        }
+        guard staged.wait(timeout: .now() + 10) == .success else {
+            release.signal()
+            return XCTFail("the first migration did not reach its staging seam")
+        }
+        DispatchQueue.global(qos: .userInitiated).async {
+            let report = LegacyDataMigration.runIfNeeded(paths: paths, hooks: .init(beforeLock: {
+                secondAtLock.signal()
+            }))
+            box.set(report, at: 1)
+            secondDone.signal()
+        }
+        guard secondAtLock.wait(timeout: .now() + 10) == .success else {
+            release.signal()
+            return XCTFail("the second migration did not reach its lock seam")
+        }
+        XCTAssertEqual(secondDone.wait(timeout: .now() + 0.25), .timedOut,
+                       "a concurrent migration must wait for the held migration lock")
+        release.signal()
+        XCTAssertEqual(firstDone.wait(timeout: .now() + 10), .success)
+        XCTAssertEqual(secondDone.wait(timeout: .now() + 10), .success)
+
+        let first = try XCTUnwrap(box.report(at: 0))
+        let second = try XCTUnwrap(box.report(at: 1))
+        XCTAssertFalse(first.hasBlockingFailure)
+        XCTAssertFalse(second.hasBlockingFailure)
+        XCTAssertEqual(first.outcome(for: .config), .copied(file: "config.json", byteCount: configuration.count))
+        XCTAssertEqual(first.outcome(for: .history),
+                       .copied(file: "transcription-history.json", byteCount: history.count))
+        XCTAssertEqual(first.outcome(for: .receipt),
+                       .copied(file: "connection-receipt.json", byteCount: receipt.count))
+        XCTAssertEqual(first.logOutcome, .copied(file: "erlo_diagnostics.log", byteCount: log.count))
+        XCTAssertEqual(second.outcome(for: .config), .destinationExists(file: "config.json"))
+        XCTAssertEqual(second.outcome(for: .history), .destinationExists(file: "transcription-history.json"))
+        XCTAssertEqual(second.outcome(for: .receipt), .destinationExists(file: "connection-receipt.json"))
+        XCTAssertEqual(second.logOutcome, .destinationExists(file: "erlo_diagnostics.log"))
+        XCTAssertEqual(try read(paths.destinationURL(for: .config)), configuration)
+        XCTAssertEqual(try read(paths.destinationURL(for: .history)), history)
+        XCTAssertEqual(try read(paths.destinationURL(for: .receipt)), receipt)
+        XCTAssertEqual(try read(paths.logFile), log)
     }
 
     // T-004
@@ -187,8 +283,8 @@ final class RenameMigrationTests: OfflineTestCase {
         XCTAssertEqual(try read(paths.legacyURL(for: .config)), configuration)
         XCTAssertEqual(try read(paths.legacyURL(for: .history)), history)
         XCTAssertEqual(try read(paths.legacyURL(for: .receipt)), receipt)
-        XCTAssertFalse(entries(in: paths.supportDirectory).contains { $0.contains("erlo-migration") },
-                       "all staged temp files are removed")
+        XCTAssertTrue(stagingTempEntries(in: paths.supportDirectory).isEmpty,
+                      "all staged temp files are removed")
         XCTAssertNil(report.logOutcome)
     }
 
@@ -217,7 +313,7 @@ final class RenameMigrationTests: OfflineTestCase {
         XCTAssertEqual(try read(paths.legacyURL(for: .config)), configuration)
         XCTAssertEqual(try read(paths.legacyURL(for: .history)), history)
         XCTAssertEqual(try read(paths.legacyURL(for: .receipt)), receipt)
-        XCTAssertFalse(entries(in: paths.supportDirectory).contains { $0.contains("erlo-migration") })
+        XCTAssertTrue(stagingTempEntries(in: paths.supportDirectory).isEmpty)
     }
 
     func testFailureThenRetryPublishesAllRequired() throws {
@@ -340,5 +436,22 @@ final class RenameMigrationTests: OfflineTestCase {
         ]))
         let log = (try? String(contentsOf: TestPaths.logURL, encoding: .utf8)) ?? ""
         XCTAssertFalse(log.contains("sk-fixture-not-real"), "migration logging never includes secret values")
+    }
+}
+
+private final class MigrationReportBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var reports: [Int: MigrationReport] = [:]
+
+    func set(_ report: MigrationReport, at index: Int) {
+        lock.lock()
+        reports[index] = report
+        lock.unlock()
+    }
+
+    func report(at index: Int) -> MigrationReport? {
+        lock.lock()
+        defer { lock.unlock() }
+        return reports[index]
     }
 }

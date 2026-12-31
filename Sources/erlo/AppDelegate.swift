@@ -36,10 +36,6 @@ final class ErloAppDelegate: NSObject, NSApplicationDelegate {
     private var didLaunch = false
     private var isTerminating = false
 
-    override convenience init() {
-        self.init(migrationReport: LegacyDataMigration.runIfNeeded())
-    }
-
     convenience init(migrationReport: MigrationReport) {
         self.init(runtime: MainPageRuntime(dependencies: .live(migrationReport: migrationReport)),
                   windowController: ErloWindowController(),

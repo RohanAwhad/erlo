@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 
 struct LoginIdentityMigrationOptions: Sendable {
@@ -100,14 +101,15 @@ enum LoginIdentityMigration {
                 }
             }
 
-            let backupURL = makeBackupURL(for: options.legacyPlistURL, in: options.backupDirectory)
+            let backupURL: URL
             do {
                 try FileManager.default.createDirectory(
                     at: options.backupDirectory, withIntermediateDirectories: true)
-                try data.write(to: backupURL, options: .atomic)
+                backupURL = try writeExclusiveBackup(
+                    data, for: options.legacyPlistURL, in: options.backupDirectory)
             } catch {
-                return failure("Could not back up the previous-name login agent at \(backupURL.path): "
-                    + error.localizedDescription)
+                return failure("Could not back up the previous-name login agent in "
+                    + "\(options.backupDirectory.path): " + error.localizedDescription)
             }
             switch dependencies.removeLegacyPlist(options.legacyPlistURL) {
             case .failure(let error):
@@ -169,19 +171,41 @@ enum LoginIdentityMigration {
         }
     }
 
-    private static func makeBackupURL(for plistURL: URL, in directory: URL) -> URL {
+    /// Creates the original plist backup with O_EXCL; a concurrent migration that
+    /// picks the same second gets a suffixed name instead of overwriting this one.
+    static func writeExclusiveBackup(
+        _ data: Data, for plistURL: URL, in directory: URL, now: Date = Date()
+    ) throws -> URL {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = TimeZone(secondsFromGMT: 0)
         formatter.dateFormat = "yyyyMMdd-HHmmss"
-        let stamp = formatter.string(from: Date())
+        let stamp = formatter.string(from: now)
         let base = "\(plistURL.lastPathComponent).\(stamp)"
-        var candidate = directory.appendingPathComponent(base)
-        var suffix = 1
-        while FileManager.default.fileExists(atPath: candidate.path) {
-            candidate = directory.appendingPathComponent("\(base)-\(suffix)")
-            suffix += 1
+        var suffix = 0
+        while true {
+            let name = suffix == 0 ? base : "\(base)-\(suffix)"
+            let url = directory.appendingPathComponent(name)
+            let descriptor = open(url.path, O_CREAT | O_EXCL | O_WRONLY | O_CLOEXEC, 0o600)
+            if descriptor >= 0 {
+                let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: false)
+                do {
+                    try handle.write(contentsOf: data)
+                    try handle.close()
+                    return url
+                } catch {
+                    try? handle.close()
+                    try? FileManager.default.removeItem(at: url)
+                    throw error
+                }
+            }
+            if errno == EEXIST {
+                suffix += 1
+                continue
+            }
+            let code = errno
+            throw NSError(domain: NSPOSIXErrorDomain, code: Int(code),
+                          userInfo: [NSLocalizedDescriptionKey: String(cString: strerror(code))])
         }
-        return candidate
     }
 }

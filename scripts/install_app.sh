@@ -177,7 +177,7 @@ if [ ! -f "$BUILD_OUTPUT_PATH" ]; then
   exit 1
 fi
 
-STAMP="$(date +%Y%m%d-%H%M%S)"
+STAMP="$(date +%Y%m%d-%H%M%S)-$$-${RANDOM:-0}"
 
 # Step 1: before moving the old app or writing any agent, capture a verified
 # previous-name login agent: unload the old job and byte-copy its original plist

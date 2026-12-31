@@ -555,15 +555,14 @@ final class MainPageRuntime {
 }
 
 extension MainPageDependencies {
-    static func live(migrationReport: MigrationReport? = nil) -> MainPageDependencies {
+    static func live(migrationReport: MigrationReport) -> MainPageDependencies {
         let configURL = AppConfig.configFileURL
         let auth = VertexTokenProvider()
         // Exactly one production store instance, shared by the runtime and (in the
         // output milestone) the controller's save seam.
         let historyStore = TranscriptionHistoryStore(fileURL: TranscriptionHistoryStore.defaultFileURL)
-        // ErloApp.main runs this before any state is created and passes its report;
-        // a direct live() call (none in tests) falls back to the same idempotent call.
-        let report = migrationReport ?? LegacyDataMigration.runIfNeeded()
+        // ErloApp.main is the sole startup failure gate and passes its completed
+        // migration report; live() never silently re-runs the migration.
         let loginDependencies = LoginAdapterDependencies.live()
         let storedLoginPreference: Bool?
         switch AppConfig.loadLoginPreference(from: configURL) {
@@ -575,7 +574,7 @@ extension MainPageDependencies {
                 legacyPlistURL: LoginIdentityMigration.liveLegacyPlistURL,
                 backupDirectory: LoginIdentityMigration.liveBackupDirectory,
                 storedPreference: storedLoginPreference,
-                didMigratePreference: report.didCopyConfig),
+                didMigratePreference: migrationReport.didCopyConfig),
             currentBundleURL: Bundle.main.bundleURL,
             dependencies: loginDependencies)
         let loginMigrationFailure: LoginFailure?

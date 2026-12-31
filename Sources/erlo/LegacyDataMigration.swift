@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 
 /// Injected paths keep the copy-forward legacy migration testable with temp trees.
@@ -89,14 +90,57 @@ enum LegacyDataMigration {
         let byteCount: Int
     }
 
+    struct Hooks: Sendable {
+        /// Test seam called just before the migration lock is acquired.
+        let beforeLock: (@Sendable () -> Void)?
+        /// Test seam called after every required copy is staged and before publishing,
+        /// while the migration lock is held.
+        let afterStaging: (@Sendable () -> Void)?
+
+        init(beforeLock: (@Sendable () -> Void)? = nil,
+             afterStaging: (@Sendable () -> Void)? = nil) {
+            self.beforeLock = beforeLock
+            self.afterStaging = afterStaging
+        }
+
+        static let none = Hooks()
+    }
+
     @discardableResult
-    static func runIfNeeded(paths: MigrationPaths = .live) -> MigrationReport {
+    static func runIfNeeded(paths: MigrationPaths = .live, hooks: Hooks = .none) -> MigrationReport {
         let fileManager = FileManager.default
+        let hasLegacyRequiredSource = MigrationFile.allCases.contains {
+            fileManager.fileExists(atPath: paths.legacyURL(for: $0).path)
+        }
+        guard hasLegacyRequiredSource else {
+            return runTransaction(paths: paths, hooks: .none, fileManager: fileManager)
+        }
+        hooks.beforeLock?()
+        do {
+            try ensureSupportDirectory(paths.supportDirectory, fileManager: fileManager)
+        } catch {
+            return preparationFailureReport(
+                paths: paths, fileManager: fileManager,
+                reason: "could not prepare migration directory \(paths.supportDirectory.path): "
+                    + error.localizedDescription)
+        }
+        let lock = MigrationFileLock(url: paths.supportDirectory.appendingPathComponent(".erlo-migration.lock"))
+        guard lock.acquire() else {
+            return preparationFailureReport(
+                paths: paths, fileManager: fileManager,
+                reason: "could not acquire migration lock at \(paths.supportDirectory.path)/.erlo-migration.lock")
+        }
+        defer { lock.release() }
+        return runTransaction(paths: paths, hooks: hooks, fileManager: fileManager)
+    }
+
+    private static func runTransaction(
+        paths: MigrationPaths, hooks: Hooks, fileManager: FileManager
+    ) -> MigrationReport {
         var outcomes: [String: MigrationOutcome] = [:]
         var staged: [StagedCopy] = []
         var failedFile: String?
         var failureReason: String?
-        var createdSupportDirectory = false
 
         for file in MigrationFile.allCases {
             if failedFile != nil {
@@ -126,11 +170,6 @@ enum LegacyDataMigration {
                 guard isRegular else {
                     throw MigrationError("legacy source is not a regular file: \(source.path)")
                 }
-                if !fileManager.fileExists(atPath: paths.supportDirectory.path) {
-                    try fileManager.createDirectory(at: paths.supportDirectory, withIntermediateDirectories: true)
-                    try? fileManager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: paths.supportDirectory.path)
-                    createdSupportDirectory = true
-                }
                 var isSupportDirectory: ObjCBool = false
                 guard fileManager.fileExists(atPath: paths.supportDirectory.path, isDirectory: &isSupportDirectory),
                       isSupportDirectory.boolValue else {
@@ -153,15 +192,16 @@ enum LegacyDataMigration {
             }
         }
 
+        if failedFile == nil, let afterStaging = hooks.afterStaging {
+            afterStaging()
+        }
+
         if let failedFile {
             for copy in staged { try? fileManager.removeItem(at: copy.temp) }
             for copy in staged {
                 outcomes[copy.file.rawValue] = .failed(
                     file: copy.file.rawValue,
                     reason: "required copy transaction rolled back after \(failedFile) failed: \(failureReason ?? "")")
-            }
-            if createdSupportDirectory, directoryIsEmpty(paths.supportDirectory, fileManager: fileManager) {
-                try? fileManager.removeItem(at: paths.supportDirectory)
             }
             return MigrationReport(outcomes: orderedRequiredOutcomes(outcomes))
         }
@@ -173,6 +213,15 @@ enum LegacyDataMigration {
                 try fileManager.moveItem(at: copy.temp, to: copy.destination)
                 published.append(copy)
             } catch {
+                var isDirectory: ObjCBool = false
+                if fileManager.fileExists(atPath: copy.destination.path, isDirectory: &isDirectory),
+                   !isDirectory.boolValue {
+                    // A concurrent writer won this destination after our existence
+                    // check. Keep its bytes; this is a peer-win, not a rollback.
+                    try? fileManager.removeItem(at: copy.temp)
+                    outcomes[copy.file.rawValue] = .destinationExists(file: copy.file.rawValue)
+                    continue
+                }
                 publishFailure = "could not publish \(copy.destination.path): \(error.localizedDescription)"
                 outcomes[copy.file.rawValue] = .failed(file: copy.file.rawValue, reason: publishFailure!)
                 break
@@ -194,13 +243,10 @@ enum LegacyDataMigration {
                     file: copy.file.rawValue,
                     reason: "required copy transaction rolled back: \(publishFailure)")
             }
-            if createdSupportDirectory, directoryIsEmpty(paths.supportDirectory, fileManager: fileManager) {
-                try? fileManager.removeItem(at: paths.supportDirectory)
-            }
             return MigrationReport(outcomes: orderedRequiredOutcomes(outcomes))
         }
 
-        for copy in staged {
+        for copy in published {
             outcomes[copy.file.rawValue] = .copied(file: copy.file.rawValue, byteCount: copy.byteCount)
         }
 
@@ -211,6 +257,67 @@ enum LegacyDataMigration {
             ErloLogger.log("data_migration_log_copy_failed file=\(file) reason=\(reason)")
         }
         return MigrationReport(outcomes: reportOutcomes)
+    }
+
+    private static func ensureSupportDirectory(_ url: URL, fileManager: FileManager) throws {
+        var isDirectory: ObjCBool = false
+        if fileManager.fileExists(atPath: url.path, isDirectory: &isDirectory) {
+            guard isDirectory.boolValue else {
+                throw MigrationError("destination directory is not a directory: \(url.path)")
+            }
+            try? fileManager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: url.path)
+            return
+        }
+        try fileManager.createDirectory(
+            at: url, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        try? fileManager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: url.path)
+    }
+
+    private static func preparationFailureReport(
+        paths: MigrationPaths, fileManager: FileManager, reason: String
+    ) -> MigrationReport {
+        let outcomes = MigrationFile.allCases.map { file -> MigrationOutcome in
+            let destination = paths.destinationURL(for: file)
+            var isDirectory: ObjCBool = false
+            if fileManager.fileExists(atPath: destination.path, isDirectory: &isDirectory) {
+                return isDirectory.boolValue
+                    ? .failed(file: file.rawValue, reason: reason)
+                    : .destinationExists(file: file.rawValue)
+            }
+            return fileManager.fileExists(atPath: paths.legacyURL(for: file).path)
+                ? .failed(file: file.rawValue, reason: reason)
+                : .noLegacy(file: file.rawValue)
+        }
+        return MigrationReport(outcomes: outcomes)
+    }
+
+    private final class MigrationFileLock {
+        private let url: URL
+        private var descriptor: Int32 = -1
+
+        init(url: URL) { self.url = url }
+
+        func acquire() -> Bool {
+            let fd = open(url.path, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
+            guard fd >= 0 else { return false }
+            var result: Int32
+            repeat { result = flock(fd, LOCK_EX) } while result == -1 && errno == EINTR
+            guard result == 0 else {
+                _ = close(fd)
+                return false
+            }
+            descriptor = fd
+            return true
+        }
+
+        func release() {
+            guard descriptor >= 0 else { return }
+            _ = flock(descriptor, LOCK_UN)
+            _ = close(descriptor)
+            descriptor = -1
+        }
+
+        deinit { release() }
     }
 
     /// Builds a local error description naming the failed destination and legacy source.
@@ -255,11 +362,6 @@ enum LegacyDataMigration {
 
     private static func orderedRequiredOutcomes(_ outcomes: [String: MigrationOutcome]) -> [MigrationOutcome] {
         MigrationFile.allCases.compactMap { outcomes[$0.rawValue] }
-    }
-
-    private static func directoryIsEmpty(_ url: URL, fileManager: FileManager) -> Bool {
-        guard let contents = try? fileManager.contentsOfDirectory(atPath: url.path) else { return false }
-        return contents.isEmpty
     }
 
     private static func copyLogIfNeeded(paths: MigrationPaths, fileManager: FileManager) -> MigrationOutcome {

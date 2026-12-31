@@ -91,6 +91,7 @@ final class RenameIdentityTests: OfflineTestCase {
     func testInstallerGuardsConfigAndCapturesLegacyIdentityBeforeMovingApp() throws {
         let install = try text("scripts/install_app.sh")
         XCTAssertTrue(install.contains("if [ -e \"$CONFIG_FILE\" ] || [ -e \"$LEGACY_CONFIG_FILE\" ]; then"))
+        XCTAssertTrue(install.contains("STAMP=\"$(date +%Y%m%d-%H%M%S)-$$-${RANDOM:-0}\""))
         XCTAssertTrue(install.contains("Existing settings found; preserving them."))
         XCTAssertFalse(install.contains("write_atomic \"$LEGACY_CONFIG_FILE\""),
                        "the installer never writes the legacy config path")

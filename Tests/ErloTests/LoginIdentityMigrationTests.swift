@@ -165,6 +165,28 @@ final class LoginIdentityMigrationTests: OfflineTestCase {
     }
 
     @MainActor
+    func testExclusiveBackupDoesNotOverwriteSameSecondBackup() throws {
+        let root = try TestPaths.makeDirectory()
+        let directory = root.appendingPathComponent("Legacy", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let plistURL = URL(fileURLWithPath: "/tmp/com.echo.app.plist")
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let firstData = Data("first-original".utf8)
+        let secondData = Data("second-original".utf8)
+
+        let firstURL = try LoginIdentityMigration.writeExclusiveBackup(
+            firstData, for: plistURL, in: directory, now: now)
+        let secondURL = try LoginIdentityMigration.writeExclusiveBackup(
+            secondData, for: plistURL, in: directory, now: now)
+
+        XCTAssertNotEqual(firstURL, secondURL)
+        XCTAssertTrue(firstURL.lastPathComponent.hasPrefix("com.echo.app.plist."))
+        XCTAssertEqual(secondURL.lastPathComponent, firstURL.lastPathComponent + "-1")
+        XCTAssertEqual(try Data(contentsOf: firstURL), firstData)
+        XCTAssertEqual(try Data(contentsOf: secondURL), secondData)
+    }
+
+    @MainActor
     func testMigratedPreferenceOnRegistersNormalErloItemWhenNoAgentExists() throws {
         let fixture = try LoginIdentityMigrationFixture.make()
         let outcome = try LoginIdentityMigration.runIfNeeded(
