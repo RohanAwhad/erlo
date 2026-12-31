@@ -638,3 +638,11 @@ Remaining: verify the keyboard-trigger flow on device; observed-refresh the HAI 
 - Exactly one asset: `Erlo-0.7.0.dmg`, 1,022,706 bytes, with REST digest and fresh download SHA-256 `0422730f0a0951cbeb290bb813a9c17e41fc51cfdd4b1efd9c9c5527b6efae78`; downloaded bytes match the local DMG byte-for-byte.
 - GitHub redirects the previous `RohanAwhad/superwhisper-clone` API path to `RohanAwhad/erlo`; local origin and all live docs use the new URL. No older release was edited.
 - Evidence: `/Users/rawhad/1_Projects/personal_projects/superwhisper/logs/release-v0.7.0.y5JLgy/` (published-release-api.json, latest-release-api.json, published-checksum.txt, release-notes.md).
+
+### Phase: Release v0.8.0 (build 11)
+
+- Human selected the original **Ember Ribbon** icon for Erlo and requested v0.8.0. Added the Ember Ribbon `.icns` as the package resource and bundle icon, with dock icon wiring for `swift run`, plus a 1024px source icon and README mark.
+- Package.swift now processes `Sources/erlo/Resources`; `ErloAppIcon` loads `AppIcon.icns`; `install_app.sh` and `package_release.sh` copy it to `Contents/Resources/AppIcon.icns` and declare `CFBundleIconFile=AppIcon`. New AppIconTests cover resource loading and bundle wiring.
+- Bumped live version metadata to 0.8.0/build 11 across the installer, packager defaults, setup examples, README note and identity test expectations. All v0.7.0 behavior is unchanged.
+- Validation: swift build passed; full offline swift test 491/491, 0 failures, 0 skipped. DMG verification passed; mounted app reports version 0.8.0/build 11, com.echo.app, executable Erlo, AppIcon.icns present and strict signature valid (team X4S29CEYYG).
+- Packaged `dist/Erlo-0.8.0.dmg`, 3,343,642 bytes, SHA-256 `fd81ab6be29aaf20885c8be1276481de6fd7650b1d0736008790800e5f7cd9dd`. Evidence: `/Users/rawhad/1_Projects/personal_projects/superwhisper/logs/release-v0.8.0.wdPWZZ/`.

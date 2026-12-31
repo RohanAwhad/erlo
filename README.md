@@ -1,5 +1,7 @@
 # Erlo (Swift MVP)
 
+<p align="center"><img src="docs/assets/erlo-icon-1024.png" width="140" alt="Erlo app icon"></p>
+
 > **New here (human or AI agent)?** Start with
 > [docs/SETUP.md](docs/SETUP.md) — repo map, installing the macOS release,
 > permissions, and credentials for both OpenAI and Gemini/Vertex.
@@ -32,6 +34,7 @@ Release `v0.6.0` added right-Option combo cancellation, the amber-ember recordin
 HUD and clearer Input Monitoring registration/recovery guidance.
 Release `v0.7.0` renames the product to Erlo, adds the opt-in live transcription
 preview and HUD flow polish, and migrates an existing pre-rename install on first launch.
+Release `v0.8.0` adds the Ember Ribbon app icon.
 
 <!-- legacy-identifiers:start -->
 ## Upgrading from Echo, migration and rollback

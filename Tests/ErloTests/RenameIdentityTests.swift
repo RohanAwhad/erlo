@@ -59,16 +59,16 @@ final class RenameIdentityTests: OfflineTestCase {
         XCTAssertTrue(install.contains("<key>CFBundleExecutable</key>\n  <string>${APP_EXECUTABLE_NAME}</string>"))
         XCTAssertTrue(install.contains("<key>CFBundleName</key>\n  <string>${APP_NAME}</string>"))
         // Bundle versions line up with the packager defaults.
-        XCTAssertTrue(install.contains("<key>CFBundleShortVersionString</key>\n  <string>0.7.0</string>"))
-        XCTAssertTrue(install.contains("<key>CFBundleVersion</key>\n  <string>10</string>"))
+        XCTAssertTrue(install.contains("<key>CFBundleShortVersionString</key>\n  <string>0.8.0</string>"))
+        XCTAssertTrue(install.contains("<key>CFBundleVersion</key>\n  <string>11</string>"))
     }
 
     func testPackagerUsesErloNamesEnvAndSharedVersionBuild() throws {
         let packager = try text("scripts/package_release.sh")
         let install = try text("scripts/install_app.sh")
         XCTAssertTrue(packager.contains("APP_NAME=\"Erlo\""))
-        XCTAssertTrue(packager.contains("VERSION=\"${ERLO_VERSION:-0.7.0}\""))
-        XCTAssertTrue(packager.contains("BUILD=\"${ERLO_BUILD:-10}\""))
+        XCTAssertTrue(packager.contains("VERSION=\"${ERLO_VERSION:-0.8.0}\""))
+        XCTAssertTrue(packager.contains("BUILD=\"${ERLO_BUILD:-11}\""))
         XCTAssertTrue(packager.contains("ERLO_SIGNING_IDENTITY"))
         XCTAssertTrue(packager.contains("BUILD_OUTPUT_PATH=\"$ROOT_DIR/.build/release/Erlo\""))
         XCTAssertTrue(packager.contains("DMG_PATH=\"$DIST_DIR/${APP_NAME}-${VERSION}.dmg\""))
@@ -82,9 +82,9 @@ final class RenameIdentityTests: OfflineTestCase {
         XCTAssertTrue(packager.contains("CFBundleShortVersionString"))
         XCTAssertTrue(packager.contains("CFBundleVersion"))
         // The install defaults and packager defaults are the same aligned pair.
-        XCTAssertEqual(install.contains("<string>0.7.0</string>"), true)
-        XCTAssertTrue(packager.contains("${ERLO_VERSION:-0.7.0}"))
-        XCTAssertTrue(packager.contains("${ERLO_BUILD:-10}"))
+        XCTAssertEqual(install.contains("<string>0.8.0</string>"), true)
+        XCTAssertTrue(packager.contains("${ERLO_VERSION:-0.8.0}"))
+        XCTAssertTrue(packager.contains("${ERLO_BUILD:-11}"))
         XCTAssertTrue(install.contains("ERLO_SIGNING_IDENTITY") && packager.contains("ERLO_SIGNING_IDENTITY"))
     }
 

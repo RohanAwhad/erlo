@@ -165,6 +165,9 @@ struct ErloApp {
         // Keep the delegate alive for the whole NSApplication.run() call.
         let appDelegate = ErloAppDelegate(migrationReport: migrationReport)
         NSApplication.shared.setActivationPolicy(.regular)
+        if let icon = ErloAppIcon.image {
+            NSApplication.shared.applicationIconImage = icon
+        }
         NSApplication.shared.mainMenu = ErloMainMenu.make()
         NSApplication.shared.delegate = appDelegate
         NSApplication.shared.run()

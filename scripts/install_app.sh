@@ -232,6 +232,7 @@ mkdir -p "$APP_DIR/Contents/Resources"
 
 cp "$BUILD_OUTPUT_PATH" "$APP_DIR/Contents/MacOS/$APP_EXECUTABLE_NAME"
 chmod +x "$APP_DIR/Contents/MacOS/$APP_EXECUTABLE_NAME"
+cp "$ROOT_DIR/Sources/erlo/Resources/AppIcon.icns" "$APP_DIR/Contents/Resources/AppIcon.icns"
 
 write_atomic "$APP_DIR/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -242,6 +243,8 @@ write_atomic "$APP_DIR/Contents/Info.plist" <<EOF
   <string>${APP_NAME}</string>
   <key>CFBundleExecutable</key>
   <string>${APP_EXECUTABLE_NAME}</string>
+  <key>CFBundleIconFile</key>
+  <string>AppIcon</string>
   <key>CFBundleIdentifier</key>
   <string>${APP_BUNDLE_ID}</string>
   <key>CFBundleInfoDictionaryVersion</key>
@@ -251,9 +254,9 @@ write_atomic "$APP_DIR/Contents/Info.plist" <<EOF
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleShortVersionString</key>
-  <string>0.7.0</string>
+  <string>0.8.0</string>
   <key>CFBundleVersion</key>
-  <string>10</string>
+  <string>11</string>
   <key>LSMinimumSystemVersion</key>
   <string>13.0</string>
   <key>NSMicrophoneUsageDescription</key>

@@ -16,7 +16,8 @@ let package = Package(
         // Targets can depend on other targets in this package and products from dependencies.
         .executableTarget(
             name: "Erlo",
-            path: "Sources/erlo"
+            path: "Sources/erlo",
+            resources: [.process("Resources")]
         ),
         .testTarget(
             name: "ErloTests",
