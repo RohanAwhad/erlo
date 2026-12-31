@@ -1,18 +1,20 @@
-# Echo (Swift MVP)
+# Erlo (Swift MVP)
 
 > **New here (human or AI agent)?** Start with
 > [docs/SETUP.md](docs/SETUP.md) — repo map, installing the macOS release,
 > permissions, and credentials for both OpenAI and Gemini/Vertex.
 >
-> **Installing or removing Echo on someone else's Mac?** Hand them
+> **Installing or removing Erlo on someone else's Mac?** Hand them
 > [INSTALL.md](INSTALL.md) or [UNINSTALL.md](UNINSTALL.md) — agent-facing runbooks
 > with the exact commands, credential rules and permission walkthrough.
+
+Repository: <https://github.com/RohanAwhad/erlo>.
 
 Minimal macOS hold-to-talk transcription tool in Swift:
 
 - Hold `right option` by itself to record audio; activation remains immediate.
 - Release `right option` after an uninterrupted hold to transcribe via the selected provider.
-- If Echo is still transcribing when you press right Option again, release it and start a fresh hold once Echo is ready. An ignored hold stays ignored even if you switch providers.
+- If Erlo is still transcribing when you press right Option again, release it and start a fresh hold once Erlo is ready. An ignored hold stays ignored even if you switch providers.
 - Combining right Option with another key (including Backspace/Delete or another modifier) cancels and discards the recording without transcription, History or text insertion. Native shortcuts are untouched. The hold stays cancelled until Option is fully released; the HUD may briefly appear before the second key arrives.
 - Transcribed text is inserted at the active cursor (synthetic Unicode keystrokes; no clipboard write and no `Cmd+V` fallback).
 - Every successful transcript is saved automatically to a **History** tab — no toggle, no per-session opt-in.
@@ -20,19 +22,61 @@ Minimal macOS hold-to-talk transcription tool in Swift:
 - Choose **OpenAI** (pasteable secure API-key field) or **Gemini (Vertex)** (Google Application Default Credentials) in the AI engine selector.
 - **Save**, then **Test** the selected provider. Saving alone never means Connected.
 - A separate, nonactivating recording HUD shows microphone levels, elapsed time, the active engine and a release hint.
-- **Live transcription is opt-in** via the **Live transcription** checkbox at the bottom of the Setup tab (`Show live transcription while recording`). It is off by default: Echo sends the audio once, after you release right Option, so no preview calls consume tokens. When on, every 3 seconds Echo re-transcribes the whole recording so far with the provider you already configured (no new provider or streaming service). Previews are provisional; only the final whole-file transcript is inserted. After the first preview the HUD switches to a borderless 25% waveform / 75% transcript split showing at most the last three lines.
+- **Live transcription is opt-in** via the **Live transcription** checkbox at the bottom of the Setup tab (`Show live transcription while recording`). It is off by default: Erlo sends the audio once, after you release right Option, so no preview calls consume tokens. When on, every 3 seconds Erlo re-transcribes the whole recording so far with the provider you already configured (no new provider or streaming service). Previews are provisional; only the final whole-file transcript is inserted. After the first preview the HUD switches to a borderless 25% waveform / 75% transcript split showing at most the last three lines.
 - On release the HUD immediately changes from **Listening…** to **Transcribing…** with an animated ellipsis and a gentle waveform shimmer while the final request is in flight. That wait is the provider round-trip; the HUD no longer looks frozen during it.
-- Closing the setup window keeps Echo running; click its Dock icon to reopen it. Use **Quit Echo** to stop the app.
-- **Advanced diagnostics** exposes Refresh Status, Run Diagnostics, Run Output Test and Privacy Settings. Diagnostics write to `~/logs/echo_diagnostics.log`; the explicit diagnostic/output tests can use the microphone or insert a test token.
+- Closing the setup window keeps Erlo running; click its Dock icon to reopen it. Use **Quit Erlo** to stop the app.
+- **Advanced diagnostics** exposes Refresh Status, Run Diagnostics, Run Output Test and Privacy Settings. Diagnostics write to `~/logs/erlo_diagnostics.log`; the explicit diagnostic/output tests can use the microphone or insert a test token.
 
 The main page, History and clipboard-free dictation shipped in `v0.5.0`.
 Release `v0.6.0` adds right-Option combo cancellation, the amber-ember recording
 HUD and clearer Input Monitoring registration/recovery guidance.
 
+<!-- legacy-identifiers:start -->
+## Upgrading from Echo, migration and rollback
+
+Erlo is a rename of Echo. On first launch, when a new-path file is missing and its legacy source exists, Erlo
+copies `config.json`, `transcription-history.json` and `connection-receipt.json` byte-for-byte from
+`~/Library/Application Support/Echo/` to `~/Library/Application Support/Erlo/`, then copies
+`~/logs/echo_diagnostics.log` best-effort to `~/logs/erlo_diagnostics.log`. Nothing is moved, deleted or merged;
+an existing new-path file always wins, the lock file is never copied, and a fresh install creates no files. The
+three required copies are one transaction: all are staged in same-directory temp files and published only after
+every stage succeeds. Any required-copy failure shows a local error naming the paths, stops that launch before
+Erlo writes other new-path state, and retries the complete attempt on the next launch. The API key, provider,
+model, endpoint, Gemini project/location, `launch_at_login` and `live_transcription_enabled` keep their exact
+JSON keys and byte values. Google ADC at `~/.config/gcloud/application_default_credentials.json` is read
+unchanged, and History keeps its version-1 format, cap and unreadable-file protection.
+
+The bundle identifier (`com.echo.app`) and signing identity are retained, so existing Microphone, Accessibility,
+PostEvent and Input Monitoring grants keep applying without a re-grant. The installer verifies and retargets a
+previous-name login agent to Erlo after backing up its original plist; it moves a verified old app bundle to a
+timestamped `.legacy-<timestamp>` sibling and never deletes it or existing data. The manual `/Applications`
+runbook follows the same order. `./scripts/install_app.sh --launch-at-login` writes a fresh Erlo agent only when
+the canonical plist path is not occupied by an unrecognized foreign file.
+
+To roll back: quit Erlo, restore the backed-up old app or reinstall the old release, restore the login-agent
+backup under `~/Library/Application Support/Erlo/Legacy/` if needed, then launch Echo. The old config, History,
+receipt and log remain at the legacy paths unchanged. Changes made only in Erlo after migration are not copied
+back. See [INSTALL.md](INSTALL.md) for the manual upgrade and rollback steps.
+
+## Retained legacy identifiers
+
+These Echo-era identifiers remain only for upgrade compatibility or as historical record. They are not current
+product naming.
+
+| Retained identifier | Why it remains |
+| --- | --- |
+| `com.echo.app` (`CFBundleIdentifier`) | Retained TCC/SMAppService client identity with the same signing identity; changing it would drop existing permissions. |
+| `~/Library/LaunchAgents/com.echo.app.plist`, label `com.echo.app` | Existing login-agent path/label tied to the retained bundle id. New content targets Erlo; a verified old agent is backed up and retargeted or retired. |
+| Legacy data paths `~/Library/Application Support/Echo/…` and `~/logs/echo_diagnostics.log` | Read-only migration sources; never written after this change. |
+| `~/Applications/Echo.app` and `/Applications/Echo.app` | Previous app bundle; the installer or manual runbook moves a verified copy to a timestamped backup for rollback. |
+| Old repository slug `RohanAwhad/superwhisper-clone` | GitHub-managed redirects after the owner renames the repository; live docs use <https://github.com/RohanAwhad/erlo> only. |
+| Historical records (`.hai/**`, `spec.md`, dated `docs/*-spec.md`, `docs/RESEARCH_superwhisper_echo.md`, `docs/evidence/**`, `docs/ui-drafts/**`, old `devlogs.md` entries) | Preserved verbatim as history under the old names. |
+<!-- legacy-identifiers:end -->
+
 ## History
 
 Every successful dictation is saved automatically to
-`~/Library/Application Support/Echo/transcription-history.json` — a newest-first,
+`~/Library/Application Support/Erlo/transcription-history.json` — a newest-first,
 versioned JSON document capped at 1000 entries (oldest dropped FIFO) that keeps each
 transcript's full text. The **History** tab shows those entries newest-first with
 their timestamps and full text; each tile has a **Copy** button that copies exactly
@@ -83,7 +127,7 @@ The HUD stays visible while recording and through the final transcription (inclu
 retry) and hides at idle, on cancel or when shut down. With live transcription on it holds
 the last preview; with it off the HUD keeps the full-width waveform until release. Failures
 and empty results remain visible on the setup page.
-Provider changes apply to the next session. If the recorder returns an empty file, Echo discards it and reports missing audio without sending a request.
+Provider changes apply to the next session. If the recorder returns an empty file, Erlo discards it and reports missing audio without sending a request.
 
 Final transcription retries once after a 0.8–1.2 s jittered gap, and only for transient
 failures (transport errors, a 15-second attempt timeout, HTTP 429 or 5xx; HTTP 408 counts as
@@ -97,7 +141,7 @@ Paste an OpenAI API key and click **Save API Key**.
 
 ### Gemini (Vertex AI)
 Authenticates with your Google Application Default Credentials (ADC); no API key is
-stored in Echo. The OAuth refresh runs in-process (no `gcloud` subprocess).
+stored in Erlo. The OAuth refresh runs in-process (no `gcloud` subprocess).
 
 ```bash
 gcloud auth application-default login   # only if ADC is missing/expired
@@ -119,7 +163,7 @@ macOS Service and speech backend are unchanged here; INT-010's release-packaging
 feature gate is separate work, not implemented by this redesign.
 
 Select text in any app that offers macOS Services, then right-click
-**Services ▸ Speak with Echo** (also under the app-menu Services submenu). Echo:
+**Services ▸ Speak with Erlo** (also under the app-menu Services submenu). Erlo:
 
 1. summarizes the selection with `gemini-3.5-flash` on Vertex — an **executive
    summary** (the gist, ~⅓ length), not a verbatim reading;
@@ -152,19 +196,19 @@ Notes:
 ./scripts/install_app.sh
 ```
 
-This installs `~/Applications/Echo.app`. In the setup page, **Start Echo at login**
+This installs `~/Applications/Erlo.app`. In the setup page, **Start Erlo at login**
 defaults on once setup completes if no preference was saved. You can choose Off
 before completion; an explicit Off survives refresh and relaunch. The optional
 `launch_at_login` JSON boolean stores the request, not proof of OS registration.
 The row separately shows actual **On / Off / Needs approval / Unavailable**, pending
-work and failures. Use **Retry** after fixing a failure or approving Echo in macOS
+work and failures. Use **Retry** after fixing a failure or approving Erlo in macOS
 Login Items; Refresh observes OS state without silently turning it back on.
 
-Installed bundles use the native login service. A recognized existing Echo launch
+Installed bundles use the native login service. A recognized existing Erlo launch
 agent from the legacy installer is adopted instead of creating a second backend;
-unknown/conflicting registrations are left unchanged. If both Echo's own legacy
+unknown/conflicting registrations are left unchanged. If both Erlo's own legacy
 agent and the native item are registered, the native mechanism wins and the next
-toggle removes Echo's own verified legacy agent (foreign agents are untouched).
+toggle removes Erlo's own verified legacy agent (foreign agents are untouched).
 Bare `swift run` cannot register a login item and reports that limitation. Normal
 and login launches both show the setup window. See
 [setup guide](<docs/SETUP.md#51-launch-at-login-and-window-lifecycle>) for details.
@@ -177,16 +221,16 @@ The legacy installer option is still available (not changed by INT-009):
 
 ### Prebuilt release (no toolchain needed)
 
-Maintainers produce `dist/Echo-<version>.dmg` with `./scripts/package_release.sh`.
+Maintainers produce `dist/Erlo-<version>.dmg` with `./scripts/package_release.sh`.
 To install: download the DMG from the repo's Releases page (the repo is private,
-so you must be a collaborator), drag **Echo** into Applications, then clear the
+so you must be a collaborator), drag **Erlo** into Applications, then clear the
 quarantine flag once (the build is signed but not notarized):
 
 ```bash
-xattr -dr com.apple.quarantine /Applications/Echo.app
+xattr -dr com.apple.quarantine /Applications/Erlo.app
 ```
 
-On first launch with no `config.json`, Echo seeds credentials from your shell
+On first launch with no `config.json`, Erlo seeds credentials from your shell
 profiles (`~/.zshenv`, `~/.zprofile`, `~/.zshrc`): `OPENAI_API_KEY`,
 `GOOGLE_CLOUD_PROJECT`/`GCLOUD_PROJECT`/`CLOUDSDK_CORE_PROJECT`,
 `GOOGLE_VERTEX_LOCATION`/`VERTEX_LOCATION`/`GOOGLE_CLOUD_LOCATION`. See
@@ -194,9 +238,9 @@ profiles (`~/.zshenv`, `~/.zprofile`, `~/.zshrc`): `OPENAI_API_KEY`,
 
 Config file path used by the app:
 
-`~/Library/Application Support/Echo/config.json`
+`~/Library/Application Support/Erlo/config.json`
 
-If that file is corrupt, Echo refuses to overwrite it and every save fails closed
+If that file is corrupt, Erlo refuses to overwrite it and every save fails closed
 until it is repaired or moved aside. To recover, rename it (for example
 `config.json.corrupt-<date>`) and save the settings again from the setup page; see
 [docs/SETUP.md](docs/SETUP.md) §12.1.
@@ -204,13 +248,13 @@ until it is repaired or moved aside. To recover, rename it (for example
 ## Run
 
 ```bash
-swift run
+swift run Erlo
 ```
 
 For intermittent recording stops, launch a build containing the [recording
 diagnostics](docs/recording-reliability.md) with `LOGGING_LEVEL=debug` in its
 environment. This adds timing, hotkey, recorder, HUD and audio measurements to
-`~/logs/echo_diagnostics.log`. The extra trace is off by default. Treat the log
+`~/logs/erlo_diagnostics.log`. The extra trace is off by default. Treat the log
 as private and share only reviewed lines.
 
 ## Permissions
@@ -223,15 +267,15 @@ means cursor insertion is ready, and without them dictation still saves to Histo
 but does not insert.
 
 Input Monitoring is required to complete setup. Click **Grant** beside it so macOS
-can ask for access (a never-asked Echo gets the **Keystroke Receiving** prompt), then
-open **System Settings → Privacy & Security → Input Monitoring** and turn **Echo**
-on. If Echo is not listed there, click **+** and choose Echo from the Applications
-folder. If that does not take effect, toggle Echo off and on, or remove Echo with
-**−** and re-add `~/Applications/Echo.app` with **+**. Echo re-checks when you
-return; if the row still shows **Needs action**, quit and reopen Echo. The polling
+can ask for access (a never-asked Erlo gets the **Keystroke Receiving** prompt), then
+open **System Settings → Privacy & Security → Input Monitoring** and turn **Erlo**
+on. If Erlo is not listed there, click **+** and choose Erlo from the Applications
+folder. If that does not take effect, toggle Erlo off and on, or remove Erlo with
+**−** and re-add `~/Applications/Erlo.app` with **+**. Erlo re-checks when you
+return; if the row still shows **Needs action**, quit and reopen Erlo. The polling
 fallback may still work, with slower release detection.
 
-Automatic listing at launch is deferred: Echo is registered by the Grant request or
+Automatic listing at launch is deferred: Erlo is registered by the Grant request or
 by adding it in the pane, never in the background, so a fresh launch shows
 **Needs action** without a prompt. [docs/SETUP.md §6](docs/SETUP.md#6-grant-macos-permissions-one-time-per-identity)
 walks through the whole grant; [docs/troubleshooting-permissions.md](docs/troubleshooting-permissions.md)
@@ -253,3 +297,11 @@ Rebuilding or reinstalling the app can invalidate the granted permissions
 happening — the transcript is still saved to the History tab. See
 [docs/troubleshooting-permissions.md](docs/troubleshooting-permissions.md) for the
 recovery procedure.
+
+## License
+
+Erlo is licensed under the MIT License; see [LICENSE](LICENSE). Copyright (c) 2026 Rohan Awhad.
+
+Erlo is an independent project and is not affiliated with, endorsed by, or sponsored by Apple, OpenAI, Google, or any other company.
+
+The name-conflict screen is recorded in [docs/name-conflict-check.md](docs/name-conflict-check.md). It is preliminary and not legal clearance.

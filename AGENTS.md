@@ -1,34 +1,37 @@
 # AGENTS.md
 
 ## Purpose
-- This file is for agentic coding agents working in `superwhisper`.
+- This file is for agentic coding agents working in this repository.
 - Prefer minimal diffs and repo-local conventions over broad refactors.
 - Read implementation code first; do not rely only on docs.
 
 ## Repository Lay of the Land
 - Build system: Swift Package Manager (`Package.swift`).
-- Product: executable `Echo`.
-- Main source path: `Sources/superwhisper/` (module-per-concern, no monolith).
-  - [AppDelegate.swift](<Sources/superwhisper/AppDelegate.swift>) — retained windows, native lifecycle/control wiring, Service registration, `@main`
-  - [MainPageRuntime.swift](<Sources/superwhisper/MainPageRuntime.swift>) — production effect runner and explicit config/auth/permission/monitor/actor/login I/O boundaries
-  - [AppState.swift](<Sources/superwhisper/AppState.swift>), [AppStore.swift](<Sources/superwhisper/AppStore.swift>) — state, reducer, typed events/effects
-  - [SetupState.swift](<Sources/superwhisper/SetupState.swift>) — saved/draft connection receipts, setup readiness, ordered recording projection
-  - [ProviderConnection.swift](<Sources/superwhisper/ProviderConnection.swift>) — non-generating HTTP probes and sanitized typed results
-  - [LaunchAtLogin.swift](<Sources/superwhisper/LaunchAtLogin.swift>) — desired/observed login policy, installed-app and verified legacy adapters
-  - [DictationController.swift](<Sources/superwhisper/DictationController.swift>) — serialized recorder/meter, sequenced actor feedback, text output and retirement
-  - [TranscriptionHistory.swift](<Sources/superwhisper/TranscriptionHistory.swift>) — versioned history document, 1000-entry actor store, transient projection/status text
+- Product: executable `Erlo`.
+- Main source path: `Sources/erlo/` (module-per-concern, no monolith).
+  - [AppDelegate.swift](<Sources/erlo/AppDelegate.swift>) — retained windows, native lifecycle/control wiring, Service registration, `@main`
+  - [MainPageRuntime.swift](<Sources/erlo/MainPageRuntime.swift>) — production effect runner and explicit config/auth/permission/monitor/actor/login I/O boundaries
+  - [AppState.swift](<Sources/erlo/AppState.swift>), [AppStore.swift](<Sources/erlo/AppStore.swift>) — state, reducer, typed events/effects
+  - [SetupState.swift](<Sources/erlo/SetupState.swift>) — saved/draft connection receipts, setup readiness, ordered recording projection
+  - [ProviderConnection.swift](<Sources/erlo/ProviderConnection.swift>) — non-generating HTTP probes and sanitized typed results
+  - [LaunchAtLogin.swift](<Sources/erlo/LaunchAtLogin.swift>) — desired/observed login policy, installed-app and verified legacy adapters
+  - [DictationController.swift](<Sources/erlo/DictationController.swift>) — serialized recorder/meter, sequenced actor feedback, text output and retirement
+  - [TranscriptionHistory.swift](<Sources/erlo/TranscriptionHistory.swift>) — versioned history document, 1000-entry actor store, transient projection/status text
   - `HotkeyMonitor.swift` — event tap + global monitor + poll backends
   - `Transcriber.swift` — `AppConfig`/`PersistedConfig`, `OpenAITranscriber`, `TranscriberFactory` (provider dispatch)
   - `GeminiTranscriber.swift` — `VertexGeminiTranscriber` (Gemini on Vertex AI)
   - `VertexAuth.swift` — `VertexTokenProvider` (ADC OAuth token minting + cache)
   - `ShellEnvSeed.swift` — first-run config seeding from shell profiles
   - `Logging.swift`
-  - [EchoWindowController.swift](<Sources/superwhisper/UI/EchoWindowController.swift>) — persistent setup cards plus the Setup/History tab shell; [HistoryPageView.swift](<Sources/superwhisper/UI/HistoryPageView.swift>) — newest-first history tiles, per-tile Copy, Clear and the unreadable banner; [RecordingHudController.swift](<Sources/superwhisper/UI/RecordingHudController.swift>) — read-only nonactivating recording HUD
-  - [EchoMainMenu.swift](<Sources/superwhisper/UI/EchoMainMenu.swift>) — app/Edit responder actions; existing speech Service/backend is separate from INT-009 UI
-- Installer script: `scripts/install_app.sh`; release packaging: `scripts/package_release.sh` (`dist/Echo-<version>.dmg`).
-- Runtime config path: `~/Library/Application Support/Echo/config.json`.
-- Diagnostics log path: `~/logs/echo_diagnostics.log`.
-- Tests: [EchoTests](<Tests/EchoTests>) — XCTest behavior, native controls/lifecycle and injected production adapters; discover the current count with `swift test list`.
+  - [LegacyIdentity.swift](<Sources/erlo/LegacyIdentity.swift>) — the single product-source home for retained legacy identifiers
+  - [LegacyDataMigration.swift](<Sources/erlo/LegacyDataMigration.swift>) — copy-forward staged data migration and typed report
+  - [LoginIdentityMigration.swift](<Sources/erlo/LoginIdentityMigration.swift>) — app-side previous-name login-agent retirement and registration
+  - [ErloWindowController.swift](<Sources/erlo/UI/ErloWindowController.swift>) — persistent setup cards plus the Setup/History tab shell; [HistoryPageView.swift](<Sources/erlo/UI/HistoryPageView.swift>) — newest-first history tiles, per-tile Copy, Clear and the unreadable banner; [RecordingHudController.swift](<Sources/erlo/UI/RecordingHudController.swift>) — read-only nonactivating recording HUD
+  - [ErloMainMenu.swift](<Sources/erlo/UI/ErloMainMenu.swift>) — app/Edit responder actions; existing speech Service/backend is separate from INT-009 UI
+- Installer script: `scripts/install_app.sh`; release packaging: `scripts/package_release.sh` (`dist/Erlo-<version>.dmg`).
+- Runtime config path: `~/Library/Application Support/Erlo/config.json`.
+- Diagnostics log path: `~/logs/erlo_diagnostics.log`.
+- Tests: [ErloTests](<Tests/ErloTests>) — XCTest behavior, native controls/lifecycle and injected production adapters; discover the current count with `swift test list`. The rename migration/identity/branding suites are `RenameMigrationTests`, `RenameIdentityTests`, `LoginIdentityMigrationTests` and `BrandingAuditTests`.
 - CI status: no `.github/workflows/` files checked in.
 - Setup & orientation (install, permissions, credentials for both providers): `docs/SETUP.md`.
 - Permission troubleshooting: `docs/troubleshooting-permissions.md`.
@@ -48,13 +51,13 @@
 
 ### Run
 - Run app from package: `swift run`
-- Run explicit executable: `swift run Echo`
+- Run explicit executable: `swift run Erlo`
 - Build and install app bundle: `./scripts/install_app.sh`
 - Legacy installer launch agent: `./scripts/install_app.sh --launch-at-login`
 - Installed app also has the setup login switch/default; its saved preference is distinct from actual OS registration. Bare SwiftPM execution reports login registration unavailable.
-- Build release DMG: `./scripts/package_release.sh` (version via `ECHO_VERSION`)
+- Build release DMG: `./scripts/package_release.sh` (version via `ERLO_VERSION`)
 - The installer signs with a detected `Apple Development` identity (override with
-  `ECHO_SIGNING_IDENTITY`) and falls back to ad-hoc only when none exists. Ad-hoc
+  `ERLO_SIGNING_IDENTITY`) and falls back to ad-hoc only when none exists. Ad-hoc
   signing ties TCC permissions to the binary hash, so Microphone / Accessibility /
   PostEvent / Input Monitoring must be re-granted after every rebuild. If a rebuild
   breaks hotkey or cursor insertion, read `docs/troubleshooting-permissions.md`
@@ -63,12 +66,13 @@
 ### Test
 - Run all tests: `swift test`
 - List available tests: `swift test list` (`swift test --list-tests` is deprecated).
-- Run one suite: `swift test --filter 'EchoTests.MainPageViewTests'`
-- Run one method: `swift test --filter 'EchoTests.MainPageViewTests/testReadyHintIsNonActionable'`
-- Alternate single-test syntax: `swift test -s 'EchoTests.MainPageViewTests/testReadyHintIsNonActionable'`
+- Run one suite: `swift test --filter 'ErloTests.MainPageViewTests'`
+- Run one method: `swift test --filter 'ErloTests.MainPageViewTests/testReadyHintIsNonActionable'`
+- Alternate single-test syntax: `swift test -s 'ErloTests.MainPageViewTests/testReadyHintIsNonActionable'`
+- Rename smoke suites: `swift test --filter 'ErloTests.RenameMigrationTests'`; `swift test --filter 'ErloTests.BrandingAuditTests'`; `swift test --filter 'ErloTests.LoginIdentityMigrationTests'`
 - Run tests with coverage: `swift test --enable-code-coverage`
 - Print coverage JSON path: `swift test --show-codecov-path`
-- Set `ECHO_TEST_ROOT` to an absolute, run-owned descendant of this checkout's `logs/` to isolate evidence. [TestPaths.swift](<Tests/EchoTests/TestPaths.swift>) rejects escapes and otherwise uses unique run/fixture/log paths. This selects artifacts only, not fake product behavior.
+- Set `ERLO_TEST_ROOT` to an absolute, run-owned descendant of this checkout's `logs/` to isolate evidence. [TestPaths.swift](<Tests/ErloTests/TestPaths.swift>) rejects escapes and otherwise uses unique run/fixture/log paths. This selects artifacts only, not fake product behavior.
 
 ### Lint / Formatting
 - No linter config exists in-repo (`.swiftlint.yml` not found).
@@ -134,7 +138,7 @@
 - Avoid shared mutable state outside actors/MainActor boundaries.
 
 ### Logging and Diagnostics
-- Prefer `EchoLogger.log` for operational diagnostics.
+- Prefer `ErloLogger.log` for operational diagnostics.
 - Keep logs concise and structured (include key values).
 - Keep user-facing diagnostics actionable.
 - Reserve `print` for temporary console feedback, not long-term diagnostics.
@@ -151,12 +155,18 @@
 - Use structured recording generation/session/sequence and outcomes, never parse status strings to drive the HUD.
 - Setup completion is separate from runtime eligibility and never requires a provider Test: readiness tracks saved settings + OS permissions, the last successful Test receipt persists (`connection-receipt.json`, fingerprinted against saved settings/ADC) and permissions are re-read on app activation. Ready guidance has no action; close is not Quit; recording feedback never activates the setup window.
 - Keep desired login preference separate from observed OS state; refresh does not silently reconcile.
-- Clipboard convention: dictation never reads or writes the pasteboard and has no `Cmd+V` fallback. The only Echo-initiated pasteboard write in the dictation/history feature is the explicit per-tile History **Copy** action; the standard Edit-menu text-field responder actions (`EchoMainMenu` Copy/Cut/Paste/Select All/Undo/Redo) are preserved, user-initiated only, and never invoked programmatically by dictation, history, output or diagnostic code.
-  - `PasteboardInvariantTests` enforces this convention by auditing `Sources/superwhisper` and `Tests/EchoTests` source text on every `swift test`; it must pass, so a new pasteboard API site or a removed preserved site fails the suite — never delete, skip, weaken or exempt it.
-- History privacy and persistence: never log transcript text — log ids, character counts, entry counts, typed methods/reasons and the history file path only. History is always on and persists at `~/Library/Application Support/Echo/transcription-history.json`, newest-first, capped at 1000 entries (oldest dropped FIFO); an unreadable file is never overwritten, truncated or deleted.
+- Clipboard convention: dictation never reads or writes the pasteboard and has no `Cmd+V` fallback. The only Erlo-initiated pasteboard write in the dictation/history feature is the explicit per-tile History **Copy** action; the standard Edit-menu text-field responder actions (`ErloMainMenu` Copy/Cut/Paste/Select All/Undo/Redo) are preserved, user-initiated only, and never invoked programmatically by dictation, history, output or diagnostic code.
+  - `PasteboardInvariantTests` enforces this convention by auditing `Sources/erlo` and `Tests/ErloTests` source text on every `swift test`; it must pass, so a new pasteboard API site or a removed preserved site fails the suite — never delete, skip, weaken or exempt it.
+- History privacy and persistence: never log transcript text — log ids, character counts, entry counts, typed methods/reasons and the history file path only. History is always on and persists at `~/Library/Application Support/Erlo/transcription-history.json`, newest-first, capped at 1000 entries (oldest dropped FIFO); an unreadable file is never overwritten, truncated or deleted.
+
+### Rename and upgrade-safety rules
+- Current product UI, docs, packaging, scripts and identifiers use Erlo only. Retained legacy identifiers live only in `LegacyIdentity.swift`; docs mark legacy regions with `<!-- legacy-identifiers:start -->`…`<!-- legacy-identifiers:end -->` and scripts with `# legacy-identifiers:start`…`# legacy-identifiers:end`. `BrandingAuditTests` strips those regions and fails on any other old-name token. Never add a new old-name literal outside the identity module/marked regions.
+- Run `LegacyDataMigration.runIfNeeded` before any Erlo-path read, write, seed, History load, login observation or log write. It stages all required copies (`config.json`, `transcription-history.json`, `connection-receipt.json`) then publishes; never move, delete, merge or overwrite legacy sources or existing destinations; a required failure halts startup and retries next launch; the diagnostics log copies best-effort after publish.
+- Installer order is fixed: capture/back up a verified previous-name login agent first, move a verified previous-name app to a timestamped `.legacy-<timestamp>` sibling, install `Erlo.app`, then retarget/load the same-path/label agent. Never overwrite a config when either the new-path or legacy config exists; never touch a foreign/unrecognized plist.
+- Keep the retained bundle id and signing identity for TCC/SMAppService continuity. Never call `tccutil reset` automatically.
 
 ### Testing Guidelines
-- Add tests under `Tests/EchoTests`.
+- Add tests under `Tests/ErloTests`.
 - Prioritize behavior tests for core dataflow and edge cases.
 - Inject true transport/auth/config/permission/monitor/recorder/output/login boundaries; exercise the actual delegate/runtime/adapters, not a duplicate coordinator.
 - Native controls/layout may be constructed offscreen; inject presentation and Service-registration spies. Never call real login/TCC/microphone/clipboard/provider operations from tests.
@@ -179,7 +189,7 @@
 
 ## Agent Done Checklist
 - `swift build` passes.
-- `swift test` passes.
+- `swift test` passes (including `BrandingAuditTests`, `RenameMigrationTests`, `RenameIdentityTests` and `LoginIdentityMigrationTests`).
 - New behavior documented in `README.md` when relevant.
 - `devlogs.md` updated for meaningful phase-level work.
 - Diff is minimal and matches conventions above.

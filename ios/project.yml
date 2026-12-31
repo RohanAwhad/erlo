@@ -1,7 +1,7 @@
-name: Echo
+name: Erlo
 
 options:
-  bundleIdPrefix: com.rohanawhad.echo
+  bundleIdPrefix: com.rohanawhad.erlo
   deploymentTarget:
     iOS: "26.0"
   createIntermediateGroups: true
@@ -14,50 +14,50 @@ settings:
     CODE_SIGN_STYLE: Automatic
 
 targets:
-  Echo:
+  Erlo:
     type: application
     platform: iOS
     sources:
-      - path: Echo
+      - path: Erlo
     info:
-      path: Echo/Info.plist
+      path: Erlo/Info.plist
       properties:
-        CFBundleDisplayName: Echo
+        CFBundleDisplayName: Erlo
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
-        NSMicrophoneUsageDescription: Echo records audio to transcribe your speech.
+        NSMicrophoneUsageDescription: Erlo records audio to transcribe your speech.
         UIBackgroundModes:
           - audio
         CFBundleURLTypes:
-          - CFBundleURLName: com.rohanawhad.echo
+          - CFBundleURLName: com.rohanawhad.erlo
             CFBundleURLSchemes:
-              - echo
+              - erlo
     entitlements:
-      path: Echo/Echo.entitlements
+      path: Erlo/Erlo.entitlements
       properties:
         com.apple.security.application-groups:
-          - group.com.rohanawhad.echo
+          - group.com.rohanawhad.erlo
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.rohanawhad.echo
+        PRODUCT_BUNDLE_IDENTIFIER: com.rohanawhad.erlo
         TARGETED_DEVICE_FAMILY: "1"
         CURRENT_PROJECT_VERSION: "1"
         MARKETING_VERSION: "0.1.0"
     dependencies:
-      - target: EchoKeyboard
+      - target: ErloKeyboard
         embed: true
         codeSign: true
 
-  EchoKeyboard:
+  ErloKeyboard:
     type: app-extension
     platform: iOS
     sources:
-      - path: EchoKeyboard
+      - path: ErloKeyboard
     info:
-      path: EchoKeyboard/Info.plist
+      path: ErloKeyboard/Info.plist
       properties:
-        CFBundleDisplayName: Echo
+        CFBundleDisplayName: Erlo
         NSExtension:
           NSExtensionPointIdentifier: com.apple.keyboard-service
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).KeyboardViewController
@@ -67,13 +67,13 @@ targets:
             PrimaryLanguage: en-US
             RequestsOpenAccess: true
     entitlements:
-      path: EchoKeyboard/EchoKeyboard.entitlements
+      path: ErloKeyboard/ErloKeyboard.entitlements
       properties:
         com.apple.security.application-groups:
-          - group.com.rohanawhad.echo
+          - group.com.rohanawhad.erlo
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.rohanawhad.echo.keyboard
+        PRODUCT_BUNDLE_IDENTIFIER: com.rohanawhad.erlo.keyboard
         TARGETED_DEVICE_FAMILY: "1"
         CURRENT_PROJECT_VERSION: "1"
         MARKETING_VERSION: "0.1.0"

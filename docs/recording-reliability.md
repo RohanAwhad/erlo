@@ -7,13 +7,13 @@ recording actor, offscreen HUD and a temporary history store. Keyboard samples,
 recorder, clock, transcription and insertion are injected. No native event is posted.
 
 ```sh
-LOGGING_LEVEL=debug swift test --filter 'EchoTests.RecordingReliabilityTests/testMissingBothKeyCodesWhileOptionFlagStaysDown'
-swift test --filter 'EchoTests.RecordingReliabilityTests'
+LOGGING_LEVEL=debug swift test --filter 'ErloTests.RecordingReliabilityTests/testMissingBothKeyCodesWhileOptionFlagStaysDown'
+swift test --filter 'ErloTests.RecordingReliabilityTests'
 swift build && swift test
 ```
 
-Read the run's `logs/echo-test-runs/<UUID>/echo-tests-*.log` or use an absolute
-`ECHO_TEST_ROOT` under this checkout's `logs/`. In the trace, `uptime_ms` measures
+Read the run's `logs/erlo-test-runs/<UUID>/erlo-tests-*.log` or use an absolute
+`ERLO_TEST_ROOT` under this checkout's `logs/`. In the trace, `uptime_ms` measures
 real process timing. The test advances the recorder clock directly. Use
 `simulated_ms` and poll counts for the injected timeline.
 
@@ -24,7 +24,7 @@ real process timing. The test advances the recorder clock directly. Use
 3. Continue for another 61 polls. Release at simulated 3 s. Expect one stop, one
    transcription, one history entry and one insertion.
 
-The release decision in [HotkeyMonitor.swift](../Sources/superwhisper/HotkeyMonitor.swift)
+The release decision in [HotkeyMonitor.swift](../Sources/erlo/HotkeyMonitor.swift)
 accepts the aggregate flag as evidence that an existing hold continues. Only right
 Option can start a hold. A held signal invalidates a pending release, including
 at the final recheck. Once both keys and the flag are clear, an observed release
@@ -32,8 +32,8 @@ needs three confirming polls. A missing release event needs 24 clear polls.
 
 ## Coverage of the 70 planned cases
 
-New offline tests are in [RecordingReliabilityTests.swift](../Tests/EchoTests/RecordingReliabilityTests.swift).
-Other suite names below refer to [Tests/EchoTests](../Tests/EchoTests/).
+New offline tests are in [RecordingReliabilityTests.swift](../Tests/ErloTests/RecordingReliabilityTests.swift).
+Other suite names below refer to [Tests/ErloTests](../Tests/ErloTests/).
 Cases 09, 10, 22 and 30 run as ordinary regression assertions.
 
 | Cases | Exercise | Coverage |
@@ -80,7 +80,7 @@ Use the same Mac, keyboard, input device, foreground app and permissions for eac
 build. Record the build identity and active backends. Keep the installed patch
 intact until its identity is known. Use a signed build with the diagnostics and
 set `LOGGING_LEVEL=debug` in its launch environment. The extra trace goes to
-`~/logs/echo_diagnostics.log`. It records device type, timing, aggregate modifier
+`~/logs/erlo_diagnostics.log`. It records device type, timing, aggregate modifier
 state, session IDs and audio metrics without ordinary key identities or transcript text.
 Debug mode decodes the finalized recording before transcription, which can add latency.
 
