@@ -652,3 +652,9 @@ Remaining: verify the keyboard-trigger flow on device; observed-refresh the HAI 
 - Published [v0.8.0](https://github.com/RohanAwhad/erlo/releases/tag/v0.8.0) as stable **Latest**, not draft/prerelease, at 2026-12-31T06:55:29Z. GitHub release id 505019281.
 - Annotated tag `v0.8.0` peels to release commit `68e4bb1e325a0bd163c0384789825f7b35d9e1a4`. Exactly one asset: `Erlo-0.8.0.dmg`, 3,343,642 bytes, SHA-256 `fd81ab6be29aaf20885c8be1276481de6fd7650b1d0736008790800e5f7cd9dd`. REST digest and fresh download match; downloaded bytes are identical to the local DMG.
 - Evidence: `/Users/rawhad/1_Projects/personal_projects/superwhisper/logs/release-v0.8.0.wdPWZZ/`. No older release was edited.
+
+### Phase: GitHub Pages landing page
+
+- Added `docs/index.html`, `docs/.nojekyll`, and responsive Ember Ribbon web icon sizes; enabled GitHub Pages from `main` `/docs` at https://rohanawhad.github.io/erlo/. Repository homepage and description now point to the site.
+- Added a stable unversioned `Erlo.dmg` asset to the v0.8.0 release so `/releases/latest/download/Erlo.dmg` keeps working for future versions.
+- Verified with Playwright at 1440px and 390px (no horizontal overflow, correct CTA labels/hrefs, images load, no page errors). Clicking the live download button produced `Erlo.dmg` with SHA-256 `fd81ab6be29aaf20885c8be1276481de6fd7650b1d0736008790800e5f7cd9dd`.
